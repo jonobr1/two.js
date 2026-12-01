@@ -131,7 +131,22 @@ function getEffectFromObject(obj) {
   return obj;
 }
 
+// Fill and stroke alpha share the existing opacity invalidation in every renderer.
+function paintOpacityProperty(field) {
+  return {
+    enumerable: true,
+    get() {
+      return this[field];
+    },
+    set(value) {
+      this[field] = value;
+      this._flagOpacity = true;
+    },
+  };
+}
+
 export {
+  paintOpacityProperty,
   contains,
   getEffectFromObject,
   getIdByLength,

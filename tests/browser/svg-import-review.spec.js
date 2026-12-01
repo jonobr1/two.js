@@ -27,6 +27,29 @@ test('blank fragments synchronously return empty groups without making requests'
   expect(requests).toEqual([]);
 });
 
+async function sampleImportedPixels({ renderer, cases }) {
+  const results = [];
+  for (const markup of cases) {
+    const two = new Two({ type: Two.Types[renderer], width: 40, height: 40, ratio: 1 });
+    two.add(two.load(markup));
+    two.update();
+    let image = two.renderer.domElement;
+    if (renderer === 'svg') {
+      const svg = new XMLSerializer().serializeToString(image);
+      image = new Image();
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await image.decode();
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 40;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0, 40, 40);
+    results.push(Array.from(context.getImageData(20, 20, 1, 1).data));
+    two.dispose();
+  }
+  return results;
+}
+
 for (const renderer of ['svg', 'canvas', 'webgl']) {
   test(`${renderer}: text and delegated shape readers preserve presentation styles`, async ({ page }) => {
     const result = await page.evaluate((renderer) => {
@@ -51,42 +74,21 @@ for (const renderer of ['svg', 'canvas', 'webgl']) {
   });
 
   test(`${renderer}: imported color keywords and opacity paint the intended pixels`, async ({ page }) => {
-    const pixels = await page.evaluate(async (renderer) => {
-      const cases = [
-        '<svg color="red"><rect width="40" height="40" fill="currentColor"/></svg>',
-        '<svg fill="red"><rect width="40" height="40" fill="inherit"/></svg>',
-        '<svg color="red" fill="currentColor"><g color="blue"><rect width="40" height="40"/></g></svg>',
-        '<svg color="red"><g color="inherit"><svg><rect width="40" height="40" fill="currentColor"/></svg></g></svg>',
-        '<svg><rect width="40" height="40" fill="inherit"/></svg>',
-        '<svg><g fill-opacity="0.5"><rect width="40" height="40" fill="red"/></g></svg>',
-        '<svg><g fill-opacity="0.5"><g><rect width="40" height="40" fill="red"/></g></g></svg>',
-        '<svg><g fill-opacity="0.5"><rect width="40" height="40" fill="red" fill-opacity="1"/></g></svg>',
-        '<svg><g opacity="0.5" fill-opacity="0.5"><rect width="40" height="40" fill="red"/></g></svg>',
-        '<svg><g stroke-opacity="0.5"><g><line x1="0" y1="20" x2="40" y2="20" stroke="red" stroke-width="10"/></g></g></svg>',
-        '<svg color="red"><defs><linearGradient id="keyword-paint" x1="0" x2="1" stop-color="currentColor"><stop offset="0" stop-color="currentColor"/><stop offset="1" stop-color="inherit"/></linearGradient></defs><rect width="40" height="40" fill="url(#keyword-paint)"/></svg>',
-        '<svg><defs><rect id="keyword-template" width="40" height="40" fill="currentColor"/></defs><use href="#keyword-template" color="red"/></svg>',
-      ];
-      const results = [];
-      for (const markup of cases) {
-        const two = new Two({ type: Two.Types[renderer], width: 40, height: 40, ratio: 1 });
-        two.add(two.load(markup));
-        two.update();
-        let image = two.renderer.domElement;
-        if (renderer === 'svg') {
-          const svg = new XMLSerializer().serializeToString(image);
-          image = new Image();
-          image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-          await image.decode();
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 40;
-        const context = canvas.getContext('2d');
-        context.drawImage(image, 0, 0, 40, 40);
-        results.push(Array.from(context.getImageData(20, 20, 1, 1).data));
-        two.dispose();
-      }
-      return results;
-    }, renderer);
+    const cases = [
+      '<svg color="red"><rect width="40" height="40" fill="currentColor"/></svg>',
+      '<svg fill="red"><rect width="40" height="40" fill="inherit"/></svg>',
+      '<svg color="red" fill="currentColor"><g color="blue"><rect width="40" height="40"/></g></svg>',
+      '<svg color="red"><g color="inherit"><svg><rect width="40" height="40" fill="currentColor"/></svg></g></svg>',
+      '<svg><rect width="40" height="40" fill="inherit"/></svg>',
+      '<svg><g fill-opacity="0.5"><rect width="40" height="40" fill="red"/></g></svg>',
+      '<svg><g fill-opacity="0.5"><g><rect width="40" height="40" fill="red"/></g></g></svg>',
+      '<svg><g fill-opacity="0.5"><rect width="40" height="40" fill="red" fill-opacity="1"/></g></svg>',
+      '<svg><g opacity="0.5" fill-opacity="0.5"><rect width="40" height="40" fill="red"/></g></svg>',
+      '<svg><g stroke-opacity="0.5"><g><line x1="0" y1="20" x2="40" y2="20" stroke="red" stroke-width="10"/></g></g></svg>',
+      '<svg color="red"><defs><linearGradient id="keyword-paint" x1="0" x2="1" stop-color="currentColor"><stop offset="0" stop-color="currentColor"/><stop offset="1" stop-color="inherit"/></linearGradient></defs><rect width="40" height="40" fill="url(#keyword-paint)"/></svg>',
+      '<svg><defs><rect id="keyword-template" width="40" height="40" fill="currentColor"/></defs><use href="#keyword-template" color="red"/></svg>',
+    ];
+    const pixels = await page.evaluate(sampleImportedPixels, { renderer, cases });
     const colors = [[255, 0, 0], [255, 0, 0], [0, 0, 255], [255, 0, 0], [0, 0, 0],
       [255, 0, 0], [255, 0, 0], [255, 0, 0], [255, 0, 0], [255, 0, 0], [255, 0, 0], [255, 0, 0]];
     const alphas = [255, 255, 255, 255, 255, 128, 128, 255, 64, 128, 255, 255];
@@ -97,6 +99,27 @@ for (const renderer of ['svg', 'canvas', 'webgl']) {
       });
       expect(Math.abs(pixel[3] - alphas[index]), `alpha for case ${index}`).toBeLessThanOrEqual(1);
     });
+  });
+
+  test(`${renderer}: drawable opacity composes independently with inherited fill and stroke opacity`, async ({ page }) => {
+    // Each fixture samples (20, 20). Moving the mixed-paint rectangle exposes
+    // the outer half of its stroke so the fill cannot affect the stroke sample.
+    const cases = [
+      '<svg><g fill-opacity="0.5"><rect width="40" height="40" fill="red" opacity="0"/></g></svg>',
+      '<svg><g stroke-opacity="0.5"><line x1="0" y1="20" x2="40" y2="20" stroke="red" stroke-width="10" opacity="0"/></g></svg>',
+      '<svg><g fill-opacity="0.5" stroke-opacity="0.25"><rect width="40" height="40" fill="red" stroke="blue" stroke-width="8" opacity="0.5"/></g></svg>',
+      '<svg><g fill-opacity="0.5" stroke-opacity="0.25"><rect x="23" width="16" height="40" fill="red" stroke="blue" stroke-width="8" opacity="0.5"/></g></svg>',
+      '<svg><rect width="40" height="40" opacity="0.5" fill-opacity="50%" fill="red"/></svg>',
+      '<svg><rect width="40" height="40" fill-opacity="50%" opacity="0.5" fill="red"/></svg>',
+    ];
+    const pixels = await page.evaluate(sampleImportedPixels, { renderer, cases });
+    const expected = [
+      [0, 0, 0, 0], [0, 0, 0, 0], [255, 0, 0, 64],
+      [0, 0, 255, 32], [255, 0, 0, 64], [255, 0, 0, 64],
+    ];
+    expected.forEach((rgba, index) => rgba.forEach((value, channel) => {
+      expect(Math.abs(pixels[index][channel] - value), cases[index]).toBeLessThanOrEqual(1);
+    }));
   });
 }
 
@@ -126,4 +149,37 @@ test('manual matrices preserve normalized shape bounds under translation, scale 
   });
   const expected = [[25, 47, 20, 24], [25, 47, 20, 24], [25, 47, 20, 24], [27, 47, 16, 24], [25, 47, 20, 24], [28, 51, 24, 34]];
   bounds.forEach((rect, i) => rect.forEach((value, j) => expect(value).toBeCloseTo(expected[i][j], 4)));
+});
+
+test('trusted interpret uses local manual matrices and preserves the source transform list', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const source = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    source.innerHTML = '<g transform="translate(20 0)">'
+      + '<rect id="moved" width="10" height="10" transform="translate(5 0)" stroke-width="0"/>'
+      + '<rect id="scaled" x="2" y="3" width="10" height="6" transform="translate(5 1) scale(2 3)" stroke-width="0"/>'
+      + '<rect id="styled" width="10" height="10" style="transform:translateX(4px)" stroke-width="0"/>'
+      + '</g>';
+    document.body.appendChild(source);
+    const previous = Two.AutoCalculateImportedMatrices;
+    const two = new Two();
+    try {
+      Two.AutoCalculateImportedMatrices = false;
+      const group = two.interpret(source);
+      two.update();
+      const bounds = ['moved', 'scaled', 'styled'].map((id) => {
+        const shape = group.getById(id);
+        const box = shape.getBoundingClientRect();
+        return [shape.matrix.manual, box.left, box.top, box.width, box.height];
+      });
+      return { bounds, transforms: source.querySelector('#scaled').transform.baseVal.numberOfItems };
+    } finally {
+      Two.AutoCalculateImportedMatrices = previous;
+      source.remove();
+      two.dispose();
+    }
+  });
+  expect(result).toEqual({
+    bounds: [[true, 25, 0, 10, 10], [true, 29, 10, 20, 18], [true, 24, 0, 10, 10]],
+    transforms: 2,
+  });
 });

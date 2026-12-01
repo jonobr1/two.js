@@ -1344,7 +1344,7 @@ var Two = (() => {
      * @name Two.PublishDate
      * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
      */
-    PublishDate: "2026-11-23T16:57:30.957Z",
+    PublishDate: "2026-12-01T18:43:06.793Z",
     /**
      * @name Two.Identifier
      * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -3567,6 +3567,18 @@ var Two = (() => {
     }
     return obj;
   }
+  function paintOpacityProperty(field) {
+    return {
+      enumerable: true,
+      get() {
+        return this[field];
+      },
+      set(value) {
+        this[field] = value;
+        this._flagOpacity = true;
+      }
+    };
+  }
 
   // src/matrix.js
   var cos = Math.cos;
@@ -4669,7 +4681,7 @@ var Two = (() => {
       return override;
     }
     const fill = shape.fill;
-    if (!fill && fill !== 0) {
+    if (shape.fillOpacity === 0 || !fill && fill !== 0) {
       return false;
     }
     if (typeof fill === "string") {
@@ -4682,7 +4694,7 @@ var Two = (() => {
     if (typeof override === "boolean") {
       return override && linewidth > 0;
     }
-    if (!(linewidth > 0)) {
+    if (shape.strokeOpacity === 0 || !(linewidth > 0)) {
       return false;
     }
     const stroke = shape.stroke;
@@ -5096,6 +5108,8 @@ var Two = (() => {
      * @see {@link Two.Path#opacity}
      */
     _opacity = 1;
+    _fillOpacity = 1;
+    _strokeOpacity = 1;
     /**
      * @name Two.Path#_visible
      * @private
@@ -5214,6 +5228,8 @@ var Two = (() => {
       "stroke",
       "linewidth",
       "opacity",
+      "fillOpacity",
+      "strokeOpacity",
       "visible",
       "cap",
       "join",
@@ -6127,6 +6143,8 @@ var Two = (() => {
         this._flagLinewidth = true;
       }
     },
+    fillOpacity: paintOpacityProperty("_fillOpacity"),
+    strokeOpacity: paintOpacityProperty("_strokeOpacity"),
     opacity: {
       enumerable: true,
       get: function() {
@@ -9225,6 +9243,8 @@ var Two = (() => {
      * @nota-bene Can be used in conjunction with CSS Colors that have an alpha value.
      */
     _opacity = 1;
+    _fillOpacity = 1;
+    _strokeOpacity = 1;
     /**
      * @name Two.Text#visible
      * @property {Boolean} - Display the text object or not.
@@ -9304,6 +9324,8 @@ var Two = (() => {
       "direction",
       "baseline",
       "opacity",
+      "fillOpacity",
+      "strokeOpacity",
       "visible",
       "fill",
       "stroke",
@@ -9631,6 +9653,8 @@ var Two = (() => {
         this._flagBaseline = true;
       }
     },
+    fillOpacity: paintOpacityProperty("_fillOpacity"),
+    strokeOpacity: paintOpacityProperty("_strokeOpacity"),
     opacity: {
       enumerable: true,
       get: function() {
@@ -13844,10 +13868,35 @@ var Two = (() => {
     node.mask.origin.set(-width / 2, -height / 2);
     return node;
   }
+  function getManualTransform(node, computedTransform) {
+    const parent = node.parentElement;
+    if (node.isConnected && node.localName !== "svg" && node.getScreenCTM && parent && parent.getScreenCTM) {
+      const matrix2 = node.getScreenCTM();
+      const ancestor = parent.getScreenCTM();
+      if (matrix2 && ancestor && ancestor.a * ancestor.d !== ancestor.b * ancestor.c) {
+        return ancestor.inverse().multiply(matrix2);
+      }
+    }
+    if (computedTransform && computedTransform !== "none") {
+      return new root.DOMMatrix(computedTransform);
+    }
+    const list = node.transform && node.transform.baseVal;
+    if (!list || !list.numberOfItems) return null;
+    let matrix = list.getItem(0).matrix;
+    for (let i = 1; i < list.numberOfItems; i++) {
+      matrix = matrix.multiply(list.getItem(i).matrix);
+    }
+    return matrix;
+  }
+  function getImportOpacity(value) {
+    const number = parseFloat(value);
+    if (!Number.isFinite(number)) return 1;
+    return Math.max(0, Math.min(1, value.trim().endsWith("%") ? number / 100 : number));
+  }
   function applySvgAttributes(node, elem, parentStyles, normalization) {
     const styles = {}, attributes2 = {}, extracted = {};
     let i, m, key, value, prop, attr;
-    let transforms, x, y;
+    let transforms, computedTransform, x, y;
     let id, scene, ref;
     let ca, cb, cc, error;
     if (node === null) {
@@ -13855,6 +13904,7 @@ var Two = (() => {
     }
     if (root.getComputedStyle && !isSvgImport(node)) {
       const computedStyles = root.getComputedStyle(node);
+      computedTransform = computedStyles.transform;
       i = computedStyles.length;
       while (i--) {
         key = computedStyles[i];
@@ -13913,26 +13963,27 @@ var Two = (() => {
           break;
         case "transform":
           if (/none/i.test(value)) break;
+          if (!Constants.AutoCalculateImportedMatrices) {
+            m = getManualTransform(node, computedTransform);
+            if (m) {
+              elem._matrix.manual = true;
+              elem._matrix.set(m.a, m.c, m.e, m.b, m.d, m.f, 0, 0, 1);
+            }
+            break;
+          }
           m = node.transform && node.transform.baseVal && node.transform.baseVal.length > 0 ? isSvgImport(node) ? node.transform.baseVal.consolidate().matrix : node.transform.baseVal[0].matrix : node.getCTM ? node.getCTM() : null;
           if (m === null) break;
-          if (Constants.AutoCalculateImportedMatrices) {
-            transforms = decomposeMatrix(m);
-            elem.translation.set(transforms.translateX, transforms.translateY);
-            elem.rotation = Math.PI * (transforms.rotation / 180);
-            elem.scale = new Vector(transforms.scaleX, transforms.scaleY);
-            x = parseFloat((styles.x + "").replace("px"));
-            y = parseFloat((styles.y + "").replace("px"));
-            if (x) {
-              elem.translation.x = x;
-            }
-            if (y) {
-              elem.translation.y = y;
-            }
-          } else {
-            if (!isSvgImport(node)) m = node.getCTM();
-            if (!m) break;
-            elem._matrix.manual = true;
-            elem._matrix.set(m.a, m.c, m.e, m.b, m.d, m.f, 0, 0, 1);
+          transforms = decomposeMatrix(m);
+          elem.translation.set(transforms.translateX, transforms.translateY);
+          elem.rotation = Math.PI * (transforms.rotation / 180);
+          elem.scale = new Vector(transforms.scaleX, transforms.scaleY);
+          x = parseFloat((styles.x + "").replace("px"));
+          y = parseFloat((styles.y + "").replace("px"));
+          if (x) {
+            elem.translation.x = x;
+          }
+          if (y) {
+            elem.translation.y = y;
           }
           break;
         case "visible":
@@ -13973,8 +14024,16 @@ var Two = (() => {
         case "opacity":
         case "stroke-opacity":
         case "fill-opacity":
+          if (isSvgImport(node)) {
+            if (key === "opacity") {
+              elem.opacity = getImportOpacity(value);
+            } else if (elem instanceof Path || elem instanceof Text) {
+              const paint = key === "fill-opacity" ? "fillOpacity" : "strokeOpacity";
+              elem[paint] = getImportOpacity(value);
+            }
+            break;
+          }
           if (elem instanceof Group) {
-            if (isSvgImport(node) && key !== "opacity") break;
             elem._opacity = parseFloat(value);
             break;
           }
@@ -14083,7 +14142,7 @@ var Two = (() => {
       }
     }
     if (Object.keys(node.dataset).length) elem.dataset = node.dataset;
-    if (isSvgImport(node) && elem._matrix && elem._matrix.manual) {
+    if (elem._matrix && elem._matrix.manual) {
       elem._matrix.translate(
         elem.translation.x + (normalization ? normalization.x : 0),
         elem.translation.y + (normalization ? normalization.y : 0)
@@ -15169,9 +15228,6 @@ var Two = (() => {
             ctx.lineCap = cap;
           }
         }
-        if (typeof opacity === "number") {
-          ctx.globalAlpha = opacity;
-        }
         if (dashes && dashes.length > 0) {
           ctx.lineDashOffset = dashes.offset || 0;
           ctx.setLineDash(dashes);
@@ -15266,6 +15322,7 @@ var Two = (() => {
         }
         if (!clip && !parentClipped) {
           if (!canvas2.isHidden.test(fill)) {
+            ctx.globalAlpha = opacity * this._fillOpacity;
             isOffset = fill._renderer && fill._renderer.offset;
             if (isOffset) {
               ctx.save();
@@ -15278,6 +15335,7 @@ var Two = (() => {
             }
           }
           if (!canvas2.isHidden.test(stroke)) {
+            ctx.globalAlpha = opacity * this._strokeOpacity;
             isOffset = stroke._renderer && stroke._renderer.offset;
             if (isOffset) {
               ctx.save();
@@ -15492,15 +15550,13 @@ var Two = (() => {
             ctx.lineWidth = getEffectiveStrokeWidth(this);
           }
         }
-        if (typeof opacity === "number") {
-          ctx.globalAlpha = opacity;
-        }
         if (dashes && dashes.length > 0) {
           ctx.lineDashOffset = dashes.offset || 0;
           ctx.setLineDash(dashes);
         }
         if (!clip && !parentClipped) {
           if (!canvas2.isHidden.test(fill)) {
+            ctx.globalAlpha = opacity * this._fillOpacity;
             if (fill._renderer && fill._renderer.offset) {
               sx = fill._renderer.scale.x;
               sy = fill._renderer.scale.y;
@@ -15525,6 +15581,7 @@ var Two = (() => {
             }
           }
           if (!canvas2.isHidden.test(stroke)) {
+            ctx.globalAlpha = opacity * this._strokeOpacity;
             if (stroke._renderer && stroke._renderer.offset) {
               sx = stroke._renderer.scale.x;
               sy = stroke._renderer.scale.y;
@@ -15595,6 +15652,7 @@ var Two = (() => {
               x2 = metrics.width / 2;
           }
           ctx.lineWidth = Math.max(Math.floor(this._size / 15), 1);
+          ctx.globalAlpha = opacity * this._fillOpacity;
           ctx.strokeStyle = ctx.fillStyle;
           ctx.beginPath();
           ctx.moveTo(x1, y1);
@@ -16240,8 +16298,8 @@ var Two = (() => {
           changed["stroke-width"] = getEffectiveStrokeWidth(this);
         }
         if (this._flagOpacity) {
-          changed["stroke-opacity"] = this._opacity;
-          changed["fill-opacity"] = this._opacity;
+          changed["stroke-opacity"] = this._opacity * this._strokeOpacity;
+          changed["fill-opacity"] = this._opacity * this._fillOpacity;
         }
         if (this._flagClassName) {
           changed["class"] = this.classList.join(" ");
@@ -16452,6 +16510,8 @@ var Two = (() => {
         }
         if (this._flagOpacity) {
           changed.opacity = this._opacity;
+          changed["fill-opacity"] = this._fillOpacity;
+          changed["stroke-opacity"] = this._strokeOpacity;
         }
         if (this._flagClassName) {
           changed["class"] = this.classList.join(" ");
@@ -17068,9 +17128,6 @@ var Two = (() => {
             ctx.lineCap = cap;
           }
         }
-        if (typeof opacity === "number") {
-          ctx.globalAlpha = opacity;
-        }
         if (dashes && dashes.length > 0) {
           ctx.lineDashOffset = dashes.offset || 0;
           ctx.setLineDash(dashes);
@@ -17167,6 +17224,7 @@ var Two = (() => {
           ctx.closePath();
         }
         if (!webgl.isHidden.test(fill)) {
+          ctx.globalAlpha = opacity * elem._fillOpacity;
           isOffset = fill._renderer && fill._renderer.offset;
           if (isOffset) {
             ctx.save();
@@ -17179,6 +17237,7 @@ var Two = (() => {
           }
         }
         if (!webgl.isHidden.test(stroke)) {
+          ctx.globalAlpha = opacity * elem._strokeOpacity;
           isOffset = stroke._renderer && stroke._renderer.offset;
           if (isOffset) {
             ctx.save();
@@ -17621,9 +17680,6 @@ var Two = (() => {
             ctx.lineWidth = getEffectiveStrokeWidth(elem);
           }
         }
-        if (typeof opacity === "number") {
-          ctx.globalAlpha = opacity;
-        }
         if (dashes && dashes.length > 0) {
           ctx.lineDashOffset = dashes.offset || 0;
           ctx.setLineDash(dashes);
@@ -17632,6 +17688,7 @@ var Two = (() => {
         ctx.scale(scale.x, scale.y);
         ctx.translate(cx, cy);
         if (!webgl.isHidden.test(fill)) {
+          ctx.globalAlpha = opacity * elem._fillOpacity;
           if (fill._renderer && fill._renderer.offset) {
             sx = fill._renderer.scale.x;
             sy = fill._renderer.scale.y;
@@ -17656,6 +17713,7 @@ var Two = (() => {
           }
         }
         if (!webgl.isHidden.test(stroke)) {
+          ctx.globalAlpha = opacity * elem._strokeOpacity;
           if (stroke._renderer && stroke._renderer.offset) {
             sx = stroke._renderer.scale.x;
             sy = stroke._renderer.scale.y;
@@ -17696,6 +17754,7 @@ var Two = (() => {
           x1 = -metrics.width / 2;
           x2 = metrics.width / 2;
           ctx.lineWidth = Math.max(Math.floor(elem._size / 15), 1);
+          ctx.globalAlpha = opacity * elem._fillOpacity;
           ctx.strokeStyle = ctx.fillStyle;
           ctx.beginPath();
           ctx.moveTo(x1, y1);

@@ -234,6 +234,39 @@ function applySvgViewBox(node, value) {
   return node;
 }
 
+// A manual Two matrix is local to its parent. For live graphics, remove the
+// parent's transform from the browser CTM to retain CSS transforms and origins.
+function getManualTransform(node, computedTransform) {
+  const parent = node.parentElement;
+  if (node.isConnected && node.localName !== 'svg' && node.getScreenCTM
+    && parent && parent.getScreenCTM) {
+    const matrix = node.getScreenCTM();
+    const ancestor = parent.getScreenCTM();
+    if (matrix && ancestor && ancestor.a * ancestor.d !== ancestor.b * ancestor.c) {
+      return ancestor.inverse().multiply(matrix);
+    }
+  }
+
+  // Computed CSS is local, including when the parent transform is singular.
+  if (computedTransform && computedTransform !== 'none') {
+    return new root.DOMMatrix(computedTransform);
+  }
+
+  const list = node.transform && node.transform.baseVal;
+  if (!list || !list.numberOfItems) return null;
+  let matrix = list.getItem(0).matrix;
+  for (let i = 1; i < list.numberOfItems; i++) {
+    matrix = matrix.multiply(list.getItem(i).matrix);
+  }
+  return matrix;
+}
+
+function getImportOpacity(value) {
+  const number = parseFloat(value);
+  if (!Number.isFinite(number)) return 1;
+  return Math.max(0, Math.min(1, value.trim().endsWith('%') ? number / 100 : number));
+}
+
 /**
  * @name Two.Utils.applySvgAttributes
  * @function
@@ -248,7 +281,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     attributes = {},
     extracted = {};
   let i, m, key, value, prop, attr;
-  let transforms, x, y;
+  let transforms, computedTransform, x, y;
   let id, scene, ref;
   let ca, cb, cc, error;
 
@@ -260,6 +293,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
   if (root.getComputedStyle && !isSvgImport(node)) {
     // Convert CSSStyleDeclaration to a normal object
     const computedStyles = root.getComputedStyle(node);
+    computedTransform = computedStyles.transform;
     i = computedStyles.length;
 
     while (i--) {
@@ -358,6 +392,14 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
       case 'transform':
         // TODO: Check this out https://github.com/paperjs/paper.js/blob/develop/src/svg/SvgImport.js#L315
         if (/none/i.test(value)) break;
+        if (!Constants.AutoCalculateImportedMatrices) {
+          m = getManualTransform(node, computedTransform);
+          if (m) {
+            elem._matrix.manual = true;
+            elem._matrix.set(m.a, m.c, m.e, m.b, m.d, m.f, 0, 0, 1);
+          }
+          break;
+        }
         m =
           node.transform &&
           node.transform.baseVal &&
@@ -372,31 +414,23 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
         // Might happen when transform string is empty or not valid.
         if (m === null) break;
 
-        if (Constants.AutoCalculateImportedMatrices) {
-          // Decompose and infer Two.js related properties.
-          transforms = decomposeMatrix(m);
+        // Decompose and infer Two.js related properties.
+        transforms = decomposeMatrix(m);
 
-          elem.translation.set(transforms.translateX, transforms.translateY);
-          elem.rotation = Math.PI * (transforms.rotation / 180);
-          elem.scale = new Vector(transforms.scaleX, transforms.scaleY);
+        elem.translation.set(transforms.translateX, transforms.translateY);
+        elem.rotation = Math.PI * (transforms.rotation / 180);
+        elem.scale = new Vector(transforms.scaleX, transforms.scaleY);
 
-          x = parseFloat((styles.x + '').replace('px'));
-          y = parseFloat((styles.y + '').replace('px'));
+        x = parseFloat((styles.x + '').replace('px'));
+        y = parseFloat((styles.y + '').replace('px'));
 
-          // Override based on attributes.
-          if (x) {
-            elem.translation.x = x;
-          }
+        // Override based on attributes.
+        if (x) {
+          elem.translation.x = x;
+        }
 
-          if (y) {
-            elem.translation.y = y;
-          }
-        } else {
-          // Edit the underlying matrix and don't force an auto calc.
-          if (!isSvgImport(node)) m = node.getCTM();
-          if (!m) break;
-          elem._matrix.manual = true;
-          elem._matrix.set(m.a, m.c, m.e, m.b, m.d, m.f, 0, 0, 1);
+        if (y) {
+          elem.translation.y = y;
         }
 
         break;
@@ -438,12 +472,16 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
       case 'opacity':
       case 'stroke-opacity':
       case 'fill-opacity':
-        // Only apply styles to rendered shapes
-        // in the scene.
+        if (isSvgImport(node)) {
+          if (key === 'opacity') {
+            elem.opacity = getImportOpacity(value);
+          } else if (elem instanceof Path || elem instanceof Text) {
+            const paint = key === 'fill-opacity' ? 'fillOpacity' : 'strokeOpacity';
+            elem[paint] = getImportOpacity(value);
+          }
+          break;
+        }
         if (elem instanceof Group) {
-          // Paint opacity is inherited by drawables; applying it here as
-          // container opacity would multiply it again at every group level.
-          if (isSvgImport(node) && key !== 'opacity') break;
           elem._opacity = parseFloat(value);
           break;
         }
@@ -562,7 +600,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
 
   if (Object.keys(node.dataset).length) elem.dataset = node.dataset;
 
-  if (isSvgImport(node) && elem._matrix && elem._matrix.manual) {
+  if (elem._matrix && elem._matrix.manual) {
     // Readers center geometry around the origin. Manual matrices must apply
     // that local offset after the SVG transform, including its scale/skew.
     elem._matrix.translate(
