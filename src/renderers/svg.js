@@ -517,8 +517,8 @@ const svg = {
       }
 
       if (this._flagOpacity) {
-        changed['stroke-opacity'] = this._opacity;
-        changed['fill-opacity'] = this._opacity;
+        changed['stroke-opacity'] = this._opacity * this._strokeOpacity;
+        changed['fill-opacity'] = this._opacity * this._fillOpacity;
       }
 
       if (this._flagClassName) {
@@ -809,6 +809,8 @@ const svg = {
       }
       if (this._flagOpacity) {
         changed.opacity = this._opacity;
+        changed['fill-opacity'] = this._fillOpacity;
+        changed['stroke-opacity'] = this._strokeOpacity;
       }
       if (this._flagClassName) {
         changed['class'] = this.classList.join(' ');
