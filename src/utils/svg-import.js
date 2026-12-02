@@ -166,8 +166,9 @@ export function parseSvg(input, options, baseURL) {
   }
 
   // Browser defaults previously came from getComputedStyle in the live page.
-  if (!svg.hasAttribute('fill')) svg.setAttribute('fill', '#000');
-  if (!svg.hasAttribute('stroke')) svg.setAttribute('stroke', 'none');
+  for (const name of ['fill', 'stroke', 'font-family', 'font-size', 'font-weight']) {
+    if (!svg.hasAttribute(name)) svg.setAttribute(name, initialStyles[name]);
+  }
 
   const ids = new Map();
   for (const node of [svg, ...svg.querySelectorAll('[id]')]) {

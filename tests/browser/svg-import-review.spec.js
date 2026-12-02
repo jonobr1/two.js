@@ -27,6 +27,34 @@ test('blank fragments synchronously return empty groups without making requests'
   expect(requests).toEqual([]);
 });
 
+test('imported text uses SVG font defaults and respects font inheritance', async ({ page }) => {
+  const styles = await page.evaluate(() => {
+    const two = new Two();
+    const group = two.load('<svg xmlns="http://www.w3.org/2000/svg">'
+      + '<text id="plain">Plain</text>'
+      + '<text id="inherited" font-size="inherit" font-family="inherit" font-weight="inherit">Inherited</text>'
+      + '<g style="font-size:24px;font-family:monospace;font-weight:bold">'
+      + '<text id="group-font">Group</text>'
+      + '<text id="override" font-size="12" font-weight="normal">Override</text></g></svg>');
+    const fragment = two.load('<text>Fragment</text>');
+    const textStyles = (text) => [text.size, text.family, text.weight];
+    return {
+      plain: textStyles(group.getById('plain')),
+      inherited: textStyles(group.getById('inherited')),
+      groupFont: textStyles(group.getById('group-font')),
+      override: textStyles(group.getById('override')),
+      fragment: textStyles(fragment.children[0]),
+    };
+  });
+  expect(styles).toEqual({
+    plain: [16, 'serif', 'normal'],
+    inherited: [16, 'serif', 'normal'],
+    groupFont: [24, 'monospace', 'bold'],
+    override: [12, 'monospace', 'normal'],
+    fragment: [16, 'serif', 'normal'],
+  });
+});
+
 async function sampleImportedPixels({ renderer, cases }) {
   const results = [];
   for (const markup of cases) {
@@ -51,6 +79,24 @@ async function sampleImportedPixels({ renderer, cases }) {
 }
 
 for (const renderer of ['svg', 'canvas', 'webgl']) {
+  test(`${renderer}: root gradient paints inherit stop colors without a circular reference`, async ({ page }) => {
+    const cases = [
+      '<svg xmlns="http://www.w3.org/2000/svg" fill="url(#paint)" color="red">'
+        + '<defs><linearGradient id="paint" x2="1"><stop offset="0" stop-color="currentColor"/>'
+        + '<stop offset="1" stop-color="currentColor"/></linearGradient></defs>'
+        + '<rect width="40" height="40"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" stroke="url(#ink)" color="blue">'
+        + '<defs><radialGradient id="ink" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="currentColor"/>'
+        + '<stop offset="1" stop-color="currentColor"/></radialGradient></defs>'
+        + '<circle cx="20" cy="10" r="10" fill="none" stroke-width="6"/></svg>',
+    ];
+    const pixels = await page.evaluate(sampleImportedPixels, { renderer, cases });
+    const expected = [[255, 0, 0, 255], [0, 0, 255, 255]];
+    expected.forEach((rgba, index) => rgba.forEach((value, channel) => {
+      expect(Math.abs(pixels[index][channel] - value), cases[index]).toBeLessThanOrEqual(1);
+    }));
+  });
+
   test(`${renderer}: text and delegated shape readers preserve presentation styles`, async ({ page }) => {
     const result = await page.evaluate((renderer) => {
       const two = new Two({ type: Two.Types[renderer], width: 100, height: 100 });

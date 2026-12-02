@@ -1344,7 +1344,7 @@ var Two = (() => {
      * @name Two.PublishDate
      * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
      */
-    PublishDate: "2026-12-01T18:43:06.793Z",
+    PublishDate: "2026-12-02T21:28:11.273Z",
     /**
      * @name Two.Identifier
      * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -13668,8 +13668,9 @@ var Two = (() => {
         }
       }
     }
-    if (!svg3.hasAttribute("fill")) svg3.setAttribute("fill", "#000");
-    if (!svg3.hasAttribute("stroke")) svg3.setAttribute("stroke", "none");
+    for (const name of ["fill", "stroke", "font-family", "font-size", "font-weight"]) {
+      if (!svg3.hasAttribute(name)) svg3.setAttribute(name, initialStyles[name]);
+    }
     const ids = /* @__PURE__ */ new Map();
     for (const node of [svg3, ...svg3.querySelectorAll("[id]")]) {
       if (node.id && !ids.has(node.id)) ids.set(node.id, node);
@@ -14061,6 +14062,7 @@ var Two = (() => {
           break;
         case "fill":
         case "stroke":
+          if (elem instanceof Gradient) break;
           prop = (elem instanceof Group ? "_" : "") + key;
           if (regex2.cssBackgroundImage.test(value)) {
             id = value.replace(regex2.cssBackgroundImage, "$1");

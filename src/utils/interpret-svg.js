@@ -511,6 +511,9 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
         break;
       case 'fill':
       case 'stroke':
+        // Gradients supply paint. Resolving their inherited paint here can
+        // re-enter the same definition while its stops are being imported.
+        if (elem instanceof Gradient) break;
         prop = (elem instanceof Group ? '_' : '') + key;
         if (regex.cssBackgroundImage.test(value)) {
           id = value.replace(regex.cssBackgroundImage, '$1');
