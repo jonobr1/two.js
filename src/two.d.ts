@@ -21,6 +21,7 @@ declare module 'two.js' {
      * @property {Object} - The different rendering types available in the library.
      */
     static Types: {
+      webgpu: 'WebGPURenderer';
       webgl: 'WebGLRenderer';
       svg: 'SVGRenderer';
       canvas: 'CanvasRenderer';
@@ -92,6 +93,7 @@ declare module 'two.js' {
     static Star: typeof Star;
     static CanvasRenderer: typeof CanvasRenderer;
     static SVGRenderer: typeof SVGRenderer;
+    static WebGPURenderer: typeof WebGPURenderer;
     static WebGLRenderer: typeof WebGLRenderer;
     static Commands: {
       move: 'M';
@@ -140,9 +142,9 @@ declare module 'two.js' {
     type: (typeof Two.Types)[keyof typeof Two.Types];
     /**
      * @name Two#renderer
-     * @property {(Two.SVGRenderer|CanvasRenderer|WebGLRenderer)} - The instantiated rendering class for the instance. For a list of possible rendering types check out Two.Types.
+     * @property {(Two.SVGRenderer|CanvasRenderer|WebGLRenderer|WebGPURenderer)} - The instantiated rendering class for the instance. For a list of possible rendering types check out Two.Types.
      */
-    renderer: SVGRenderer | CanvasRenderer | WebGLRenderer;
+    renderer: SVGRenderer | CanvasRenderer | WebGLRenderer | WebGPURenderer;
     /**
      * @name Two#scene
      * @property {Group} - The base level {@link Two.Group} which houses all objects for the instance. Because it is a {@link Two.Group} transformations can be applied to it that will affect all objects in the instance. This is handy as a makeshift inverted camera.
@@ -707,6 +709,7 @@ declare module 'two.js' {
   import { RoundedRectangle } from 'two.js/src/shapes/rounded-rectangle';
   import { Renderer as CanvasRenderer } from 'two.js/src/renderers/canvas';
   import { Renderer as SVGRenderer } from 'two.js/src/renderers/svg';
+  import { Renderer as WebGPURenderer } from 'two.js/src/renderers/webgpu';
   import { Renderer as WebGLRenderer } from 'two.js/src/renderers/webgl';
 
   export type BoundingBox = {
