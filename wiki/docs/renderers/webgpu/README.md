@@ -14,7 +14,7 @@ Extends: [Two.Events](/docs/events/)
 </div>
 
 
-Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or localhost. Solid closed paths draw as ordered instances with shared contour storage, adaptive cubic subdivision, antialiased coverage and premultiplied source-over blending. Editable paths upload changed data. Unchanged scenes retain their previous presentation. Text, images, gradient paint and complex contours can be composed as ordered Canvas raster layers at backing resolution. Masks, render hooks, overdraw and scenes exceeding the layer budget use a single Canvas raster pass. These uploads require an origin-clean canvas. Inspect renderer.stats.mode to identify the active path.
+Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or localhost. Solid closed paths draw as ordered instances with shared contour storage, adaptive cubic subdivision, antialiased coverage and premultiplied source-over blending. Editable paths upload changed data. Unchanged scenes retain their previous presentation. Decoded images and sprite sheets on unstroked rectangles share source textures. Moving images and changing sprite frames update instance data. Canvas image sources are refreshed once per source per rendered frame. Text, gradient paint and complex contours can be composed as ordered Canvas raster layers at backing resolution. Masks, render hooks, overdraw and scenes exceeding the layer budget use a single Canvas raster pass. These uploads require an origin-clean canvas. Inspect renderer.stats.mode to identify the active path.
 
 
 <div class="meta">
@@ -53,7 +53,7 @@ Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or loca
 <div class="properties">
 
 
-The latest frame's mode, rasterization reason, total GPU draw calls, native instance count, uploaded buffer bytes, texture upload count and texture bytes.
+The latest frame's mode, rasterization reason, total GPU draw calls, native instance count, uploaded buffer bytes, texture upload count and texture bytes. residentTextures and residentTextureBytes count native source textures retained after this frame.
 
 
 </div>
@@ -69,8 +69,8 @@ The latest frame's mode, rasterization reason, total GPU draw calls, native inst
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L76">
-    webgpu.js:76
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L81">
+    webgpu.js:81
   </a>
 
 </div>
@@ -116,8 +116,8 @@ Resolves to this renderer when the device and pipeline are ready. Initialization
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L103">
-    webgpu.js:103
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L111">
+    webgpu.js:111
   </a>
 
 </div>
@@ -161,8 +161,8 @@ Resize the canvas and invalidate its presentation and pixel-dependent geometry.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L192">
-    webgpu.js:192
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L202">
+    webgpu.js:202
   </a>
 
 </div>
@@ -206,8 +206,8 @@ Render the scene. A request made during device initialization is replayed with t
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L458">
-    webgpu.js:458
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L490">
+    webgpu.js:490
   </a>
 
 </div>
@@ -251,8 +251,8 @@ Unconfigure the canvas and destroy this renderer's buffers and device. Two.dispo
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L574">
-    webgpu.js:574
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/renderers/webgpu.js#L635">
+    webgpu.js:635
   </a>
 
 </div>

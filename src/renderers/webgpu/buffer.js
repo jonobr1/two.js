@@ -1,5 +1,8 @@
 /* eslint-env es6 */
 /* global GPUBufferUsage */
+// Shared by the solid-path and textured-rectangle instance layouts.
+export const instanceStride = 24;
+
 // A CPU mirror allows buffer growth without reading back from the GPU.
 // Join nearby writes. Widely separated dirty objects keep separate ranges.
 export class StorageBuffer {

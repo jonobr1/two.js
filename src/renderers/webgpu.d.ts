@@ -21,6 +21,8 @@ declare module 'two.js/src/renderers/webgpu' {
       bufferBytes: number;
       textureUploads: number;
       textureBytes: number;
+      residentTextures: number;
+      residentTextureBytes: number;
     };
     setSize(width: number, height: number, ratio?: number): this;
     render(): this;

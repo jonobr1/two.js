@@ -233,6 +233,203 @@
     assert.deepEqual(await pixel(two, 75, 50), [255, 0, 0, 255]);
   });
 
+  function sheetCanvas(colors, columns, side = 12) {
+    const source = document.createElement('canvas');
+    source.width = columns * side;
+    source.height = Math.ceil(colors.length / columns) * side;
+    const ctx = source.getContext('2d');
+    colors.forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(
+        (i % columns) * side,
+        Math.floor(i / columns) * side,
+        side,
+        side,
+      );
+    });
+    return source;
+  }
+
+  async function decodeSheet(colors, columns) {
+    const image = document.createElement('img');
+    image.src = sheetCanvas(colors, columns).toDataURL();
+    await image.decode();
+    return image;
+  }
+
+  test('Decoded images share GPU storage, preserve order and release unused sources', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const red = await decodeSheet(['#f00'], 1);
+    const blue = await decodeSheet(['#00f'], 1);
+    const shared = new Two.Texture(red);
+    const a = two.makeImage(shared, 30, 50, 24, 24);
+    const b = two.makeImage(new Two.Texture(red), 40, 50, 24, 24);
+    two.render();
+    assert.equal(r.stats.mode, 'native');
+    assert.equal(r.stats.textureUploads, 1);
+    assert.equal(r.stats.textureBytes, 12 * 12 * 4);
+    assert.equal(r.stats.residentTextures, 1);
+    assert.equal(r.stats.draws, 1);
+    two.render();
+    assert.equal(r.stats.textureBytes, 0);
+    assert.equal(r.stats.bufferBytes, 0);
+    assert.equal(r.stats.draws, 0);
+    b.position.x = 65;
+    two.render();
+    assert.equal(r.stats.textureBytes, 0);
+    assert.ok(r.stats.bufferBytes > 0);
+    assert.deepEqual(await pixel(two, 65, 50), [255, 0, 0, 255]);
+    b.texture = new Two.Texture(blue);
+    b.position.x = 32;
+    b.opacity = 0.5;
+    two.render();
+    assert.equal(r.stats.residentTextures, 2);
+    assert.equal(r.stats.textureUploads, 1);
+    const mix = await pixel(two, 30, 50);
+    assert.ok(
+      Math.abs(mix[0] - 127) <= 1 &&
+        Math.abs(mix[2] - 128) <= 1 &&
+        mix[3] === 255,
+    );
+    a.remove();
+    two.render();
+    assert.equal(r.stats.residentTextureBytes, 12 * 12 * 4);
+    b.remove();
+    two.render();
+    assert.equal(r.stats.residentTextures, 0);
+    assert.equal((await pixel(two, 30, 50))[3], 0);
+    two.add(a);
+    two.render();
+    assert.equal(
+      r.stats.textureUploads,
+      1,
+      'Reattach reacquires evicted source',
+    );
+    assert.deepEqual(await pixel(two, 30, 50), [255, 0, 0, 255]);
+  });
+
+  test('One decoded sheet supports independent frame indices on the same texture across a raster layer', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const sheet = await decodeSheet(['#f00', '#0f0', '#00f', '#ff0'], 2);
+    const texture = new Two.Texture(sheet);
+    const a = two.makeSprite(texture, 35, 50, 2, 2);
+    const middle = two.makeRectangle(40, 50, 8, 8);
+    middle.fill = new Two.LinearGradient(-4, 0, 4, 0, [
+      new Two.Stop(0, '#fff'),
+      new Two.Stop(1, '#fff'),
+    ]);
+    middle.noStroke();
+    const b = two.makeSprite(texture, 47, 50, 2, 2);
+    b.index = 3;
+    two.render();
+    assert.equal(r.stats.mode, 'hybrid');
+    assert.equal(r.stats.residentTextures, 1);
+    assert.equal(r.stats.draws, 3);
+    assert.deepEqual(await pixel(two, 34, 50), [255, 0, 0, 255]);
+    assert.deepEqual(await pixel(two, 39, 50), [255, 255, 255, 255]);
+    assert.deepEqual(await pixel(two, 42, 50), [255, 255, 0, 255]);
+    middle.remove();
+    a.index = 2;
+    b.index = 1;
+    two.render();
+    assert.equal(r.stats.draws, 1);
+    assert.equal(r.stats.textureBytes, 0);
+    assert.deepEqual(await pixel(two, 35, 50), [0, 0, 255, 255]);
+    assert.deepEqual(await pixel(two, 47, 50), [0, 255, 0, 255]);
+    const lost = new Promise((resolve) => r.on('devicelost', resolve));
+    r._device.destroy();
+    await lost;
+    await r.ready;
+    assert.equal(
+      r.stats.textureUploads,
+      1,
+      'Shared sheet reuploaded on replacement device',
+    );
+    assert.deepEqual(await pixel(two, 35, 50), [0, 0, 255, 255]);
+  });
+
+  test('Live canvas sources refresh once per frame and resize cleanly', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const source = sheetCanvas(['#f00'], 1);
+    const texture = new Two.Texture(source);
+    two.makeImage(texture, 25, 50, 20, 20);
+    two.makeImage(texture, 75, 50, 20, 20);
+    two.render();
+    assert.equal(r.stats.textureUploads, 1);
+    assert.deepEqual(await pixel(two, 25, 50), [255, 0, 0, 255]);
+    source.width = 24;
+    const ctx = source.getContext('2d');
+    ctx.fillStyle = '#0f0';
+    ctx.fillRect(0, 0, 24, 12);
+    two.render();
+    assert.equal(r.stats.textureUploads, 1);
+    assert.equal(r.stats.textureBytes, 24 * 12 * 4);
+    assert.deepEqual(await pixel(two, 75, 50), [0, 255, 0, 255]);
+  });
+
+  test('Image modes, direct source reload and solid paint transitions', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const source = await decodeSheet(['#f00', '#00f'], 2);
+    const texture = new Two.Texture(source);
+    const node = two.makeImage(texture, 50, 50, 40, 40, 'fit');
+    two.render();
+    assert.deepEqual(await pixel(two, 40, 50), [255, 0, 0, 255]);
+    assert.equal((await pixel(two, 40, 32))[3], 0);
+    node.mode = 'stretch';
+    two.render();
+    assert.deepEqual(await pixel(two, 40, 32), [255, 0, 0, 255]);
+    const reload = new Promise((resolve) =>
+      source.addEventListener('load', resolve, { once: true }),
+    );
+    source.src = sheetCanvas(['#0f0', '#ff0'], 2).toDataURL();
+    await reload;
+    two.render();
+    assert.equal(r.stats.textureUploads, 1);
+    assert.deepEqual(await pixel(two, 40, 32), [0, 255, 0, 255]);
+    node.fill = '#00f';
+    two.render();
+    assert.equal(r.stats.residentTextures, 0);
+    assert.deepEqual(await pixel(two, 50, 50), [0, 0, 255, 255]);
+    node.fill = texture;
+    two.render();
+    assert.deepEqual(await pixel(two, 40, 50), [0, 255, 0, 255]);
+  });
+
+  test('Non-repeating sprite edges use both sheet filtering and shape coverage', async function (assert, two) {
+    await two.renderer.ready;
+    const image = await decodeSheet(['#2000cc', '#0f0'], 2);
+    const sprite = two.makeSprite(new Two.Texture(image), 45.25, 50.375, 2, 1);
+    two.render();
+
+    // Canvas pattern filters differ between engines. Measure geometric
+    // coverage independently and apply the source filter's two texel weights.
+    const reference = document.createElement('canvas').getContext('2d');
+    const left = sprite.position.x - sprite.width / 2;
+    const top = sprite.position.y - sprite.height / 2;
+    reference.fillRect(left, top, sprite.width, sprite.height);
+    const shapeAlpha = reference.getImageData(44, 44, 1, 1).data[3];
+    const actual = await pixel(two, 44, 44);
+    // The pixel centre is 0.125 inside the sheet. Bilinear interpolation
+    // weights the opaque edge texel by 0.625 and transparent black by 0.375.
+    assert.ok(
+      Math.abs(shapeAlpha - 255 * 0.625) <= 2,
+      'The shape covers five eighths of the test pixel',
+    );
+    assert.ok(
+      Math.abs(actual[3] - shapeAlpha * 0.625) <= 2,
+      'Edge alpha includes the transparent texel outside the sheet',
+    );
+    sprite.scale = 2;
+    two.renderer.setSize(100, 100, 2);
+    two.render();
+    assert.equal(
+      two.renderer.stats.textureBytes,
+      0,
+      'Zoom and DPR changes reuse source pixels',
+    );
+    assert.deepEqual(await pixel(two, 90, 100), [32, 0, 204, 255]);
+  });
+
   test('Device loss redraws the retained scene with a replacement device', async function (assert, two) {
     const renderer = await two.renderer.ready;
     const p = two.makeRectangle(40, 40, 15, 15);

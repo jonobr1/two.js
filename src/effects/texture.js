@@ -371,8 +371,10 @@ export class Texture extends Element {
 
       if (CanvasPolyfill.isHeadless) {
         Texture.loadHeadlessBuffer(texture, loaded);
-      } else {
-        texture.image.src = texture.src;
+      } else if (!(image.complete && image.naturalWidth > 0 && image.src === texture.src)) {
+        // Reassigning a decoded image's URL queues another load event. Source
+        // consumers would unnecessarily invalidate newly cached pixels.
+        image.src = texture.src;
       }
     },
     video: function (texture, callback) {

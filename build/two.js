@@ -1344,7 +1344,7 @@ var Two = (() => {
      * @name Two.PublishDate
      * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
      */
-    PublishDate: "2026-12-05T05:08:22.318Z",
+    PublishDate: "2026-12-05T05:44:23.080Z",
     /**
      * @name Two.Identifier
      * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -2420,8 +2420,8 @@ var Two = (() => {
         _Texture.ImageRegistry.add(texture.src, image);
         if (CanvasPolyfill.isHeadless) {
           _Texture.loadHeadlessBuffer(texture, loaded);
-        } else {
-          texture.image.src = texture.src;
+        } else if (!(image.complete && image.naturalWidth > 0 && image.src === texture.src)) {
+          image.src = texture.src;
         }
       },
       video: function(texture, callback) {
@@ -14419,6 +14419,7 @@ var Two = (() => {
   };
 
   // src/renderers/webgpu/buffer.js
+  var instanceStride = 24;
   var StorageBuffer = class {
     constructor() {
       this.data = new Float32Array(256);
@@ -14758,6 +14759,227 @@ var Two = (() => {
     }
   };
 
+  // src/renderers/webgpu/images.js
+  var imageShader = `
+struct ImageInstance {
+  rowX: vec4f, rowY: vec4f, bounds: vec4f, mapping: vec4f, limits: vec4f, padding: vec4f,
+}
+@group(0) @binding(0) var<storage, read> items: array<ImageInstance>;
+@group(0) @binding(1) var imageSampler: sampler;
+@group(1) @binding(0) var pixels: texture_2d<f32>;
+
+struct Varyings {
+  @builtin(position) position: vec4f, @location(0) local: vec2f,
+  @location(1) @interpolate(flat) id: u32,
+}
+@vertex fn vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) id: u32) -> Varyings {
+  let corners = array<vec2f,6>(vec2f(0,0), vec2f(1,0), vec2f(0,1), vec2f(0,1), vec2f(1,0), vec2f(1,1));
+  let s = items[id];
+  let p = mix(s.bounds.xy-s.padding.xy, s.bounds.zw+s.padding.xy, corners[v]);
+  return Varyings(vec4f(dot(vec3f(p,1),s.rowX.xyz),dot(vec3f(p,1),s.rowY.xyz),0,1),p,id);
+}
+@fragment fn fragment(in: Varyings) -> @location(0) vec4f {
+  let s = items[in.id];
+  let footprint = max(fwidth(in.local),vec2f(0.000001));
+  let lo = clamp((in.local-s.bounds.xy)/footprint+0.5,vec2f(0),vec2f(1));
+  let hi = clamp((s.bounds.zw-in.local)/footprint+0.5,vec2f(0),vec2f(1));
+  let cover = max(lo+hi-1,vec2f(0));
+  let sourceUV = in.local*s.mapping.xy+s.mapping.zw;
+  let uv = clamp(sourceUV, s.limits.xy, s.limits.zw);
+  // Canvas patterns interpolate transparent black outside a non-repeating
+  // source. Its filter coverage is independent of antialiasing the path.
+  let edge = min(sourceUV,1.0-sourceUV)*vec2f(textureDimensions(pixels));
+  let nearest = select(vec2f(0),vec2f(1),edge >= vec2f(0));
+  let weight = select(nearest,clamp(edge+0.5,vec2f(0),vec2f(1)),s.padding.z != 0);
+  let border = select(vec2f(1),weight,s.limits.xy >= vec2f(0));
+  return textureSampleLevel(pixels,imageSampler,uv,0) * (s.rowY.w*cover.x*cover.y*border.x*border.y);
+}`;
+  function isImageQuad(node) {
+    if (!(node instanceof Rectangle) || !(node._fill instanceof Texture) || !node._renderer.closed || node.dashes.length || !/^(none|transparent)$/i.test(node._stroke))
+      return false;
+    const v = node._renderer.vertices;
+    if (v.length !== 4 && v.length !== 5) return false;
+    return v[0].command === "M" && v[1].command === "L" && v[2].command === "L" && v[3].command === "L" && v[0].x === v[3].x && v[1].x === v[2].x && v[0].y === v[1].y && v[2].y === v[3].y && (v.length === 4 || v[4].command === "L" && v[4].x === v[0].x && v[4].y === v[0].y);
+  }
+  function updateImageSource(paint) {
+    if (!(paint instanceof Texture) || !(paint._flagSrc || paint._flagImage))
+      return;
+    paint._update();
+    paint._flagSrc = paint._flagImage = false;
+  }
+  var ImageTextures = class {
+    constructor() {
+      this.entries = /* @__PURE__ */ new Map();
+      this.runs = [];
+      this.values = new Float32Array(instanceStride);
+    }
+    begin() {
+      this.runs.length = 0;
+      this.nextRun = 0;
+      this.bytes = 0;
+      this.changed = false;
+    }
+    collect(renderer, node, cache3, fresh, alpha) {
+      const paint = node._fill;
+      updateImageSource(paint);
+      const source = paint.image;
+      const canvas3 = source?.tagName?.toLowerCase() === "canvas";
+      if (!paint.loaded || !canvas3 && (source?.tagName?.toLowerCase() !== "img" || !source.complete))
+        return false;
+      const width = canvas3 ? source.width : source.naturalWidth;
+      const height = canvas3 ? source.height : source.naturalHeight;
+      const limit = renderer._device.limits.maxTextureDimension2D;
+      const scale = paint.scale;
+      const sx = typeof scale === "number" ? scale : scale.x;
+      const sy = typeof scale === "number" ? scale : scale.y;
+      if (!width || !height || width > limit || height > limit || !(sx > 0 && sy > 0) || (renderer._count + 1) * instanceStride * 4 > renderer._storageLimit)
+        return false;
+      const v = node._renderer.vertices;
+      const left = Math.min(v[0].x, v[2].x), top = Math.min(v[0].y, v[2].y);
+      const right = Math.max(v[0].x, v[2].x), bottom = Math.max(v[0].y, v[2].y);
+      const ox = (source.width / 2 - paint.offset.x) / width;
+      const oy = (source.height / 2 - paint.offset.y) / height;
+      const repeatX = paint.repeat === "repeat" || paint.repeat === "repeat-x";
+      const repeatY = paint.repeat === "repeat" || paint.repeat === "repeat-y";
+      const w = width * sx, h = height * sy;
+      if (!(right > left && bottom > top)) return false;
+      const entry = this.useSource(
+        source,
+        width,
+        height,
+        canvas3,
+        renderer._frame
+      );
+      const slot = renderer._count++, offset = slot * instanceStride;
+      const m = cache3.world, data = this.values, ax = 2 / renderer.width, ay = -2 / renderer.height;
+      const det = Math.abs(m[0] * m[4] - m[1] * m[3]) * renderer.ratio;
+      data[0] = m[0] * ax;
+      data[1] = m[1] * ax;
+      data[2] = m[2] * ax - 1;
+      data[4] = m[3] * ay;
+      data[5] = m[4] * ay;
+      data[6] = m[5] * ay + 1;
+      data[7] = alpha;
+      data[8] = left;
+      data[9] = top;
+      data[10] = right;
+      data[11] = bottom;
+      data[12] = 1 / w;
+      data[13] = 1 / h;
+      data[14] = ox;
+      data[15] = oy;
+      data[16] = repeatX ? -1e20 : 0.5 / width;
+      data[17] = repeatY ? -1e20 : 0.5 / height;
+      data[18] = repeatX ? 1e20 : 1 - 0.5 / width;
+      data[19] = repeatY ? 1e20 : 1 - 0.5 / height;
+      data[20] = det ? (Math.abs(m[4]) + Math.abs(m[1])) / det : 0;
+      data[21] = det ? (Math.abs(m[0]) + Math.abs(m[3])) / det : 0;
+      data[22] = renderer.smoothing ? 1 : 0;
+      const instances = renderer._instances;
+      instances.reserve(offset + instanceStride);
+      for (let i = 0; i < instanceStride; i++) {
+        if (instances.data[offset + i] !== data[i]) {
+          instances.data.set(data, offset);
+          instances.dirty(offset, offset + instanceStride);
+          break;
+        }
+      }
+      if (fresh || cache3.slot !== slot || cache3.image !== entry || entry.dirty)
+        this.changed = true;
+      cache3.image = entry;
+      cache3.slot = slot;
+      const last = this.runs[this.runs.length - 1];
+      const layer = renderer._layers[renderer._layerCount - 1];
+      if (last && last.end === slot && last.entry === entry && layer?.before !== slot)
+        last.end++;
+      else this.runs.push({ start: slot, end: slot + 1, entry });
+      return true;
+    }
+    // Key by decoded source: different Texture wrappers can have independent
+    // offsets, scales and frame indices while referring to the same pixels.
+    useSource(source, width, height, canvas3, frame) {
+      let entry = this.entries.get(source);
+      if (!entry) {
+        entry = { source, dirty: true };
+        entry.invalidate = () => {
+          entry.dirty = true;
+        };
+        if (!canvas3) source.addEventListener("load", entry.invalidate);
+        this.entries.set(source, entry);
+      }
+      const url = canvas3 ? "" : source.currentSrc || source.src;
+      if (entry.width !== width || entry.height !== height || entry.url !== url || canvas3)
+        entry.dirty = true;
+      if (entry.frame !== frame) this.bytes += width * height * 4;
+      entry.width = width;
+      entry.height = height;
+      entry.url = url;
+      entry.frame = frame;
+      return entry;
+    }
+    prune(frame) {
+      for (const [source, entry] of this.entries) {
+        if (entry.frame === frame) continue;
+        source.removeEventListener("load", entry.invalidate);
+        entry.texture?.destroy();
+        entry.texture = entry.binding = null;
+        this.entries.delete(source);
+      }
+    }
+    upload(device, pipeline, instances, smoothing, stats) {
+      if (!this.runs.length) return;
+      if (this.buffer !== instances || this.smoothing !== smoothing) {
+        this.buffer = instances;
+        this.smoothing = smoothing;
+        const filter = smoothing ? "linear" : "nearest";
+        this.binding = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: instances } },
+            {
+              binding: 1,
+              resource: device.createSampler({
+                magFilter: filter,
+                minFilter: filter,
+                addressModeU: "repeat",
+                addressModeV: "repeat"
+              })
+            }
+          ]
+        });
+      }
+      for (const entry of this.entries.values()) {
+        if (!entry.dirty) continue;
+        const { width, height, source } = entry;
+        if (!entry.texture || entry.texture.width !== width || entry.texture.height !== height) {
+          entry.texture?.destroy();
+          entry.texture = device.createTexture({
+            size: [width, height],
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT
+          });
+          entry.binding = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(1),
+            entries: [{ binding: 0, resource: entry.texture.createView() }]
+          });
+        }
+        device.queue.copyExternalImageToTexture(
+          { source },
+          { texture: entry.texture, premultipliedAlpha: true },
+          [width, height]
+        );
+        stats.textureUploads++;
+        stats.textureBytes += width * height * 4;
+        entry.dirty = false;
+      }
+    }
+    dispose() {
+      this.prune(-1);
+      this.begin();
+      this.binding = this.buffer = null;
+    }
+  };
+
   // src/renderers/webgpu/shader.js
   var shader = `
 struct Shape {
@@ -14859,7 +15081,6 @@ fn coverage(d: f32) -> f32 {
   // src/renderers/webgpu.js
   var identity = [1, 0, 0, 0, 1, 0];
   var clear = [0, 0, 0, 0];
-  var stride = 24;
   function worldMatrix(out, p, m) {
     out[0] = p[0] * m[0] + p[1] * m[3];
     out[1] = p[0] * m[1] + p[1] * m[4];
@@ -14904,10 +15125,13 @@ fn coverage(d: f32) -> f32 {
         instances: 0,
         bufferBytes: 0,
         textureUploads: 0,
-        textureBytes: 0
+        textureBytes: 0,
+        residentTextures: 0,
+        residentTextureBytes: 0
       };
       this._instances = new StorageBuffer();
       this._geometry = new StorageBuffer();
+      this._images = new ImageTextures();
       this._cache = /* @__PURE__ */ new WeakMap();
       this._paints = /* @__PURE__ */ new Map();
       this._shared = /* @__PURE__ */ new Map();
@@ -14964,9 +15188,10 @@ fn coverage(d: f32) -> f32 {
             primitive: { topology: "triangle-list" }
           });
         };
-        const [pipeline, composite] = await Promise.all([
+        const [pipeline, composite, imagePipeline] = await Promise.all([
           makePipeline(shader),
-          makePipeline(layerShader)
+          makePipeline(layerShader),
+          makePipeline(imageShader)
         ]);
         if (this._disposed) {
           device.destroy();
@@ -14980,6 +15205,7 @@ fn coverage(d: f32) -> f32 {
         });
         this.ctx = ctx;
         this._pipeline = pipeline;
+        this._imagePipeline = imagePipeline;
         this._composite = composite;
         this._device = device;
         this._storageLimit = Math.min(
@@ -15032,7 +15258,7 @@ fn coverage(d: f32) -> f32 {
       if (node._mask || r.onBeforeRender || r.onAfterRender)
         return "mask or render hook";
       if (!node._visible || !node._opacity || node._clip) return "";
-      if (paintHook(node._fill) || paintHook(node._stroke))
+      if (paintHook(node._fill) || paintHook(node._stroke) || paintHook(node._texture))
         return "paint render hook";
       if (!(node instanceof Group) && !(node instanceof Path)) {
         return this._queueLayer(node, parent, "non-path content", null);
@@ -15052,6 +15278,7 @@ fn coverage(d: f32) -> f32 {
       const dirty = fresh || parentDirty || node._flagMatrix || node._matrix.manual || node._flagOpacity;
       cache3.frame = this._frame;
       cache3.parent = parent;
+      if (node._texture) updateImageSource(node._texture);
       node._update();
       if (dirty) worldMatrix(cache3.world, parent, node._matrix.elements);
       const alpha = opacity * node._opacity;
@@ -15066,8 +15293,19 @@ fn coverage(d: f32) -> f32 {
           );
           if (reason) return reason;
         }
+      } else if (isImageQuad(node) && this._images.collect(this, node, cache3, fresh, alpha)) {
+        node.flagReset();
+        return "";
       } else {
-        const reason = this._collectPath(node, cache3, fresh, dirty, alpha);
+        const wasImage = !!cache3.image;
+        cache3.image = null;
+        const reason = this._collectPath(
+          node,
+          cache3,
+          fresh || wasImage,
+          dirty,
+          alpha
+        );
         if (reason) {
           cache3.frame = -1;
           return this._queueLayer(
@@ -15105,7 +15343,7 @@ fn coverage(d: f32) -> f32 {
         cache3.key = fresh ? cache3.points.join(",") + "|" + cache3.outline.join(",") : null;
       const shared = cache3.key !== null && this._shared.has(cache3.key);
       const start = shared ? this._shared.get(cache3.key) : this._floats;
-      if ((this._count + 1) * stride * 4 > this._storageLimit || !shared && (start + length) * 4 > this._storageLimit)
+      if ((this._count + 1) * instanceStride * 4 > this._storageLimit || !shared && (start + length) * 4 > this._storageLimit)
         return "storage limit";
       if (!shared && cache3.key !== null) this._shared.set(cache3.key, start);
       const moved = fresh || cache3.slot !== this._count || cache3.start !== start || cache3.shared !== shared;
@@ -15120,8 +15358,8 @@ fn coverage(d: f32) -> f32 {
         this._geometry.dirty(this._floats, this._floats + length);
       }
       if (moved || dirty || strokeDirty || node._flagFill || node._flagStroke || node._flagLinewidth || node._flagStrokeAttenuation || this._resized) {
-        const offset = this._count * stride;
-        this._instances.reserve(offset + stride);
+        const offset = this._count * instanceStride;
+        this._instances.reserve(offset + instanceStride);
         const data = this._instances.data;
         const det = Math.abs(m[0] * m[4] - m[1] * m[3]) * this.ratio;
         const padX = cache3.padding + (det ? (Math.abs(m[4]) + Math.abs(m[1])) / det : 0);
@@ -15145,7 +15383,7 @@ fn coverage(d: f32) -> f32 {
         data[offset + 21] = cache3.points.length / 2;
         data[offset + 22] = cache3.outer;
         data[offset + 23] = cache3.inner;
-        this._instances.dirty(offset, offset + stride);
+        this._instances.dirty(offset, offset + instanceStride);
       }
       cache3.slot = this._count++;
       cache3.start = start;
@@ -15190,6 +15428,8 @@ fn coverage(d: f32) -> f32 {
       }
     }
     _drawRaster(reason) {
+      this._images.dispose();
+      this.stats.residentTextures = this.stats.residentTextureBytes = 0;
       this._trimLayers(0);
       if (!this._raster) {
         this._raster = new Renderer({ smoothing: this.smoothing });
@@ -15235,20 +15475,24 @@ fn coverage(d: f32) -> f32 {
       this._frame++;
       this._count = this._floats = this._layerCount = 0;
       this._shared.clear();
+      this._images.begin();
       const reason = this.overdraw ? "overdraw" : this._collect(this.scene, identity, 1, false);
       if (reason || !this._count && this._layerCount) {
         this._drawRaster(reason || this._layers[0].reason);
         return this;
       }
       this._trimLayers(this._layerCount);
+      this._images.prune(this._frame);
+      stats.residentTextures = this._images.entries.size;
+      stats.residentTextureBytes = this._images.bytes;
       stats.mode = this._layerCount ? "hybrid" : "native";
       stats.reason = this._layerCount ? this._layers[0].reason : "";
       stats.instances = this._count;
-      if (!this._layerCount && !this._lastLayerCount && !this._resized && this._count === this._lastCount && !this._geometry.ranges.length && !this._instances.ranges.length)
+      if (!this._layerCount && !this._lastLayerCount && !this._resized && !this._images.changed && (!this._images.runs.length || this.smoothing === this._images.smoothing) && this._count === this._lastCount && !this._geometry.ranges.length && !this._instances.ranges.length)
         return this;
       const device = this._device;
       const oldInstances = this._instances.buffer, oldGeometry = this._geometry.buffer;
-      stats.bufferBytes = this._instances.upload(device, this._count * stride) + this._geometry.upload(device, this._floats);
+      stats.bufferBytes = this._instances.upload(device, this._count * instanceStride) + this._geometry.upload(device, this._floats);
       if (!this._bindings || oldInstances !== this._instances.buffer || oldGeometry !== this._geometry.buffer) {
         this._bindings = device.createBindGroup({
           layout: this._pipeline.getBindGroupLayout(0),
@@ -15258,6 +15502,13 @@ fn coverage(d: f32) -> f32 {
           ]
         });
       }
+      this._images.upload(
+        device,
+        this._imagePipeline,
+        this._instances.buffer,
+        this.smoothing,
+        stats
+      );
       if (this._layerCount) this._uploadLayers();
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({
@@ -15274,11 +15525,23 @@ fn coverage(d: f32) -> f32 {
       for (let i = 0; i <= this._layerCount; i++) {
         const layer = i < this._layerCount ? this._layers[i] : null;
         const end = layer ? layer.before : this._count;
-        if (end > first) {
-          pass.setPipeline(this._pipeline);
-          pass.setBindGroup(0, this._bindings);
-          pass.draw(6, end - first, 0, first);
+        while (first < end) {
+          const run = this._images.runs[this._images.nextRun];
+          let stop;
+          if (run && run.start === first) {
+            pass.setPipeline(this._imagePipeline);
+            pass.setBindGroup(0, this._images.binding);
+            pass.setBindGroup(1, run.entry.binding);
+            stop = run.end;
+            this._images.nextRun++;
+          } else {
+            pass.setPipeline(this._pipeline);
+            pass.setBindGroup(0, this._bindings);
+            stop = run ? Math.min(end, run.start) : end;
+          }
+          pass.draw(6, stop - first, 0, first);
           stats.draws++;
+          first = stop;
         }
         if (layer && layer.width && layer.height) {
           pass.setScissorRect(layer.x, layer.y, layer.width, layer.height);
@@ -15305,6 +15568,9 @@ fn coverage(d: f32) -> f32 {
     _releaseGPU() {
       this._instances.dispose();
       this._geometry.dispose();
+      this._images.dispose();
+      this.stats.residentTextures = this.stats.residentTextureBytes = 0;
+      this._imagePipeline = null;
       this._trimLayers(0);
       this._bindings = this._pipeline = this._composite = this._device = null;
       this._cache = /* @__PURE__ */ new WeakMap();

@@ -5,14 +5,19 @@ import { Group } from '../group.js';
 import { Path } from '../path.js';
 import { getEffectiveStrokeWidth } from '../utils/math.js';
 import { Renderer as CanvasRenderer } from './canvas.js';
-import { StorageBuffer } from './webgpu/buffer.js';
+import { StorageBuffer, instanceStride as stride } from './webgpu/buffer.js';
 import { updateContour, updateStroke } from './webgpu/contour.js';
 import { RasterLayer, layerShader } from './webgpu/layer.js';
+import {
+  ImageTextures,
+  isImageQuad,
+  imageShader,
+  updateImageSource,
+} from './webgpu/images.js';
 import { shader } from './webgpu/shader.js';
 
 const identity = [1, 0, 0, 0, 1, 0];
 const clear = [0, 0, 0, 0];
-const stride = 24;
 
 function worldMatrix(out, p, m) {
   out[0] = p[0] * m[0] + p[1] * m[3];
@@ -58,7 +63,7 @@ function parsePaint(ctx, value) {
  * @extends Two.Events
  * @param {Object} [parameters] - Renderer options passed by Two.
  * @param {HTMLCanvasElement} [parameters.domElement] - The output canvas.
- * @description Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or localhost. Solid closed paths draw as ordered instances with shared contour storage, adaptive cubic subdivision, antialiased coverage and premultiplied source-over blending. Editable paths upload changed data. Unchanged scenes retain their previous presentation. Text, images, gradient paint and complex contours can be composed as ordered Canvas raster layers at backing resolution. Masks, render hooks, overdraw and scenes exceeding the layer budget use a single Canvas raster pass. These uploads require an origin-clean canvas. Inspect renderer.stats.mode to identify the active path.
+ * @description Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or localhost. Solid closed paths draw as ordered instances with shared contour storage, adaptive cubic subdivision, antialiased coverage and premultiplied source-over blending. Editable paths upload changed data. Unchanged scenes retain their previous presentation. Decoded images and sprite sheets on unstroked rectangles share source textures. Moving images and changing sprite frames update instance data. Canvas image sources are refreshed once per source per rendered frame. Text, gradient paint and complex contours can be composed as ordered Canvas raster layers at backing resolution. Masks, render hooks, overdraw and scenes exceeding the layer budget use a single Canvas raster pass. These uploads require an origin-clean canvas. Inspect renderer.stats.mode to identify the active path.
  * @example
  * const two = new Two({ type: Two.Types.webgpu }).appendTo(document.body);
  * two.makeCircle(80, 80, 40);
@@ -75,7 +80,7 @@ export class Renderer extends Events {
     this.smoothing = params.smoothing !== false;
     /**
      * @name Two.WebGPURenderer#stats
-     * @property {Object} - The latest frame's mode, rasterization reason, total GPU draw calls, native instance count, uploaded buffer bytes, texture upload count and texture bytes.
+     * @property {Object} - The latest frame's mode, rasterization reason, total GPU draw calls, native instance count, uploaded buffer bytes, texture upload count and texture bytes. residentTextures and residentTextureBytes count native source textures retained after this frame.
      */
     this.stats = {
       mode: 'pending',
@@ -85,9 +90,12 @@ export class Renderer extends Events {
       bufferBytes: 0,
       textureUploads: 0,
       textureBytes: 0,
+      residentTextures: 0,
+      residentTextureBytes: 0,
     };
     this._instances = new StorageBuffer();
     this._geometry = new StorageBuffer();
+    this._images = new ImageTextures();
     this._cache = new WeakMap();
     this._paints = new Map();
     this._shared = new Map();
@@ -150,9 +158,10 @@ export class Renderer extends Events {
           primitive: { topology: 'triangle-list' },
         });
       };
-      const [pipeline, composite] = await Promise.all([
+      const [pipeline, composite, imagePipeline] = await Promise.all([
         makePipeline(shader),
         makePipeline(layerShader),
+        makePipeline(imageShader),
       ]);
       if (this._disposed) {
         device.destroy();
@@ -166,6 +175,7 @@ export class Renderer extends Events {
       });
       this.ctx = ctx;
       this._pipeline = pipeline;
+      this._imagePipeline = imagePipeline;
       this._composite = composite;
       this._device = device;
       this._storageLimit = Math.min(
@@ -223,7 +233,11 @@ export class Renderer extends Events {
     if (!node._visible || !node._opacity || node._clip) return '';
     // A paint callback can change a later scene object. Execute it during
     // the normal Canvas traversal so those side effects keep painter order.
-    if (paintHook(node._fill) || paintHook(node._stroke))
+    if (
+      paintHook(node._fill) ||
+      paintHook(node._stroke) ||
+      paintHook(node._texture)
+    )
       return 'paint render hook';
     if (!(node instanceof Group) && !(node instanceof Path)) {
       return this._queueLayer(node, parent, 'non-path content', null);
@@ -248,6 +262,8 @@ export class Renderer extends Events {
       node._flagOpacity;
     cache.frame = this._frame;
     cache.parent = parent;
+    // Image and Sprite derive their bounds and frame offset from the loaded source.
+    if (node._texture) updateImageSource(node._texture);
     node._update();
     if (dirty) worldMatrix(cache.world, parent, node._matrix.elements);
     const alpha = opacity * node._opacity;
@@ -262,8 +278,22 @@ export class Renderer extends Events {
         );
         if (reason) return reason;
       }
+    } else if (
+      isImageQuad(node) &&
+      this._images.collect(this, node, cache, fresh, alpha)
+    ) {
+      node.flagReset();
+      return '';
     } else {
-      const reason = this._collectPath(node, cache, fresh, dirty, alpha);
+      const wasImage = !!cache.image;
+      cache.image = null;
+      const reason = this._collectPath(
+        node,
+        cache,
+        fresh || wasImage,
+        dirty,
+        alpha,
+      );
       if (reason) {
         cache.frame = -1;
         return this._queueLayer(
@@ -423,6 +453,8 @@ export class Renderer extends Events {
   }
 
   _drawRaster(reason) {
+    this._images.dispose();
+    this.stats.residentTextures = this.stats.residentTextureBytes = 0;
     this._trimLayers(0);
     if (!this._raster) {
       this._raster = new CanvasRenderer({ smoothing: this.smoothing });
@@ -478,6 +510,7 @@ export class Renderer extends Events {
     this._frame++;
     this._count = this._floats = this._layerCount = 0;
     this._shared.clear();
+    this._images.begin();
     const reason = this.overdraw
       ? 'overdraw'
       : this._collect(this.scene, identity, 1, false);
@@ -486,6 +519,9 @@ export class Renderer extends Events {
       return this;
     }
     this._trimLayers(this._layerCount);
+    this._images.prune(this._frame);
+    stats.residentTextures = this._images.entries.size;
+    stats.residentTextureBytes = this._images.bytes;
     stats.mode = this._layerCount ? 'hybrid' : 'native';
     stats.reason = this._layerCount ? this._layers[0].reason : '';
     stats.instances = this._count;
@@ -493,6 +529,9 @@ export class Renderer extends Events {
       !this._layerCount &&
       !this._lastLayerCount &&
       !this._resized &&
+      !this._images.changed &&
+      (!this._images.runs.length ||
+        this.smoothing === this._images.smoothing) &&
       this._count === this._lastCount &&
       !this._geometry.ranges.length &&
       !this._instances.ranges.length
@@ -517,6 +556,13 @@ export class Renderer extends Events {
         ],
       });
     }
+    this._images.upload(
+      device,
+      this._imagePipeline,
+      this._instances.buffer,
+      this.smoothing,
+      stats,
+    );
     if (this._layerCount) this._uploadLayers();
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
@@ -533,11 +579,23 @@ export class Renderer extends Events {
     for (let i = 0; i <= this._layerCount; i++) {
       const layer = i < this._layerCount ? this._layers[i] : null;
       const end = layer ? layer.before : this._count;
-      if (end > first) {
-        pass.setPipeline(this._pipeline);
-        pass.setBindGroup(0, this._bindings);
-        pass.draw(6, end - first, 0, first);
+      while (first < end) {
+        const run = this._images.runs[this._images.nextRun];
+        let stop;
+        if (run && run.start === first) {
+          pass.setPipeline(this._imagePipeline);
+          pass.setBindGroup(0, this._images.binding);
+          pass.setBindGroup(1, run.entry.binding);
+          stop = run.end;
+          this._images.nextRun++;
+        } else {
+          pass.setPipeline(this._pipeline);
+          pass.setBindGroup(0, this._bindings);
+          stop = run ? Math.min(end, run.start) : end;
+        }
+        pass.draw(6, stop - first, 0, first);
         stats.draws++;
+        first = stop;
       }
       if (layer && layer.width && layer.height) {
         pass.setScissorRect(layer.x, layer.y, layer.width, layer.height);
@@ -565,6 +623,9 @@ export class Renderer extends Events {
   _releaseGPU() {
     this._instances.dispose();
     this._geometry.dispose();
+    this._images.dispose();
+    this.stats.residentTextures = this.stats.residentTextureBytes = 0;
+    this._imagePipeline = null;
     this._trimLayers(0);
     this._bindings = this._pipeline = this._composite = this._device = null;
     this._cache = new WeakMap();
