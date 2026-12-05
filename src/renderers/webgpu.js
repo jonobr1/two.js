@@ -14,7 +14,8 @@ import {
   imageShader,
   updateImageSource,
 } from './webgpu/images.js';
-import { shader } from './webgpu/shader.js';
+import { GradientPaints } from './webgpu/gradients.js';
+import { pathShader } from './webgpu/shader.js';
 
 const identity = [1, 0, 0, 0, 1, 0];
 const clear = [0, 0, 0, 0];
@@ -63,7 +64,7 @@ function parsePaint(ctx, value) {
  * @extends Two.Events
  * @param {Object} [parameters] - Renderer options passed by Two.
  * @param {HTMLCanvasElement} [parameters.domElement] - The output canvas.
- * @description Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or localhost. Solid closed paths draw as ordered instances with shared contour storage, adaptive cubic subdivision, antialiased coverage and premultiplied source-over blending. Editable paths upload changed data. Unchanged scenes retain their previous presentation. Decoded images and sprite sheets on unstroked rectangles share source textures. Moving images and changing sprite frames update instance data. Canvas image sources are refreshed once per source per rendered frame. Text, gradient paint and complex contours can be composed as ordered Canvas raster layers at backing resolution. Masks, render hooks, overdraw and scenes exceeding the layer budget use a single Canvas raster pass. These uploads require an origin-clean canvas. Inspect renderer.stats.mode to identify the active path.
+ * @description Select this renderer with `new Two({ type: Two.Types.webgpu })` on HTTPS or localhost. Solid closed paths draw as ordered instances with shared contour storage, adaptive cubic subdivision, antialiased coverage and premultiplied source-over blending. Editable paths upload changed data. Unchanged scenes retain their previous presentation. Decoded images and sprite sheets on unstroked rectangles share source textures. Moving images and changing sprite frames update instance data. Canvas image sources are refreshed once per source per rendered frame. Linear and radial gradient fills and strokes on native paths use retained parameter and color-stop buffers. Changing a stop or focal point updates these buffers. Text and complex contours can be composed as ordered Canvas raster layers at backing resolution. Masks, render hooks, overdraw and scenes exceeding the layer budget use a single Canvas raster pass. These uploads require an origin-clean canvas. Inspect renderer.stats.mode to identify the active path.
  * @example
  * const two = new Two({ type: Two.Types.webgpu }).appendTo(document.body);
  * two.makeCircle(80, 80, 40);
@@ -96,6 +97,7 @@ export class Renderer extends Events {
     this._instances = new StorageBuffer();
     this._geometry = new StorageBuffer();
     this._images = new ImageTextures();
+    this._gradients = new GradientPaints();
     this._cache = new WeakMap();
     this._paints = new Map();
     this._shared = new Map();
@@ -158,11 +160,13 @@ export class Renderer extends Events {
           primitive: { topology: 'triangle-list' },
         });
       };
-      const [pipeline, composite, imagePipeline] = await Promise.all([
-        makePipeline(shader),
-        makePipeline(layerShader),
-        makePipeline(imageShader),
-      ]);
+      const [pipeline, gradientPipeline, composite, imagePipeline] =
+        await Promise.all([
+          makePipeline(pathShader(false)),
+          makePipeline(pathShader(true)),
+          makePipeline(layerShader),
+          makePipeline(imageShader),
+        ]);
       if (this._disposed) {
         device.destroy();
         return this;
@@ -175,6 +179,7 @@ export class Renderer extends Events {
       });
       this.ctx = ctx;
       this._pipeline = pipeline;
+      this._gradientPipeline = gradientPipeline;
       this._imagePipeline = imagePipeline;
       this._composite = composite;
       this._device = device;
@@ -311,11 +316,20 @@ export class Renderer extends Events {
   _collectPath(node, cache, fresh, dirty, alpha) {
     if (!(node instanceof Path) || !node._renderer.closed || node.dashes.length)
       return 'open, dashed or non-path content';
-    if (typeof node._fill !== 'string' || typeof node._stroke !== 'string')
-      return 'gradient or texture paint';
-    if (fresh || node._flagFill) cache.fill = this._paint(node._fill);
-    if (fresh || node._flagStroke) cache.stroke = this._paint(node._stroke);
-    if (!cache.fill || !cache.stroke) return 'extended CSS paint';
+    const previousFill = cache.fill;
+    const previousStroke = cache.stroke;
+    if (typeof node._fill !== 'string')
+      cache.fill = this._gradients.collect(this, node._fill, node, cache);
+    else if (fresh || node._flagFill) cache.fill = this._paint(node._fill);
+    if (typeof node._stroke !== 'string')
+      cache.stroke = this._gradients.collect(this, node._stroke, node, cache);
+    else if (fresh || node._flagStroke)
+      cache.stroke = this._paint(node._stroke);
+    if (!cache.fill || !cache.stroke) return 'unsupported paint';
+    // Paint records are packed in traversal order. Removing a different
+    // gradient may relocate this path's reference while its own flags are clean.
+    const paintChanged =
+      cache.fill !== previousFill || cache.stroke !== previousStroke;
     if (cache.stroke[3] && !(node._linewidth > 0)) return 'stroke style';
     const m = cache.world;
     const zoom =
@@ -363,10 +377,9 @@ export class Renderer extends Events {
     }
     if (
       moved ||
+      paintChanged ||
       dirty ||
       strokeDirty ||
-      node._flagFill ||
-      node._flagStroke ||
       node._flagLinewidth ||
       node._flagStrokeAttenuation ||
       this._resized
@@ -454,6 +467,8 @@ export class Renderer extends Events {
 
   _drawRaster(reason) {
     this._images.dispose();
+    this._gradients.dispose();
+    this._gradientBindings = null;
     this.stats.residentTextures = this.stats.residentTextureBytes = 0;
     this._trimLayers(0);
     if (!this._raster) {
@@ -511,6 +526,7 @@ export class Renderer extends Events {
     this._count = this._floats = this._layerCount = 0;
     this._shared.clear();
     this._images.begin();
+    this._gradients.begin();
     const reason = this.overdraw
       ? 'overdraw'
       : this._collect(this.scene, identity, 1, false);
@@ -530,6 +546,8 @@ export class Renderer extends Events {
       !this._lastLayerCount &&
       !this._resized &&
       !this._images.changed &&
+      !this._gradients.headers.ranges.length &&
+      !this._gradients.stops.ranges.length &&
       (!this._images.runs.length ||
         this.smoothing === this._images.smoothing) &&
       this._count === this._lastCount &&
@@ -544,17 +562,44 @@ export class Renderer extends Events {
       this._instances.upload(device, this._count * stride) +
       this._geometry.upload(device, this._floats);
     if (
-      !this._bindings ||
       oldInstances !== this._instances.buffer ||
       oldGeometry !== this._geometry.buffer
     ) {
-      this._bindings = device.createBindGroup({
-        layout: this._pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this._instances.buffer } },
-          { binding: 1, resource: { buffer: this._geometry.buffer } },
-        ],
+      this._bindings = this._gradientBindings = null;
+    }
+    const gradients = this._gradients;
+    const gradientFrame = gradients.headerFloats > 0;
+    const pipeline = gradientFrame ? this._gradientPipeline : this._pipeline;
+    if (gradientFrame) {
+      const oldHeaders = gradients.headers.buffer;
+      const oldStops = gradients.stops.buffer;
+      stats.bufferBytes +=
+        gradients.headers.upload(device, gradients.headerFloats) +
+        gradients.stops.upload(device, gradients.stopFloats);
+      if (
+        oldHeaders !== gradients.headers.buffer ||
+        oldStops !== gradients.stops.buffer
+      )
+        this._gradientBindings = null;
+    }
+    let bindings = gradientFrame ? this._gradientBindings : this._bindings;
+    if (!bindings) {
+      const entries = [
+        { binding: 0, resource: { buffer: this._instances.buffer } },
+        { binding: 1, resource: { buffer: this._geometry.buffer } },
+      ];
+      if (gradientFrame) {
+        entries.push(
+          { binding: 2, resource: { buffer: gradients.headers.buffer } },
+          { binding: 3, resource: { buffer: gradients.stops.buffer } },
+        );
+      }
+      bindings = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries,
       });
+      if (gradientFrame) this._gradientBindings = bindings;
+      else this._bindings = bindings;
     }
     this._images.upload(
       device,
@@ -589,8 +634,8 @@ export class Renderer extends Events {
           stop = run.end;
           this._images.nextRun++;
         } else {
-          pass.setPipeline(this._pipeline);
-          pass.setBindGroup(0, this._bindings);
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, bindings);
           stop = run ? Math.min(end, run.start) : end;
         }
         pass.draw(6, stop - first, 0, first);
@@ -624,8 +669,10 @@ export class Renderer extends Events {
     this._instances.dispose();
     this._geometry.dispose();
     this._images.dispose();
+    this._gradients.dispose();
+    this._gradientBindings = null;
     this.stats.residentTextures = this.stats.residentTextureBytes = 0;
-    this._imagePipeline = null;
+    this._gradientPipeline = this._imagePipeline = null;
     this._trimLayers(0);
     this._bindings = this._pipeline = this._composite = this._device = null;
     this._cache = new WeakMap();

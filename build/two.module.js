@@ -1372,7 +1372,7 @@ var Constants = {
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-05T05:44:23.080Z",
+  PublishDate: "2026-12-05T06:11:49.995Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -15050,8 +15050,189 @@ var ImageTextures = class {
   }
 };
 
+// src/renderers/webgpu/gradients.js
+var headerSize = 8;
+var stopSize = 5;
+function writeRecord(buffer, start, values) {
+  for (let i = 0; i < values.length; i++) {
+    if (buffer.data[start + i] !== values[i]) {
+      buffer.data.set(values, start);
+      buffer.dirty(start, start + values.length);
+      return;
+    }
+  }
+}
+var GradientPaints = class {
+  constructor() {
+    this.headers = new StorageBuffer();
+    this.stops = new StorageBuffer();
+    this.shared = /* @__PURE__ */ new WeakMap();
+    this.references = [];
+    this.frame = 0;
+    this.header = new Float32Array(headerSize);
+    this.stop = new Float32Array(stopSize);
+    this.begin();
+  }
+  begin() {
+    this.frame++;
+    this.headerFloats = this.stopFloats = 0;
+  }
+  collect(renderer, paint, node, cache3) {
+    const radial = paint instanceof RadialGradient;
+    if (!radial && !(paint instanceof LinearGradient) || paint.spread !== "pad")
+      return null;
+    const box = /objectBoundingBox/i.test(paint.units);
+    let shared = this.shared.get(paint);
+    if (!shared) {
+      shared = {};
+      this.shared.set(paint, shared);
+    }
+    if (shared.frame !== this.frame) {
+      paint._update();
+      shared.first = this.stopFloats / stopSize;
+      if (!this.collectStops(renderer, paint.stops)) return null;
+      if (paint._flagStops || paint._flagEndPoints || paint._flagCenter || paint._flagRadius || paint._flagFocal || paint._flagUnits)
+        paint._renderer.effect = null;
+      paint.flagReset();
+      shared.count = paint.stops.length;
+      shared.color = null;
+      shared.frame = this.frame;
+    }
+    if (!box && shared.color) return shared.color;
+    if ((this.headerFloats + headerSize) * 4 > renderer._storageLimit)
+      return null;
+    const a = radial ? paint.center : paint.left;
+    const b = radial ? paint.focal : paint.right;
+    let x = a.x, y = a.y, dx = b.x - x, dy = b.y - y;
+    let radius = radial ? paint.radius : -1;
+    if (radial && radius < 0) return null;
+    if (box) {
+      if (cache3.boundsFrame !== renderer._frame) {
+        if (cache3.boundsFrame !== renderer._frame - 1 || node._flagVertices || node._flagMatrix || node._matrix.manual || node._flagLinewidth || node._flagStroke)
+          cache3.paintBounds = node.getBoundingClientRect(true);
+        cache3.boundsFrame = renderer._frame;
+      }
+      const rect = cache3.paintBounds;
+      const w = rect.width * (radial ? 0.5 : 1);
+      const h = rect.height * (radial ? 0.5 : 1);
+      x = (x - 0.5) * w;
+      y = (y - 0.5) * h;
+      dx *= w;
+      dy *= h;
+      if (radial) radius *= Math.min(rect.width, rect.height);
+    }
+    const start = this.headerFloats;
+    this.headerFloats += headerSize;
+    this.headers.reserve(this.headerFloats);
+    const header = this.header;
+    header[0] = x;
+    header[1] = y;
+    header[2] = dx;
+    header[3] = dy;
+    header[4] = radius;
+    header[5] = shared.first;
+    header[6] = shared.count;
+    writeRecord(this.headers, start, header);
+    const slot = start / headerSize;
+    const color = this.references[slot] || (this.references[slot] = [slot, 0, 0, -1]);
+    if (!box) shared.color = color;
+    return color;
+  }
+  collectStops(renderer, list) {
+    if (!list || (this.stopFloats + list.length * stopSize) * 4 > renderer._storageLimit)
+      return false;
+    let stops = list;
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].offset < list[i - 1].offset) {
+        stops = Array.from(list).sort((a, b) => a.offset - b.offset);
+        break;
+      }
+    }
+    this.stops.reserve(this.stopFloats + list.length * stopSize);
+    let index = this.stopFloats;
+    for (const stop of stops) {
+      const offset = stop.offset;
+      const color = renderer._paint(stop.color);
+      if (!(offset >= 0 && offset <= 1) || !color) return false;
+      this.stop[0] = offset;
+      this.stop.set(color, 1);
+      writeRecord(this.stops, index, this.stop);
+      index += stopSize;
+    }
+    this.stopFloats = index;
+    return true;
+  }
+  dispose() {
+    this.begin();
+    this.references.length = 0;
+    this.headers.dispose();
+    this.stops.dispose();
+  }
+};
+var gradientShader = `
+@group(0) @binding(2) var<storage, read> gradients: array<vec4f>;
+struct Stop { offset: f32, r: f32, g: f32, b: f32, a: f32 }
+@group(0) @binding(3) var<storage, read> stops: array<Stop>;
+
+fn stopColor(s: Stop) -> vec4f { return vec4f(s.r, s.g, s.b, s.a); }
+
+// Find the last nonnegative solution of |p - t*delta| = t*radius.
+// A negative result lies outside both the cone and its padded ends.
+fn radialParameter(p: vec2f, delta: vec2f, radius: f32) -> f32 {
+  let a = dot(delta,delta) - radius*radius;
+  let b = dot(p,delta);
+  let c = dot(p,p);
+  if (radius == 0) { return -1; }
+  if (a == 0) {
+    if (c == 0) { return 1; }
+    if (b <= 0) { return -1; }
+    return c / (2*b);
+  }
+  let discriminant = b*b - a*c;
+  if (discriminant < 0 || (a > 0 && b < 0)) { return -1; }
+  let root = sqrt(discriminant);
+  if (a > 0) { return (b+root)/a; }
+  // Rationalize the small numerator to avoid cancellation near a tangent.
+  if (b > 0) { return c/(b+root); }
+  return (b-root)/a;
+}
+
+fn samplePaint(paint: vec4f, local: vec2f) -> vec4f {
+  if (paint.a >= 0) { return paint; }
+  let index = u32(paint.x)*2;
+  let axis = gradients[index];
+  let info = gradients[index+1];
+  let p = local - axis.xy;
+  let count = u32(info.z);
+  if (count == 0) { return vec4f(0); }
+  var t: f32;
+  if (info.x < 0) {
+    let length2 = dot(axis.zw,axis.zw);
+    if (length2 == 0) { return vec4f(0); }
+    t = dot(p,axis.zw)/length2;
+  } else {
+    t = radialParameter(p,axis.zw,info.x);
+    if (t < 0) { return vec4f(0); }
+  }
+  let first = u32(info.y);
+  // Upper bound selects the last inserted color at a coincident stop.
+  var lo = 0u;
+  var hi = count;
+  while (lo < hi) {
+    let mid = (lo+hi)/2;
+    if (t < stops[first+mid].offset) { hi = mid; } else { lo = mid+1; }
+  }
+  if (lo == 0) { return stopColor(stops[first]); }
+  let left = stops[first+lo-1];
+  if (lo == count) { return stopColor(left); }
+  let right = stops[first+lo];
+  return mix(stopColor(left),stopColor(right),(t-left.offset)/(right.offset-left.offset));
+}
+`;
+
 // src/renderers/webgpu/shader.js
-var shader = `
+function pathShader(gradients) {
+  return `
 struct Shape {
   rowX: vec4f,
   rowY: vec4f,
@@ -15063,6 +15244,7 @@ struct Shape {
 @group(0) @binding(0) var<storage, read> shapes: array<Shape>;
 @group(0) @binding(1) var<storage, read> points: array<vec2f>;
 
+${gradients ? gradientShader : ""}
 struct Interpolants {
   @builtin(position) position: vec4f,
   @location(0) local: vec2f,
@@ -15139,14 +15321,17 @@ fn coverage(d: f32) -> f32 {
   let fill = coverage(d);
   let inner = coverage(id);
   let outer = coverage(od);
-  let stroke = s.stroke.a*s.rowY.w;
+  let fillPaint = ${gradients ? "samplePaint(s.fill,in.local)" : "s.fill"};
+  let strokePaint = ${gradients ? "samplePaint(s.stroke,in.local)" : "s.stroke"};
+  let stroke = strokePaint.a*s.rowY.w;
   // Canvas paints the fill first, then the stroke. Integrate their overlap
   // before applying source-over to earlier shapes in the render target.
-  let f = s.fill.a*s.rowY.w*(fill-stroke*(fill-inner));
+  let f = fillPaint.a*s.rowY.w*(fill-stroke*(fill-inner));
   let k = stroke*(outer-inner);
-  return vec4f(s.fill.rgb*f + s.stroke.rgb*k, f+k);
+  return vec4f(fillPaint.rgb*f + strokePaint.rgb*k, f+k);
 }
 `;
+}
 
 // src/renderers/webgpu.js
 var identity = [1, 0, 0, 0, 1, 0];
@@ -15203,6 +15388,7 @@ var Renderer3 = class extends Events {
     this._instances = new StorageBuffer();
     this._geometry = new StorageBuffer();
     this._images = new ImageTextures();
+    this._gradients = new GradientPaints();
     this._cache = /* @__PURE__ */ new WeakMap();
     this._paints = /* @__PURE__ */ new Map();
     this._shared = /* @__PURE__ */ new Map();
@@ -15260,8 +15446,9 @@ var Renderer3 = class extends Events {
             primitive: { topology: "triangle-list" }
           });
         };
-        const [pipeline, composite, imagePipeline] = yield Promise.all([
-          makePipeline(shader),
+        const [pipeline, gradientPipeline, composite, imagePipeline] = yield Promise.all([
+          makePipeline(pathShader(false)),
+          makePipeline(pathShader(true)),
           makePipeline(layerShader),
           makePipeline(imageShader)
         ]);
@@ -15277,6 +15464,7 @@ var Renderer3 = class extends Events {
         });
         this.ctx = ctx;
         this._pipeline = pipeline;
+        this._gradientPipeline = gradientPipeline;
         this._imagePipeline = imagePipeline;
         this._composite = composite;
         this._device = device;
@@ -15395,11 +15583,17 @@ var Renderer3 = class extends Events {
   _collectPath(node, cache3, fresh, dirty, alpha) {
     if (!(node instanceof Path) || !node._renderer.closed || node.dashes.length)
       return "open, dashed or non-path content";
-    if (typeof node._fill !== "string" || typeof node._stroke !== "string")
-      return "gradient or texture paint";
-    if (fresh || node._flagFill) cache3.fill = this._paint(node._fill);
-    if (fresh || node._flagStroke) cache3.stroke = this._paint(node._stroke);
-    if (!cache3.fill || !cache3.stroke) return "extended CSS paint";
+    const previousFill = cache3.fill;
+    const previousStroke = cache3.stroke;
+    if (typeof node._fill !== "string")
+      cache3.fill = this._gradients.collect(this, node._fill, node, cache3);
+    else if (fresh || node._flagFill) cache3.fill = this._paint(node._fill);
+    if (typeof node._stroke !== "string")
+      cache3.stroke = this._gradients.collect(this, node._stroke, node, cache3);
+    else if (fresh || node._flagStroke)
+      cache3.stroke = this._paint(node._stroke);
+    if (!cache3.fill || !cache3.stroke) return "unsupported paint";
+    const paintChanged = cache3.fill !== previousFill || cache3.stroke !== previousStroke;
     if (cache3.stroke[3] && !(node._linewidth > 0)) return "stroke style";
     const m = cache3.world;
     const zoom = this.ratio * Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[3] * m[3] + m[4] * m[4]);
@@ -15430,7 +15624,7 @@ var Renderer3 = class extends Events {
         );
       this._geometry.dirty(this._floats, this._floats + length);
     }
-    if (moved || dirty || strokeDirty || node._flagFill || node._flagStroke || node._flagLinewidth || node._flagStrokeAttenuation || this._resized) {
+    if (moved || paintChanged || dirty || strokeDirty || node._flagLinewidth || node._flagStrokeAttenuation || this._resized) {
       const offset = this._count * instanceStride;
       this._instances.reserve(offset + instanceStride);
       const data = this._instances.data;
@@ -15502,6 +15696,8 @@ var Renderer3 = class extends Events {
   }
   _drawRaster(reason) {
     this._images.dispose();
+    this._gradients.dispose();
+    this._gradientBindings = null;
     this.stats.residentTextures = this.stats.residentTextureBytes = 0;
     this._trimLayers(0);
     if (!this._raster) {
@@ -15549,6 +15745,7 @@ var Renderer3 = class extends Events {
     this._count = this._floats = this._layerCount = 0;
     this._shared.clear();
     this._images.begin();
+    this._gradients.begin();
     const reason = this.overdraw ? "overdraw" : this._collect(this.scene, identity, 1, false);
     if (reason || !this._count && this._layerCount) {
       this._drawRaster(reason || this._layers[0].reason);
@@ -15561,19 +15758,42 @@ var Renderer3 = class extends Events {
     stats.mode = this._layerCount ? "hybrid" : "native";
     stats.reason = this._layerCount ? this._layers[0].reason : "";
     stats.instances = this._count;
-    if (!this._layerCount && !this._lastLayerCount && !this._resized && !this._images.changed && (!this._images.runs.length || this.smoothing === this._images.smoothing) && this._count === this._lastCount && !this._geometry.ranges.length && !this._instances.ranges.length)
+    if (!this._layerCount && !this._lastLayerCount && !this._resized && !this._images.changed && !this._gradients.headers.ranges.length && !this._gradients.stops.ranges.length && (!this._images.runs.length || this.smoothing === this._images.smoothing) && this._count === this._lastCount && !this._geometry.ranges.length && !this._instances.ranges.length)
       return this;
     const device = this._device;
     const oldInstances = this._instances.buffer, oldGeometry = this._geometry.buffer;
     stats.bufferBytes = this._instances.upload(device, this._count * instanceStride) + this._geometry.upload(device, this._floats);
-    if (!this._bindings || oldInstances !== this._instances.buffer || oldGeometry !== this._geometry.buffer) {
-      this._bindings = device.createBindGroup({
-        layout: this._pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this._instances.buffer } },
-          { binding: 1, resource: { buffer: this._geometry.buffer } }
-        ]
+    if (oldInstances !== this._instances.buffer || oldGeometry !== this._geometry.buffer) {
+      this._bindings = this._gradientBindings = null;
+    }
+    const gradients = this._gradients;
+    const gradientFrame = gradients.headerFloats > 0;
+    const pipeline = gradientFrame ? this._gradientPipeline : this._pipeline;
+    if (gradientFrame) {
+      const oldHeaders = gradients.headers.buffer;
+      const oldStops = gradients.stops.buffer;
+      stats.bufferBytes += gradients.headers.upload(device, gradients.headerFloats) + gradients.stops.upload(device, gradients.stopFloats);
+      if (oldHeaders !== gradients.headers.buffer || oldStops !== gradients.stops.buffer)
+        this._gradientBindings = null;
+    }
+    let bindings2 = gradientFrame ? this._gradientBindings : this._bindings;
+    if (!bindings2) {
+      const entries = [
+        { binding: 0, resource: { buffer: this._instances.buffer } },
+        { binding: 1, resource: { buffer: this._geometry.buffer } }
+      ];
+      if (gradientFrame) {
+        entries.push(
+          { binding: 2, resource: { buffer: gradients.headers.buffer } },
+          { binding: 3, resource: { buffer: gradients.stops.buffer } }
+        );
+      }
+      bindings2 = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries
       });
+      if (gradientFrame) this._gradientBindings = bindings2;
+      else this._bindings = bindings2;
     }
     this._images.upload(
       device,
@@ -15608,8 +15828,8 @@ var Renderer3 = class extends Events {
           stop = run.end;
           this._images.nextRun++;
         } else {
-          pass.setPipeline(this._pipeline);
-          pass.setBindGroup(0, this._bindings);
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, bindings2);
           stop = run ? Math.min(end, run.start) : end;
         }
         pass.draw(6, stop - first, 0, first);
@@ -15642,8 +15862,10 @@ var Renderer3 = class extends Events {
     this._instances.dispose();
     this._geometry.dispose();
     this._images.dispose();
+    this._gradients.dispose();
+    this._gradientBindings = null;
     this.stats.residentTextures = this.stats.residentTextureBytes = 0;
-    this._imagePipeline = null;
+    this._gradientPipeline = this._imagePipeline = null;
     this._trimLayers(0);
     this._bindings = this._pipeline = this._composite = this._device = null;
     this._cache = /* @__PURE__ */ new WeakMap();
@@ -15673,16 +15895,16 @@ var Renderer3 = class extends Events {
 // src/utils/shaders.js
 var shaders = {
   create: function(gl, source, type) {
-    const shader2 = gl.createShader(gl[type]);
-    gl.shaderSource(shader2, source);
-    gl.compileShader(shader2);
-    const compiled = gl.getShaderParameter(shader2, gl.COMPILE_STATUS);
+    const shader = gl.createShader(gl[type]);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    const compiled = gl.getShaderParameter(shader, gl.COMPILE_STATUS);
     if (!compiled) {
-      const error = gl.getShaderInfoLog(shader2);
-      gl.deleteShader(shader2);
-      throw new TwoError("unable to compile shader " + shader2 + ": " + error);
+      const error = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new TwoError("unable to compile shader " + shader + ": " + error);
     }
-    return shader2;
+    return shader;
   },
   types: {
     vertex: "VERTEX_SHADER",

@@ -1,6 +1,9 @@
+import { gradientShader } from './gradients.js';
+
 // Six vertices bound each path. Fragment coverage uses its actual contour, so
 // changing a transform, color, or vertex never requires a bitmap of the shape.
-export const shader = `
+export function pathShader(gradients) {
+  return `
 struct Shape {
   rowX: vec4f,
   rowY: vec4f,
@@ -12,6 +15,7 @@ struct Shape {
 @group(0) @binding(0) var<storage, read> shapes: array<Shape>;
 @group(0) @binding(1) var<storage, read> points: array<vec2f>;
 
+${gradients ? gradientShader : ''}
 struct Interpolants {
   @builtin(position) position: vec4f,
   @location(0) local: vec2f,
@@ -88,11 +92,14 @@ fn coverage(d: f32) -> f32 {
   let fill = coverage(d);
   let inner = coverage(id);
   let outer = coverage(od);
-  let stroke = s.stroke.a*s.rowY.w;
+  let fillPaint = ${gradients ? 'samplePaint(s.fill,in.local)' : 's.fill'};
+  let strokePaint = ${gradients ? 'samplePaint(s.stroke,in.local)' : 's.stroke'};
+  let stroke = strokePaint.a*s.rowY.w;
   // Canvas paints the fill first, then the stroke. Integrate their overlap
   // before applying source-over to earlier shapes in the render target.
-  let f = s.fill.a*s.rowY.w*(fill-stroke*(fill-inner));
+  let f = fillPaint.a*s.rowY.w*(fill-stroke*(fill-inner));
   let k = stroke*(outer-inner);
-  return vec4f(s.fill.rgb*f + s.stroke.rgb*k, f+k);
+  return vec4f(fillPaint.rgb*f + strokePaint.rgb*k, f+k);
 }
 `;
+}
