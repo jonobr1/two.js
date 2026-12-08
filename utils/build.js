@@ -1,7 +1,6 @@
 const esbuild = require('esbuild');
 const fs = require('fs');
 const path = require('path');
-const _ = require('underscore');
 const gzip = require('gzip-size');
 
 const publishDateString = new Date().toISOString();
@@ -70,13 +69,13 @@ async function buildModules() {
 
 function template(buffer, isExposed) {
   const code = buffer.toString();
-  const generate = _.template(code);
-  let result = generate({
-    version: config.version,
-    publishDate: publishDateString,
-  });
+  // Replace only our metadata tokens. Bundled dependencies can contain other
+  // template delimiters, which must remain literal JavaScript source.
+  let result = code
+    .replace(/<%=\s*version\s*%>/g, config.version)
+    .replace(/<%=\s*publishDate\s*%>/g, publishDateString);
   if (isExposed) {
-    result = result.replace(/\}\)\(\);\s*$/, '})().default;');
+    result += '\nTwo = Two.default;';
   }
   return result;
 }
@@ -113,26 +112,15 @@ function formatFileSize(v) {
 }
 
 async function build() {
-  let startTime, elapsed;
+  let startTime = Date.now();
+  await buildModules();
+  console.log('Built and minified Two.js:', (Date.now() - startTime) / 1000, 'seconds');
 
   startTime = Date.now();
-  try {
-    await buildModules();
-  } catch (error) {
-    console.log(error);
-  }
-  elapsed = Date.now() - startTime;
-  console.log('Built and minified Two.js:', elapsed / 1000, 'seconds');
-
-  elapsed = Date.now() - startTime;
-  try {
-    await publishModule();
-  } catch (error) {
-    console.log(error);
-  }
+  await publishModule();
   console.log(
     'Published additional statistics to wiki:',
-    elapsed / 1000,
+    (Date.now() - startTime) / 1000,
     'seconds'
   );
 }
@@ -142,4 +130,7 @@ function getJSON(filename) {
   return JSON.parse(file);
 }
 
-build();
+build().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
