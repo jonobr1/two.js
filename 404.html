@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="generator" content="VuePress 2.0.0-rc.31" />
+    <style>
+      :root {
+        --vp-c-bg: #fff;
+      }
+
+      [data-theme='dark'] {
+        --vp-c-bg: #1b1b1f;
+      }
+
+      html,
+      body {
+        background-color: var(--vp-c-bg);
+      }
+    </style>
+    <script>
+      const useChoice = localStorage.getItem('vuepress-color-scheme')
+      const systemStatus =
+        'matchMedia' in window
+          ? window.matchMedia('(prefers-color-scheme: dark)').matches
+          : false
+
+      if (useChoice === 'light') {
+        document.documentElement.dataset.theme = 'light'
+      } else if (useChoice === 'dark' || systemStatus) {
+        document.documentElement.dataset.theme = 'dark'
+      }
+    </script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"","description":"404 Not Found"}</script><meta property="og:url" content="https://two.js.org/404.html"><meta property="og:site_name" content="Two.js"><meta property="og:description" content="404 Not Found"><meta property="og:type" content="website"><meta property="og:locale" content="en-US"><link rel="icon" href="/images/favicon.gif"><link rel="stylesheet" href="https://use.typekit.net/edp1hux.css"><meta name="google-site-verification" content="eNzLpThZ5XFyxVRedxqW7JxwibqK83DLO-Pqx9rTIDo"><meta property="og:title" content="Two.js"><meta property="og:description" content="A renderer agnostic two-dimensional drawing api for the web."><meta property="og:url" content="https://two.js.org/"><meta property="og:image" content="https://two.js.org/images/thumbnail.jpg"><meta name="twitter:card" content="summary"><meta name="twitter:site" content="@jonofyi"><meta name="twitter:title" content="Two.js"><meta name="twitter:description" content="A renderer agnostic two-dimensional drawing api for the web."><meta name="twitter:image" content="https://two.js.org/images/thumbnail.jpg"><script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.0/beautify.min.js" async=""></script><title>Two.js</title><meta name="description" content="404 Not Found">
+    <link rel="preload" href="/assets/style-VyRxbR0P.css" as="style"><link rel="stylesheet" href="/assets/style-VyRxbR0P.css">
+    <link rel="modulepreload" href="/assets/app-OEyvZqNa.js"><link rel="modulepreload" href="/assets/404.html-QbE5wtpj.js">
+    
+  </head>
+  <body>
+    <div id="app"><!--[--><div class="vp-theme-container" vp-container data-v-3fac1c72><main class="page" data-v-3fac1c72><div vp-content data-v-3fac1c72><h1 data-v-3fac1c72>404</h1><blockquote data-v-3fac1c72>There&#39;s nothing here.</blockquote><a class="route-link" href="/" data-v-3fac1c72>Take me home</a></div></main></div><!--[--><!----><!--]--><!--]--></div>
+    <script type="module" src="/assets/app-OEyvZqNa.js" defer></script>
+  </body>
+</html>
