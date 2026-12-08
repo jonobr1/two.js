@@ -254,9 +254,6 @@ const webgl = {
           ctx.lineCap = cap;
         }
       }
-      if (typeof opacity === 'number') {
-        ctx.globalAlpha = opacity;
-      }
 
       if (dashes && dashes.length > 0) {
         ctx.lineDashOffset = dashes.offset || 0;
@@ -382,6 +379,7 @@ const webgl = {
       }
 
       if (!webgl.isHidden.test(fill)) {
+        ctx.globalAlpha = opacity * elem._fillOpacity;
         isOffset = fill._renderer && fill._renderer.offset;
         if (isOffset) {
           ctx.save();
@@ -395,6 +393,7 @@ const webgl = {
       }
 
       if (!webgl.isHidden.test(stroke)) {
+        ctx.globalAlpha = opacity * elem._strokeOpacity;
         isOffset = stroke._renderer && stroke._renderer.offset;
         if (isOffset) {
           ctx.save();
@@ -1052,9 +1051,6 @@ const webgl = {
           ctx.lineWidth = getEffectiveStrokeWidth(elem);
         }
       }
-      if (typeof opacity === 'number') {
-        ctx.globalAlpha = opacity;
-      }
       if (dashes && dashes.length > 0) {
         ctx.lineDashOffset = dashes.offset || 0;
         ctx.setLineDash(dashes);
@@ -1065,6 +1061,7 @@ const webgl = {
       ctx.translate(cx, cy);
 
       if (!webgl.isHidden.test(fill)) {
+        ctx.globalAlpha = opacity * elem._fillOpacity;
         if (fill._renderer && fill._renderer.offset) {
           sx = fill._renderer.scale.x;
           sy = fill._renderer.scale.y;
@@ -1094,6 +1091,7 @@ const webgl = {
       }
 
       if (!webgl.isHidden.test(stroke)) {
+        ctx.globalAlpha = opacity * elem._strokeOpacity;
         if (stroke._renderer && stroke._renderer.offset) {
           sx = stroke._renderer.scale.x;
           sy = stroke._renderer.scale.y;
@@ -1143,6 +1141,7 @@ const webgl = {
         x2 = metrics.width / 2;
 
         ctx.lineWidth = Math.max(Math.floor(elem._size / 15), 1);
+        ctx.globalAlpha = opacity * elem._fillOpacity;
         ctx.strokeStyle = ctx.fillStyle;
 
         ctx.beginPath();
