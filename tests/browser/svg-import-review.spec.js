@@ -197,6 +197,43 @@ test('manual matrices preserve normalized shape bounds under translation, scale 
   bounds.forEach((rect, i) => rect.forEach((value, j) => expect(value).toBeCloseTo(expected[i][j], 4)));
 });
 
+test('trusted interpret draws hidden SVG templates and preserves child visibility', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const source = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    source.style.display = 'none';
+    source.innerHTML = '<path d="M 2 8 H 30" fill="none" stroke="red" stroke-width="6"/>'
+      + '<g display="none"><path d="M 2 24 H 30" stroke="blue" stroke-width="6"/></g>'
+      + '<svg display="none"><path d="M 2 30 H 30" stroke="blue" stroke-width="6"/></svg>';
+    document.body.appendChild(source);
+
+    const two = new Two({ type: Two.Types.canvas, width: 32, height: 32, ratio: 1 });
+    const group = two.interpret(source);
+    two.update();
+    const context = two.renderer.ctx;
+    const pixel = (y) => Array.from(context.getImageData(16, y, 1, 1).data);
+    const loaded = two.load(source.outerHTML);
+    source.style.visibility = 'hidden';
+    const hidden = two.interpret(source, false, false);
+
+    return {
+      sourceDisplay: getComputedStyle(source).display,
+      stroke: pixel(8),
+      hiddenStrokes: [pixel(24), pixel(30)],
+      childVisibility: group.children.map((child) => child.visible),
+      loadedVisible: loaded.children[0].visible,
+      explicitVisibility: hidden.visible,
+    };
+  });
+  expect(result).toEqual({
+    sourceDisplay: 'none',
+    stroke: [255, 0, 0, 255],
+    hiddenStrokes: [[0, 0, 0, 0], [0, 0, 0, 0]],
+    childVisibility: [true, false, false],
+    loadedVisible: false,
+    explicitVisibility: false,
+  });
+});
+
 test('trusted interpret uses local manual matrices and preserves the source transform list', async ({ page }) => {
   const result = await page.evaluate(() => {
     const source = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

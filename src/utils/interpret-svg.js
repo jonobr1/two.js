@@ -290,8 +290,10 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     return styles;
   }
 
+  const imported = isSvgImport(node);
+
   // Not available in non browser environments
-  if (root.getComputedStyle && !isSvgImport(node)) {
+  if (root.getComputedStyle && !imported) {
     // Convert CSSStyleDeclaration to a normal object
     const computedStyles = root.getComputedStyle(node);
     computedTransform = computedStyles.transform;
@@ -328,7 +330,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
   }
 
   // Merge attributes and applied styles (attributes take precedence)
-  if (parentStyles && !isSvgImport(node)) {
+  if (parentStyles && !imported) {
     // `display` is not inherited, a hidden group already hides its children.
     const display = styles.display;
     _.defaults(styles, parentStyles);
@@ -337,14 +339,15 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     }
   }
   _.extend(styles, extracted, attributes);
-  if (isSvgImport(node)) {
+  if (imported) {
     _.extend(styles, getSvgImportStyles(node, parentStyles, true));
   }
 
-  // Similarly visibility is influenced by the value of both display and visibility.
-  // Calculate a unified value here which defaults to `true`.
+  // A trusted SVG can be hidden in the page and still serve as a drawing
+  // template. Child elements and SVGs passed to Two.load retain their display.
+  const isTemplate = !imported && !parentStyles && getTagName(node.nodeName) === 'svg';
   styles.visible =
-    !(typeof styles.display !== 'undefined' && /none/i.test(styles.display)) &&
+    (isTemplate || !/none/i.test(styles.display)) &&
     !(
       typeof styles.visibility !== 'undefined' &&
       /hidden/i.test(styles.visibility)

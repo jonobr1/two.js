@@ -1164,6 +1164,7 @@ export default class Two {
    * @param {Boolean} [add=true] – Automatically add the reconstructed SVG node to scene.
    * @returns {Two.Group}
    * @description Interpret a trusted SVG Node and add it to this instance's scene. This does not sanitize the source DOM. Use {@link Two#load} for untrusted SVG text. Interpretation reconstructs compatible Two.js objects rather than transcribing SVG directly.
+   * A top-level SVG hidden with `display: none` can serve as a drawing template.
    */
   interpret(svg, shallow, add) {
     const tag = svg.tagName.toLowerCase();
