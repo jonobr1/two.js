@@ -88,7 +88,7 @@ function copyDrawing(source, document, form, options, baseURL) {
   for (const attr of source.attributes) {
     if (attr.namespaceURI !== null || !attributes.has(attr.localName)) continue;
     const value = attr.value.trim();
-    if (attr.localName === 'id' && (value in root.document || value in form)) continue;
+    if (attr.localName === 'id' && (value in document || value in form)) continue;
     node.setAttribute(attr.localName, value);
   }
 
