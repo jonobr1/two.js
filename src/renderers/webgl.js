@@ -908,7 +908,7 @@ const webgl = {
         gl.bindBuffer(gl.ARRAY_BUFFER, this._renderer.positionBuffer);
         gl.vertexAttribPointer(program.position, 2, gl.FLOAT, false, 0, 0);
         gl.enableVertexAttribArray(program.position);
-        gl.bufferData(gl.ARRAY_BUFFER, commands, gl.STATIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, new NumArray(commands), gl.STATIC_DRAW);
       }
 
       if (flagTexture) {
