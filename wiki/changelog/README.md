@@ -11,9 +11,9 @@ All notable changes to this project will be documented in this file. The format 
 
 <carbon-ads />
 
-## Dec 7, 2026 v0.8.25
+## Dec 8, 2026 v0.8.26
 
-<h3 class="visible">Dec 7, 2026</h3><version-link v="v0.8.25" />
+<h3 class="visible">Dec 8, 2026</h3><version-link v="v0.8.26" />
 
 - Added SVG sanitization, an `allowExternalImages` option, an `onError` callback, and cross-browser tests for `Two.load` ([SVG import and migration guide](../svg-import/README.md)) [#892](https://github.com/jonobr1/two.js/pull/892)
 - Fixed SVG import to respect `display: none` and `visibility: hidden` [#878](https://github.com/jonobr1/two.js/pull/878) [@ybai08](https://github.com/ybai08)

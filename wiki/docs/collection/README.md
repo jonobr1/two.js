@@ -18,7 +18,7 @@ An `Array` like object with additional event propagation on actions. `pop`, `shi
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/collection.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/collection.js" />
 </div>
 
 
