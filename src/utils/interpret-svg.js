@@ -28,8 +28,8 @@ import { Constants } from '../constants.js';
 
 // https://github.com/jonobr1/two.js/issues/507#issuecomment-777159213
 const regex = {
-  // SVG 2 allows an optional exponent sign and requires digits after a dot.
-  number: /[+-]?(?:\d*\.\d+|\d+)(?:[eE][+-]?\d+)?/g,
+  // Accept SVG 1.1 trailing decimal points, including before an exponent.
+  number: /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g,
   cssBackgroundImage: /url\(['"]?#([\w\d-_]*)['"]?\)/i,
   unitSuffix: /[a-zA-Z%]*/i,
 };

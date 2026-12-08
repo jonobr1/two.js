@@ -1644,14 +1644,25 @@
         3,
       ],
       ['<path d="M 0 0 L 20 -30" />', '<path d="M0 0L2e1-3e1" />', 2],
+      ['<path d="M0 0L0.05 100" />', '<path d="M0 0L5.e-2 1.e2" />', 2],
       [
         '<polygon points="0,0 100,0 100,100" />',
         '<polygon points="0, 0 100, 0 100, 100" />',
         3,
       ],
       [
+        '<polygon points="0,0 0.05,10 20,20" />',
+        '<polygon points="0,0 5.e-2,10 20,20" />',
+        3,
+      ],
+      [
         '<polyline points="0,0 100,0 100,100" />',
         '<polyline points="0 , 0 , 1e2 , 0 , 100 , 100" />',
+        3,
+      ],
+      [
+        '<polyline points="0,0 0.05,10 20,20" />',
+        '<polyline points="0,0 5.e-2,10 20,20" />',
         3,
       ],
     ];
