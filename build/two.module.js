@@ -1352,7 +1352,7 @@ var Constants = {
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-08T06:48:25.734Z",
+  PublishDate: "2026-12-08T07:04:39.671Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -14685,6 +14685,19 @@ var canvas2 = {
   getRendererType: function(type) {
     return type in canvas2 ? type : "path";
   },
+  fillTransformedPath: function(ctx, fill) {
+    const { offset, scale, type } = fill._renderer;
+    ctx.save();
+    ctx.translate(-offset.x, -offset.y);
+    ctx.scale(scale.x, scale.y);
+    if (type === "texture" && fill._repeat === "no-repeat" && fill.loaded) {
+      ctx.clip();
+      ctx.drawImage(fill.image, 0, 0);
+    } else {
+      ctx.fill();
+    }
+    ctx.restore();
+  },
   group: {
     renderChild: function(child) {
       const prop = canvas2.getRendererType(child._renderer.type);
@@ -14911,13 +14924,9 @@ var canvas2 = {
           ctx.globalAlpha = opacity * this._fillOpacity;
           isOffset = fill._renderer && fill._renderer.offset;
           if (isOffset) {
-            ctx.save();
-            ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-            ctx.scale(fill._renderer.scale.x, fill._renderer.scale.y);
-          }
-          ctx.fill();
-          if (isOffset) {
-            ctx.restore();
+            canvas2.fillTransformedPath(ctx, fill);
+          } else {
+            ctx.fill();
           }
         }
         if (!canvas2.isHidden.test(stroke)) {
@@ -16823,13 +16832,9 @@ var webgl = {
         ctx.globalAlpha = opacity * elem._fillOpacity;
         isOffset = fill._renderer && fill._renderer.offset;
         if (isOffset) {
-          ctx.save();
-          ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-          ctx.scale(fill._renderer.scale.x, fill._renderer.scale.y);
-        }
-        ctx.fill();
-        if (isOffset) {
-          ctx.restore();
+          CanvasUtils.fillTransformedPath(ctx, fill);
+        } else {
+          ctx.fill();
         }
       }
       if (!webgl.isHidden.test(stroke)) {
