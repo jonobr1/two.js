@@ -1352,7 +1352,7 @@ var Constants = {
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-02T21:28:11.273Z",
+  PublishDate: "2026-12-08T05:19:41.406Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -9350,8 +9350,8 @@ var _Text = class _Text extends Shape {
    * @returns {Object} - The width and height of the {@link Two.Text} instance.
    */
   static Measure(text2) {
-    if (canvas) {
-      const ctx = canvas.getContext("2d");
+    const ctx = canvas && canvas.getContext("2d");
+    if (ctx) {
       ctx.font = [
         text2._style,
         text2._weight,
@@ -9365,8 +9365,8 @@ var _Text = class _Text extends Shape {
         height
       };
     } else {
-      const width = this.value.length * this.size * _Text.Ratio;
-      const height = this.leading;
+      const width = text2.value.length * text2.size * _Text.Ratio;
+      const height = text2.leading;
       console.warn(
         "Two.Text: unable to accurately measure text, so using an approximation."
       );
@@ -17612,7 +17612,7 @@ var webgl = {
         gl.bindBuffer(gl.ARRAY_BUFFER, this._renderer.positionBuffer);
         gl.vertexAttribPointer(program.position, 2, gl.FLOAT, false, 0, 0);
         gl.enableVertexAttribArray(program.position);
-        gl.bufferData(gl.ARRAY_BUFFER, commands, gl.STATIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, new NumArray(commands), gl.STATIC_DRAW);
       }
       if (flagTexture) {
         this._renderer.opacity = this._opacity * parent._renderer.opacity;

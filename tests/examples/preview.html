@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two.js Local Examples</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    font: 16px/1.4 system-ui, sans-serif;
+  }
+
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 100dvh;
+    margin: 0;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid color-mix(in srgb, CanvasText 18%, Canvas);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  select, button {
+    font: inherit;
+    max-width: 100%;
+    padding: 0.3rem 0.5rem;
+  }
+
+  iframe {
+    width: 100%;
+    height: 100%;
+    background: white;
+    border: 0;
+  }
+</style>
+<header>
+  <h1>__PACKAGE__</h1>
+  <div class="controls">
+    <label for="demo">Demo</label>
+    <select id="demo">
+      __EXAMPLES__
+    </select>
+    <button id="reset" type="button">Reset demo</button>
+  </div>
+</header>
+<iframe id="preview" title="Official Two.js demo" src="__DEFAULT_URL__" sandbox="allow-scripts"></iframe>
+<script>
+  const select = document.getElementById('demo');
+  const preview = document.getElementById('preview');
+  const showDemo = () => {
+    preview.title = select.selectedOptions[0].textContent;
+    preview.src = select.value;
+  };
+  preview.title = select.selectedOptions[0].textContent;
+  select.addEventListener('change', showDemo);
+  document.getElementById('reset').addEventListener('click', showDemo);
+</script>
+</html>

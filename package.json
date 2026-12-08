@@ -26,7 +26,9 @@
     "fuzz:smoke": "node tests/fuzz/runner.cjs",
     "fuzz:nightly": "node tests/fuzz/runner.cjs --nightly",
     "fuzz:replay": "node tests/fuzz/runner.cjs",
-    "fuzz:self-test": "node tests/fuzz/self-test.cjs"
+    "fuzz:self-test": "node tests/fuzz/self-test.cjs",
+    "test:examples": "node tests/examples/smoke.js",
+    "preview:examples": "node tests/examples/preview.js"
   },
   "directories": {
     "docs": "wiki/docs",
