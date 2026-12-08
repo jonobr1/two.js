@@ -227,7 +227,7 @@ export class Texture extends Element {
    */
   static getAbsoluteURL(path) {
     const { document } = root;
-    if (!document) {
+    if (CanvasPolyfill.isHeadless || !document) {
       return path;
     }
 
