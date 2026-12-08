@@ -1616,6 +1616,41 @@
     })();
   });
 
+  QUnit.test('Two.interpret SVG number lists', function (assert) {
+    var two = new Two({ width: 400, height: 400 });
+
+    var vertices = function (markup) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg">' + markup + '</svg>'
+      )[0];
+      var shape = two.interpret(svg.firstElementChild, false, false);
+      return shape.vertices.map(function (v) {
+        return [v.x + shape.translation.x, v.y + shape.translation.y];
+      });
+    };
+
+    assert.deepEqual(
+      vertices('<path d="M 0 0 L 1e2 0 L 1E2 1e+2" />'),
+      [[0, 0], [100, 0], [100, 100]],
+      'Path coordinates accept exponents with and without signs.'
+    );
+    assert.deepEqual(
+      vertices('<path d="M0 0L2e1-3e1 5. .5" />'),
+      [[0, 0], [20, -30], [5, 0.5]],
+      'Compact signed coordinates and trailing decimal points remain readable.'
+    );
+    assert.deepEqual(
+      vertices('<polygon points="0, 0 100, 0 100, 100" />'),
+      [[0, 0], [100, 0], [100, 100]],
+      'Polygon coordinates accept comma-space separators.'
+    );
+    assert.deepEqual(
+      vertices('<polyline points="0 , 0 , 1e2 , 0 100 100 50" />'),
+      [[0, 0], [100, 0], [100, 100]],
+      'Polyline coordinates accept mixed separators and drop an unpaired coordinate.'
+    );
+  });
+
   QUnit.test('Two.interpret display and visibility', function (assert) {
     var two = new Two({
       width: 400,
