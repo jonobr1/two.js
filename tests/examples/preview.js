@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs').promises;
 const os = require('os');
 const path = require('path');
-const { getExamples, getExampleSource, loadPackage, buildParticle, getPreviewArgs, twoAssets } = require('./support');
+const { getExamples, getExampleSource, buildPreviewPackage, loadPackage, buildParticle, getPreviewArgs, twoAssets } = require('./support');
 
 const html = (body) => ({ body, contentType: 'text/html; charset=utf-8' });
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -34,7 +34,8 @@ async function prepareGallery(tarball, fixParticle) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'two-example-preview-'));
   try {
     const examples = await getExamples();
-    const packed = await loadPackage(tarball, directory);
+    const archive = tarball || await buildPreviewPackage(directory);
+    const packed = await loadPackage(archive, directory);
     const template = await fs.readFile(path.join(__dirname, 'preview.html'), 'utf8');
     const files = new Map(twoAssets.map(({ key, local }) => [
       local, { body: packed[key], contentType: 'application/javascript' },
@@ -80,7 +81,7 @@ async function prepareGallery(tarball, fixParticle) {
 }
 
 async function main() {
-  const { tarball, fixParticle } = getPreviewArgs('preview:examples');
+  const { tarball, fixParticle } = getPreviewArgs('preview:examples', { optionalTarball: true });
   const files = await prepareGallery(tarball, fixParticle);
   const server = http.createServer((request, response) => {
     const entry = request.method === 'GET' && files.get(request.url);

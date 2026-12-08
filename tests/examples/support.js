@@ -42,6 +42,14 @@ async function getExamples() {
   return examples;
 }
 
+async function buildPreviewPackage(directory) {
+  console.log('Building Two.js for the local gallery…');
+  await run('npm', ['run', 'build'], { cwd: repo });
+  const { stdout } = await run('npm', ['pack', '--pack-destination', directory, '--json'], { cwd: repo });
+  const [{ filename }] = JSON.parse(stdout);
+  return path.join(directory, filename);
+}
+
 async function loadPackage(tarball, directory) {
   const archive = await fs.readFile(tarball);
   const digest = createHash('sha256').update(archive).digest('hex').slice(0, 12);
@@ -57,13 +65,18 @@ async function loadPackage(tarball, directory) {
   return { version, digest, esm, classic, zui };
 }
 
-function getPreviewArgs(command) {
-  const [tarball, flag, ...rest] = process.argv.slice(2);
+function getPreviewArgs(command, { optionalTarball = false } = {}) {
+  const args = process.argv.slice(2);
+  const flag = args[args.length - 1];
   const fixParticle = flag === '--fix-particle' || flag === '--particle-create-root';
-  if (!tarball || (flag && !fixParticle) || rest.length) {
-    throw new Error(`Usage: npm run ${command} -- <npm tarball> [--fix-particle]`);
+  if (fixParticle) args.pop();
+
+  const [tarball, ...rest] = args;
+  if ((!tarball && !optionalTarball) || tarball?.startsWith('--') || rest.length) {
+    const input = optionalTarball ? '[<npm tarball>]' : '<npm tarball>';
+    throw new Error(`Usage: npm run ${command} -- ${input} [--fix-particle]`);
   }
-  return { tarball: path.resolve(tarball), fixParticle };
+  return { tarball: tarball && path.resolve(tarball), fixParticle };
 }
 
 function particleSources(directory, entry, app, css) {
@@ -171,4 +184,4 @@ async function buildParticle(id, directory, fixParticle) {
   };
 }
 
-module.exports = { getExamples, getExampleSource, loadPackage, buildParticle, getPreviewArgs, twoAssets };
+module.exports = { getExamples, getExampleSource, buildPreviewPackage, loadPackage, buildParticle, getPreviewArgs, twoAssets };

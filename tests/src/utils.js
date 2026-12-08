@@ -155,43 +155,47 @@
 
       QUnit.Utils.getImageBlob(path, function (reference) {
         var data = renderer.domElement.toDataURL('image/png');
-        resemble(reference)
-          .compareTo(data)
-          .onComplete(function (data) {
-            var pct = parseFloat(data.misMatchPercentage);
+        var comparison = resemble(reference).compareTo(data);
+        // Account for browser resampling in these downsampled snapshots.
+        if (/\/image-(?:fit|fill|stretch)@1x\.png$/.test(path)) {
+          comparison.ignoreAntialiasing();
+        }
 
-            // Can differ a bit due to antialiasing etc.
-            assert.ok(pct <= 3, message);
-            if (assert.done) {
-              assert.done();
-            }
+        comparison.onComplete(function (data) {
+          var pct = parseFloat(data.misMatchPercentage);
 
-            var img = document.createElement('img');
-            img.src = path;
-            img.title = 'Reference Image';
-            img.width = 200;
-            img.style.border = '1px solid #ccc';
+          // Can differ a bit due to antialiasing etc.
+          assert.ok(pct <= 3, message);
+          if (assert.done) {
+            assert.done();
+          }
 
-            var domElement = document.createElement('li');
-            renderer.domElement.title = 'Computed Image';
-            renderer.domElement.style.border = '1px solid #000';
-            renderer.domElement.style.width = 200 + 'px';
-            renderer.domElement.style.height =
-              200 * (renderer.height / renderer.width) + 'px';
-            renderer.domElement.style.marginLeft = 10 + 'px';
+          var img = document.createElement('img');
+          img.src = path;
+          img.title = 'Reference Image';
+          img.width = 200;
+          img.style.border = '1px solid #ccc';
 
-            domElement.appendChild(img);
-            domElement.appendChild(renderer.domElement);
+          var domElement = document.createElement('li');
+          renderer.domElement.title = 'Computed Image';
+          renderer.domElement.style.border = '1px solid #000';
+          renderer.domElement.style.width = 200 + 'px';
+          renderer.domElement.style.height =
+            200 * (renderer.height / renderer.width) + 'px';
+          renderer.domElement.style.marginLeft = 10 + 'px';
 
-            _.delay(function () {
-              var selector = Utils.getSelector(assert.test);
-              document.querySelector(selector).appendChild(domElement);
-            }, 100);
+          domElement.appendChild(img);
+          domElement.appendChild(renderer.domElement);
 
-            if (typeof callback === 'function') {
-              callback();
-            }
-          });
+          _.delay(function () {
+            var selector = Utils.getSelector(assert.test);
+            document.querySelector(selector).appendChild(domElement);
+          }, 100);
+
+          if (typeof callback === 'function') {
+            callback();
+          }
+        });
       });
     },
 
