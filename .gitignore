@@ -6,6 +6,7 @@ docs.json
 dist
 test-results/
 playwright-report/
+.fuzz-artifacts/
 .idea
 .codacy
 wiki/.vuepress/.cache/

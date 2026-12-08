@@ -205,17 +205,27 @@
         height: 400,
       });
 
-      var answer = {
-        top: 182.752229,
-        left: 167.233141,
-        right: 232.766858,
-        bottom: 217.24777,
-        width: 65.533717,
-        height: 34.495541,
-      };
       var shape = two.makeText('Hello World', 200, 200);
-      shape.rotation = Math.PI / 8;
+      var angle = Math.PI / 8;
+      shape.rotation = angle;
       shape.noStroke().fill = 'rgb(60, 209, 201)';
+
+      // Font metrics vary by platform. Rotate the browser's measured box.
+      var ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = shape.size + 'px ' + shape.family;
+      var metrics = ctx.measureText(shape.value);
+      var width = metrics.width;
+      var height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+      var rotatedWidth = width * Math.cos(angle) + height * Math.sin(angle);
+      var rotatedHeight = width * Math.sin(angle) + height * Math.cos(angle);
+      var answer = {
+        top: 200 - rotatedHeight / 2,
+        left: 200 - rotatedWidth / 2,
+        right: 200 + rotatedWidth / 2,
+        bottom: 200 + rotatedHeight / 2,
+        width: rotatedWidth,
+        height: rotatedHeight,
+      };
 
       var box = two.makeRectangle(
         answer.left + answer.width / 2,
@@ -228,18 +238,9 @@
       two.update();
 
       var rect = shape.getBoundingClientRect();
-      for (let prop in rect) {
-        var value = rect[prop];
-        rect[prop] = Two.Utils.toFixed(value);
-      }
-      var a1 = JSON.stringify(answer);
-      var a2 = JSON.stringify(rect);
-
-      assert.equal(
-        a1,
-        a2,
-        true,
-        'Two.Text.getBoundingClientRect properly calculates rotated shapes.'
+      assert.ok(
+        QUnit.Utils.shapeEquals(answer, rect),
+        'Two.Text.getBoundingClientRect properly calculates rotated text bounds.'
       );
 
       QUnit.Utils.addElemToTest(assert.test, [two.renderer.domElement]);
