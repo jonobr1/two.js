@@ -160,6 +160,40 @@ test('invalid input and recursive references fail atomically and definitions rec
   expect(result).toEqual({ failures: [true, true, true, true, true], thrown: true, valid: true, unknown: 0, scene: 0 });
 });
 
+test('callback nodes copy only supported SVG markup and preserve text and local XLink references', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const xlink = 'http://www.w3.org/1999/xlink';
+    const markup = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="' + xlink
+      + '" xmlns:other="urn:example">'
+      + '<?drawing metadata?>'
+      + '<defs><rect id="template" width="4" height="6"/></defs>'
+      + '<other:g><rect id="foreign-child" width="2" height="2"/></other:g>'
+      + '<rect id="constructor" width="2" height="2" other:fill="blue"/>'
+      + '<use xlink:href=" #template "/><image width="1" height="1" href=" "/>'
+      + '<text><![CDATA[<g>literal text</g>]]></text></svg>';
+    let source;
+    const group = new Two().load(markup, (_group, svg) => { source = svg; },
+      { allowExternalImages: true });
+    const rectangle = source.querySelector('svg > rect');
+    return {
+      children: Array.from(source.childNodes, (node) => node.nodeName),
+      attributes: rectangle.getAttributeNames(),
+      reference: source.querySelector('use').getAttributeNS(xlink, 'href'),
+      size: [group.getById('template').width, group.getById('template').height],
+      text: source.querySelector('text').textContent,
+      textNode: source.querySelector('text').firstChild.nodeType,
+    };
+  });
+  expect(result).toEqual({
+    children: ['defs', 'rect', 'use', 'text'],
+    attributes: ['width', 'height'],
+    reference: '#template',
+    size: [4, 6],
+    text: '<g>literal text</g>',
+    textNode: 3,
+  });
+});
+
 test('HTTP and network errors have one failure callback and no success callback', async ({ page }) => {
   await page.route('**/network.svg', (route) => route.abort());
   await page.route('**/bad.svg', (route) => route.fulfill({ body: '<svg><rect></svg>' }));

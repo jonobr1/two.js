@@ -1,6 +1,6 @@
 # SVG loading and untrusted input
 
-`two.load(source, callback, options)` parses SVG into a private document, sanitizes it with DOMPurify, and reconstructs supported Two.js objects. Source markup never enters the page. The returned group is available immediately; URL loading populates it asynchronously. Add the group to the scene when ready.
+`two.load(source, callback, options)` parses SVG as XML and rebuilds supported elements and attributes in a private document before creating Two.js objects. Source markup never enters the page. The returned group is available immediately; URL loading populates it asynchronously. Add the group to the scene when ready.
 
 ```js
 two.load('/artwork.svg?version=2', function (group, svg) {
@@ -45,7 +45,7 @@ two.bind('error', function (error) {
 
 - Move stylesheet-based SVG styling into supported inline presentation styles or attributes. Host styles no longer determine imported values.
 - Enable `allowExternalImages` explicitly for drawings that need HTTP(S) images. Prefer embedded raster images when no external requests are intended.
-- Consume sanitized callback nodes without relying on a live `HTMLCollection` or an element attached to `document.head`. DOMPurify may remove IDs that collide with DOM properties.
+- Consume sanitized callback nodes without relying on a live `HTMLCollection` or an element attached to `document.head`. The importer may remove IDs that collide with DOM properties.
 - Correct malformed SVG that previously relied on HTML parser error recovery. Use the documented XML drawing subset for untrusted input.
 - Use `two.interpret(svg)` for an existing **trusted** SVG DOM when computed styles from the page are required. This API and programmatic renderer utilities do not sanitize their arguments. They cannot undo scripts, requests, or styling effects caused when an application previously inserted untrusted markup into the page.
 

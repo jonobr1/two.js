@@ -1,18 +1,17 @@
 /* eslint-env es6 */
-import createDOMPurify from 'dompurify';
 import { root } from './root.js';
 import { TwoError } from './error.js';
 
 const namespace = 'http://www.w3.org/2000/svg';
+const xlink = 'http://www.w3.org/1999/xlink';
 const documents = new WeakSet();
-let purifier;
 
 // This is the drawing format understood by the interpreter, not arbitrary SVG.
-const tags = [
+const tags = new Set([
   'svg', 'g', 'defs', 'use', 'path', 'polygon', 'polyline', 'circle',
   'ellipse', 'rect', 'line', 'linearGradient', 'radialGradient', 'stop',
-  'clipPath', 'text', 'tspan', 'image', 'title', 'desc', '#text',
-];
+  'clipPath', 'text', 'tspan', 'image', 'title', 'desc',
+]);
 const presentation = [
   'fill', 'stroke', 'color', 'opacity', 'fill-opacity', 'stroke-opacity',
   'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
@@ -21,13 +20,13 @@ const presentation = [
   'text-decoration', 'line-height', 'text-anchor', 'dominant-baseline',
   'alignment-baseline', 'stop-color', 'stop-opacity',
 ];
-const attributes = [
-  'id', 'class', 'xmlns', 'xmlns:xlink', 'href', 'xlink:href', 'style',
+const attributes = new Set([
+  'id', 'class',
   'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'cx', 'cy', 'r',
   'rx', 'ry', 'fx', 'fy', 'd', 'points', 'transform', 'viewBox',
   'gradientUnits', 'gradientTransform', 'spreadMethod', 'offset',
   ...presentation,
-];
+]);
 const fragment = /^#[\w.-]+$/;
 const paintReference = /^url\(\s*['"]?(#[\w.-]+)['"]?\s*\)$/i;
 const raster = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z\d+/=\s]+$/i;
@@ -81,10 +80,55 @@ function imageURL(value, options, baseURL) {
   return null;
 }
 
+function copyDrawing(source, document, form, options, baseURL) {
+  const name = source.localName;
+  if (source.namespaceURI !== namespace || !tags.has(name)) return null;
+
+  const node = document.createElementNS(namespace, name);
+  for (const attr of source.attributes) {
+    if (attr.namespaceURI !== null || !attributes.has(attr.localName)) continue;
+    const value = attr.value.trim();
+    if (attr.localName === 'id' && (value in document || value in form)) continue;
+    node.setAttribute(attr.localName, value);
+  }
+
+  // Read inline CSS as presentation values without copying the style attribute.
+  for (const property of presentation) {
+    const value = source.style.getPropertyValue(property);
+    if (value) node.setAttribute(property, value);
+    if (node.hasAttribute(property) && !drawingValue(property, node.getAttribute(property))) {
+      node.removeAttribute(property);
+    }
+  }
+
+  if (name === 'image' || name === 'use') {
+    const href = (source.getAttributeNS(null, 'href') || '').trim();
+    const linkedHref = (source.getAttributeNS(xlink, 'href') || '').trim();
+    if (name === 'image') {
+      const reference = href || linkedHref;
+      const url = reference && imageURL(reference, options, baseURL);
+      if (!url) return null;
+      node.setAttribute('href', url);
+    } else {
+      if (href && fragment.test(href)) node.setAttribute('href', href);
+      if (linkedHref && fragment.test(linkedHref)) node.setAttributeNS(xlink, 'xlink:href', linkedHref);
+    }
+  }
+
+  for (const child of source.childNodes) {
+    if (child.nodeType === 3 || child.nodeType === 4) {
+      node.appendChild(document.createTextNode(child.data));
+    } else if (child.nodeType === 1 && name !== 'title' && name !== 'desc') {
+      const drawing = copyDrawing(child, document, form, options, baseURL);
+      if (drawing) node.appendChild(drawing);
+    }
+  }
+  return node;
+}
+
 /**
- * Parse and sanitize into a private document. No source node enters the page.
- * DOMPurify handles markup security; the second pass restricts drawing values
- * and resources to the interpreter's smaller, non-interactive format.
+ * Parse XML and build the supported drawing subset in a private document.
+ * Neither source nodes nor arbitrary attributes are adopted into that tree.
  */
 export function parseSvg(input, options, baseURL) {
   if (!root.DOMParser || !root.document) {
@@ -103,67 +147,22 @@ export function parseSvg(input, options, baseURL) {
 
   const parser = new root.DOMParser();
   let document = parser.parseFromString(input, 'image/svg+xml');
-  let svg = document.documentElement;
-  const wrapped = !svg || svg.localName !== 'svg' || svg.namespaceURI !== namespace;
+  const source = document.documentElement;
+  const wrapped = !source || source.localName !== 'svg' || source.namespaceURI !== namespace;
   if (wrapped) {
     // Preserve SVG fragments and multiple roots without HTML error recovery.
     document = parser.parseFromString(
-      '<svg xmlns="' + namespace + '" xmlns:xlink="http://www.w3.org/1999/xlink">'
+      '<svg xmlns="' + namespace + '" xmlns:xlink="' + xlink + '">'
       + input + '</svg>', 'image/svg+xml'
     );
-    svg = document.documentElement;
   }
   if (document.getElementsByTagNameNS('*', 'parsererror').length) {
     throw new TwoError('Invalid SVG content.');
   }
 
-  purifier = purifier || createDOMPurify(root);
-  if (!purifier.isSupported) {
-    throw new TwoError('SVG sanitization is unavailable.');
-  }
-  purifier.sanitize(svg, {
-    IN_PLACE: true,
-    ALLOWED_TAGS: tags,
-    ALLOWED_ATTR: attributes,
-    ALLOWED_NAMESPACES: [namespace],
-    ALLOW_DATA_ATTR: false,
-    ALLOW_ARIA_ATTR: false,
-    KEEP_CONTENT: false,
-  });
-
-  for (const node of [svg, ...svg.querySelectorAll('*')]) {
-    // Turn supported inline CSS into validated presentation attributes. Never
-    // attach a stylesheet or retain arbitrary CSS in the callback document.
-    for (const name of presentation) {
-      const value = node.style.getPropertyValue(name);
-      if (value) {
-        node.setAttribute(name, value);
-      }
-      if (node.hasAttribute(name)
-        && !drawingValue(name, node.getAttribute(name))) {
-        node.removeAttribute(name);
-      }
-    }
-    node.removeAttribute('style');
-
-    if (node.localName === 'image') {
-      const href = node.getAttribute('href') || node.getAttribute('xlink:href');
-      const url = href && imageURL(href, options, baseURL);
-      if (!url) {
-        node.remove();
-        continue;
-      }
-      node.setAttribute('href', url);
-      node.removeAttribute('xlink:href');
-    } else {
-      for (const name of ['href', 'xlink:href']) {
-        const value = node.getAttribute(name);
-        if (value && (node.localName !== 'use' || !fragment.test(value))) {
-          node.removeAttribute(name);
-        }
-      }
-    }
-  }
+  const isolated = root.document.implementation.createDocument(namespace, null);
+  const form = isolated.createElementNS('http://www.w3.org/1999/xhtml', 'form');
+  const svg = copyDrawing(document.documentElement, isolated, form, options, baseURL);
 
   // Browser defaults previously came from getComputedStyle in the live page.
   for (const name of ['fill', 'stroke', 'font-family', 'font-size', 'font-weight']) {
@@ -189,22 +188,17 @@ export function parseSvg(input, options, baseURL) {
       }
     }
     if (node.localName === 'use') {
-      const href = node.getAttribute('href') || node.getAttribute('xlink:href');
       // Missing references must not resolve against host-page IDs if the
       // sanitized callback tree is later inserted by the application.
-      if (!href || !ids.has(href.slice(1))) {
-        node.removeAttribute('href');
-        node.removeAttribute('xlink:href');
+      for (const name of ['href', 'xlink:href']) {
+        const href = node.getAttribute(name);
+        if (href && !ids.has(href.slice(1))) node.removeAttribute(name);
       }
     }
   }
 
-  // Import only the sanitized tree, excluding processing instructions and
-  // document-level nodes. Each call owns its callback nodes and definitions.
-  const isolated = root.document.implementation.createDocument(namespace, null);
-  const result = isolated.importNode(svg, true);
   documents.add(isolated);
-  return { svg: result, wrapped };
+  return { svg, wrapped };
 }
 
 export function getSvgImportStyles(node, parentStyles, resolvePaint = false) {
