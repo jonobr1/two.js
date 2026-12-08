@@ -4,7 +4,7 @@ import { _ } from './utils/underscore.js';
 import { Shape } from './shape.js';
 
 import { root } from './utils/root.js';
-import { getEffectFromObject } from './utils/shape.js';
+import { getEffectFromObject, paintOpacityProperty } from './utils/shape.js';
 
 let canvas;
 const min = Math.min,
@@ -241,6 +241,8 @@ export class Text extends Shape {
    * @nota-bene Can be used in conjunction with CSS Colors that have an alpha value.
    */
   _opacity = 1;
+  _fillOpacity = 1;
+  _strokeOpacity = 1;
 
   /**
    * @name Two.Text#visible
@@ -346,6 +348,8 @@ export class Text extends Shape {
     'direction',
     'baseline',
     'opacity',
+    'fillOpacity',
+    'strokeOpacity',
     'visible',
     'fill',
     'stroke',
@@ -732,6 +736,8 @@ const proto = {
       this._flagBaseline = true;
     },
   },
+  fillOpacity: paintOpacityProperty('_fillOpacity'),
+  strokeOpacity: paintOpacityProperty('_strokeOpacity'),
   opacity: {
     enumerable: true,
     get: function () {

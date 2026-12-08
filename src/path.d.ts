@@ -39,6 +39,8 @@ declare module 'two.js/src/path' {
         stroke?: string;
         linewidth?: number;
         opacity?: number;
+        fillOpacity?: number;
+        strokeOpacity?: number;
         visible?: boolean;
         cap?: CapProperties;
         join?: JoinProperties;
@@ -286,6 +288,10 @@ declare module 'two.js/src/path' {
      * @nota-bene Can be used in conjunction with CSS Colors that have an alpha value.
      */
     opacity: number;
+    /** Fill alpha, multiplied by the drawable opacity. Defaults to 1. */
+    fillOpacity: number;
+    /** Stroke alpha, multiplied by the drawable opacity. Defaults to 1. */
+    strokeOpacity: number;
     /**
      * @name Two.Path#className
      * @property {String} - A class to be applied to the element to be compatible with CSS styling.
