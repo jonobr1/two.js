@@ -11,6 +11,37 @@ All notable changes to this project will be documented in this file. The format 
 
 <carbon-ads />
 
+## Unreleased
+
+<h3 class="visible">Unreleased</h3>
+
+**SVG import**
+
+- `two.load()` now sanitizes SVG in a detached document and accepts a restricted drawing format. Callbacks receive detached, sanitized nodes. External HTTP(S) images require `allowExternalImages`, and `onError` handles load failures. See the [SVG import and migration guide](../svg-import/README.md). ([#892](https://github.com/jonobr1/two.js/pull/892))
+- SVG import now respects `display: none` and `visibility: hidden`. A trusted top-level SVG hidden with `display: none` can still serve as a drawing template for `two.interpret()`. ([#878](https://github.com/jonobr1/two.js/pull/878), [#919](https://github.com/jonobr1/two.js/pull/919))
+- Fixed SVG number parsing for unsigned exponents, trailing decimal points, and point lists separated by commas and spaces. ([#902](https://github.com/jonobr1/two.js/pull/902))
+
+**Instance lifecycle and performance**
+
+- Added `two.dispose()` to tear down a Two.js instance and release its scene and renderer resources. The shared animation loop now stops when no instances are playing and restarts when playback resumes. ([#885](https://github.com/jonobr1/two.js/pull/885), [#895](https://github.com/jonobr1/two.js/pull/895))
+- Fixed WebGL resource cleanup when disposing elements and made repeated SVG gradient disposal safe. Releasing or disposing a shape preserves textures and gradients still used by other shapes. ([#884](https://github.com/jonobr1/two.js/pull/884), [#891](https://github.com/jonobr1/two.js/pull/891), [#894](https://github.com/jonobr1/two.js/pull/894))
+- Fixed hit-test cache ownership and reduced allocations in hit testing, geometry calculations, and the animation loop. ([#895](https://github.com/jonobr1/two.js/pull/895))
+- Skip redundant renderer updates when scalar properties are reassigned their current values, and defer updates to children of hidden SVG groups until the groups are shown again. ([#920](https://github.com/jonobr1/two.js/pull/920))
+
+**Rendering and scene fixes**
+
+- Preserved shape and group transforms through serialization and restored textures as `Two.Texture` instances when deserializing images, sprites, and image sequences. Fixed `Two.RadialGradient.copy()` to retain the center, focal point, and radius. ([#854](https://github.com/jonobr1/two.js/pull/854), [#879](https://github.com/jonobr1/two.js/pull/879), [#906](https://github.com/jonobr1/two.js/pull/906))
+- Fixed `Two.Text.Measure()` when a Canvas 2D context is unavailable and corrected WebGL buffer uploads for `Two.Points`, including empty point sets. ([#896](https://github.com/jonobr1/two.js/pull/896), [#917](https://github.com/jonobr1/two.js/pull/917))
+- Fixed screen-space stroke widths during zoom in SVG and WebGL, and kept the displayed image sequence frame in sync after stopping playback or changing the textures while paused. ([#920](https://github.com/jonobr1/two.js/pull/920))
+- Switched browser texture URL resolution to the URL API on UTF-8 pages. Legacy query encoding and headless paths are preserved. ([#903](https://github.com/jonobr1/two.js/pull/903))
+- Fixed group child bookkeeping after collection edits and prevented `Two.Group.center()` and `Two.Group.corner()` from writing non-finite translations when bounds are invalid. ([#855](https://github.com/jonobr1/two.js/pull/855), [#872](https://github.com/jonobr1/two.js/pull/872))
+- Fixed listener registration with `Events.listen()`, preserved the listener scope when removing other handlers, and corrected DOM listener removal. ([#856](https://github.com/jonobr1/two.js/pull/856), [#868](https://github.com/jonobr1/two.js/pull/868))
+
+**Documentation and testing**
+
+- Migrated the documentation site to VuePress 2 and Node 24 LTS, and updated dependencies to address security findings. ([#851](https://github.com/jonobr1/two.js/pull/851), [#853](https://github.com/jonobr1/two.js/pull/853), [#890](https://github.com/jonobr1/two.js/pull/890))
+- Added cross-browser SVG import regression tests, browser-based SVG and geometry fuzzing, and a release-tarball smoke test and local preview for official examples. ([#892](https://github.com/jonobr1/two.js/pull/892), [#900](https://github.com/jonobr1/two.js/pull/900), [#919](https://github.com/jonobr1/two.js/pull/919))
+
 ## Aug 28, 2026 v0.8.24
 
 <h3 class="visible">Aug 28, 2026</h3><version-link v="v0.8.24" />
