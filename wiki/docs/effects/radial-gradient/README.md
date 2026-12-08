@@ -18,7 +18,7 @@ Extends: [Two.Gradient](/docs/effects/gradient/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js" />
 </div>
 
 
@@ -71,8 +71,8 @@ See: [Two.Stop](/docs/effects/stop/)
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L87">
-    radial-gradient.js:87
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L88">
+    radial-gradient.js:88
   </a>
 
 </div>
@@ -118,8 +118,8 @@ A list of properties that are on every [Two.RadialGradient](/docs/effects/radial
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L93">
-    radial-gradient.js:93
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L94">
+    radial-gradient.js:94
   </a>
 
 </div>
@@ -178,8 +178,8 @@ Create a new [Two.RadialGradient](/docs/effects/radial-gradient/) from an object
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L99">
-    radial-gradient.js:99
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L100">
+    radial-gradient.js:100
   </a>
 
 </div>
@@ -235,8 +235,8 @@ The x and y value for where the origin of the radial gradient is.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L55">
-    radial-gradient.js:55
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L56">
+    radial-gradient.js:56
   </a>
 
 </div>
@@ -282,8 +282,8 @@ The x and y value for where the focal point of the radial gradient is.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L63">
-    radial-gradient.js:63
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L64">
+    radial-gradient.js:64
   </a>
 
 </div>
@@ -344,8 +344,8 @@ Copy the properties of one [Two.RadialGradient](/docs/effects/radial-gradient/) 
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L117">
-    radial-gradient.js:117
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L118">
+    radial-gradient.js:118
   </a>
 
 </div>
@@ -404,8 +404,8 @@ Create a new instance of [Two.RadialGradient](/docs/effects/radial-gradient/) wi
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L143">
-    radial-gradient.js:143
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L144">
+    radial-gradient.js:144
   </a>
 
 </div>
@@ -457,8 +457,8 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/radial-gradient.js#L179">
-    radial-gradient.js:179
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/radial-gradient.js#L180">
+    radial-gradient.js:180
   </a>
 
 </div>

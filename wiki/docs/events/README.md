@@ -12,7 +12,7 @@ Object inherited by many Two.js objects in order to facilitate custom events.
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/main/src/events.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js" />
 </div>
 
 
@@ -57,8 +57,8 @@ Object of different types of Two.js specific events.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L170">
-    events.js:170
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L189">
+    events.js:189
   </a>
 
 </div>
@@ -110,7 +110,7 @@ Call to add a listener to a specific event name.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L13">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L13">
     events.js:13
   </a>
 
@@ -155,7 +155,7 @@ Alias for [Two.Events.addEventListener](/docs/events/#addeventlistener).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L30">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L30">
     events.js:30
   </a>
 
@@ -200,7 +200,7 @@ Alias for [Two.Events.addEventListener](/docs/events/#addeventlistener).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L38">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L38">
     events.js:38
   </a>
 
@@ -253,7 +253,7 @@ Call to remove listeners from a specific event. If only `name` is passed then al
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L47">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L47">
     events.js:47
   </a>
 
@@ -298,7 +298,7 @@ Alias for [Two.Events.removeEventListener](/docs/events/#removeeventlistener).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L92">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L92">
     events.js:92
   </a>
 
@@ -343,7 +343,7 @@ Alias for [Two.Events.removeEventListener](/docs/events/#removeeventlistener).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L100">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L100">
     events.js:100
   </a>
 
@@ -396,7 +396,7 @@ Call to trigger a custom event. Any additional arguments passed after the name w
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/events.js#L109">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/events.js#L109">
     events.js:109
   </a>
 

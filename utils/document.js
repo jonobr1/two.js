@@ -159,6 +159,7 @@ async function generateDocs() {
         root: getRoot(citations, true),
         citations: citations,
         package: pkg,
+        sourceUrl: `${pkg.repository.url}/blob/${pkg.version}/${file}`,
       })
     );
 

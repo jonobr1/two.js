@@ -18,7 +18,7 @@ A convenient package to display images scaled to fit specific dimensions. Unlike
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js" />
 </div>
 
 
@@ -93,8 +93,8 @@ __Modes.stretch__: Stretch image to fill dimensions, ignoring aspect ratio.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L76">
-    image.js:76
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L78">
+    image.js:78
   </a>
 
 </div>
@@ -140,8 +140,8 @@ A list of properties that are on every [Two.Image](/docs/effects/image/).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L93">
-    image.js:93
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L95">
+    image.js:95
   </a>
 
 </div>
@@ -200,8 +200,8 @@ Create a new [Two.Image](/docs/effects/image/) from an object notation of a [Two
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L99">
-    image.js:99
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L101">
+    image.js:101
   </a>
 
 </div>
@@ -257,8 +257,8 @@ The texture to be used as bitmap data to display image in the scene.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L59">
-    image.js:59
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L61">
+    image.js:61
   </a>
 
 </div>
@@ -309,8 +309,8 @@ Copy the properties of one [Two.Image](/docs/effects/image/) onto another.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L122">
-    image.js:122
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L124">
+    image.js:124
   </a>
 
 </div>
@@ -369,8 +369,8 @@ Create a new instance of [Two.Image](/docs/effects/image/) with the same propert
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L141">
-    image.js:141
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L143">
+    image.js:143
   </a>
 
 </div>
@@ -422,8 +422,8 @@ Return a JSON compatible plain object that represents the image.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L164">
-    image.js:164
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L166">
+    image.js:166
   </a>
 
 </div>
@@ -478,8 +478,8 @@ for potential re-attachment.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/image.js#L179">
-    image.js:179
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image.js#L180">
+    image.js:180
   </a>
 
 </div>
