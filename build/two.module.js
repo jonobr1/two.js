@@ -1352,7 +1352,7 @@ var Constants = {
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-08T05:19:41.406Z",
+  PublishDate: "2026-12-08T06:11:09.398Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -1696,9 +1696,9 @@ function getAnchorsFromArcData(center, xAxisRotation, rx, ry, ts, td, ccw) {
     const theta = pct * td + ts;
     const x = rx * Math.cos(theta);
     const y = ry * Math.sin(theta);
-    const anchor2 = new Anchor(x, y);
-    anchor2.command = Commands.line;
-    anchors.push(anchor2);
+    const anchor = new Anchor(x, y);
+    anchor.command = Commands.line;
+    anchors.push(anchor);
   }
 }
 
@@ -2171,15 +2171,12 @@ var proto3 = {
 };
 
 // src/effects/texture.js
-var anchor;
+var legacyAnchor;
 var regex = {
   video: /\.(mp4|webm|ogg)$/i,
   image: /\.(jpe?g|png|gif|tiff|webp)$/i,
   effect: /texture|gradient/i
 };
-if (root.document) {
-  anchor = document.createElement("a");
-}
 var _Texture = class _Texture extends Element {
   constructor(src, callback) {
     super();
@@ -2311,11 +2308,21 @@ var _Texture = class _Texture extends Element {
    * @returns {String} - The serialized absolute path.
    */
   static getAbsoluteURL(path) {
-    if (!anchor) {
+    const { document: document2 } = root;
+    if (CanvasPolyfill.isHeadless || !document2) {
       return path;
     }
-    anchor.href = path;
-    return anchor.href;
+    const encoding = document2.characterSet;
+    if (encoding && encoding !== "UTF-8") {
+      legacyAnchor = legacyAnchor || document2.createElement("a");
+      legacyAnchor.href = path;
+      return legacyAnchor.href;
+    }
+    try {
+      return new URL(path, document2.baseURI).href;
+    } catch (error) {
+      return path;
+    }
   }
   /**
    * @name Two.Texture.loadHeadlessBuffer
@@ -3360,10 +3367,10 @@ var _RadialGradient = class _RadialGradient extends Gradient {
     for (let i = 0; i < _RadialGradient.Properties.length; i++) {
       const k = _RadialGradient.Properties[i];
       if (k in gradient) {
-        if (/(center|focal)i/.test(k)) {
+        if (/^(center|focal)$/.test(k)) {
           this[k] = gradient[k] instanceof Vector ? gradient[k] : new Vector().copy(gradient[k]);
         } else if (typeof gradient[k] === "number") {
-          this[k] = gradient[MediaKeySystemAccess];
+          this[k] = gradient[k];
         }
       }
     }
@@ -4467,26 +4474,26 @@ function svgAngle(ux, uy, vx, vy) {
   }
   return ang;
 }
-function appendArcPoints(prev, anchor2, precision, appendPoint) {
+function appendArcPoints(prev, anchor, precision, appendPoint) {
   if (!prev) {
-    appendPoint(createPoint(anchor2.x, anchor2.y));
+    appendPoint(createPoint(anchor.x, anchor.y));
     return;
   }
-  let rx = anchor2.rx;
-  let ry = anchor2.ry;
+  let rx = anchor.rx;
+  let ry = anchor.ry;
   if (!(rx && ry)) {
-    appendPoint(createPoint(anchor2.x, anchor2.y));
+    appendPoint(createPoint(anchor.x, anchor.y));
     return;
   }
-  const xAxisRotation = (anchor2.xAxisRotation || 0) * Math.PI / 180;
-  const largeArcFlag = anchor2.largeArcFlag ? 1 : 0;
-  const sweepFlag = anchor2.sweepFlag ? 1 : 0;
+  const xAxisRotation = (anchor.xAxisRotation || 0) * Math.PI / 180;
+  const largeArcFlag = anchor.largeArcFlag ? 1 : 0;
+  const sweepFlag = anchor.sweepFlag ? 1 : 0;
   rx = Math.abs(rx);
   ry = Math.abs(ry);
   const ax = prev.x;
   const ay = prev.y;
-  const x = anchor2.x;
-  const y = anchor2.y;
+  const x = anchor.x;
+  const y = anchor.y;
   const dx2 = (ax - x) / 2;
   const dy2 = (ay - y) / 2;
   const cosRot = Math.cos(xAxisRotation);
@@ -4747,57 +4754,57 @@ function boundsContains(rect, x, y, tolerance = 0) {
 
 // src/utils/path.js
 var EPSILON2 = Number.EPSILON;
-function isRelativeAnchor(anchor2) {
-  return !(typeof anchor2.relative === "boolean") || !!anchor2.relative;
+function isRelativeAnchor(anchor) {
+  return !(typeof anchor.relative === "boolean") || !!anchor.relative;
 }
-function setHandleComponent(anchor2, side, dx, dy) {
-  const controls = anchor2.controls;
+function setHandleComponent(anchor, side, dx, dy) {
+  const controls = anchor.controls;
   if (!controls || !controls[side]) {
     return;
   }
   if (Math.abs(dx) < EPSILON2 && Math.abs(dy) < EPSILON2) {
-    if (isRelativeAnchor(anchor2)) {
+    if (isRelativeAnchor(anchor)) {
       controls[side].clear();
     } else {
-      controls[side].set(anchor2.x, anchor2.y);
+      controls[side].set(anchor.x, anchor.y);
     }
     return;
   }
-  if (isRelativeAnchor(anchor2)) {
+  if (isRelativeAnchor(anchor)) {
     controls[side].set(dx, dy);
   } else {
-    controls[side].set(anchor2.x + dx, anchor2.y + dy);
+    controls[side].set(anchor.x + dx, anchor.y + dy);
   }
 }
-function clearHandleComponent(anchor2, side) {
-  setHandleComponent(anchor2, side, 0, 0);
+function clearHandleComponent(anchor, side) {
+  setHandleComponent(anchor, side, 0, 0);
 }
-function getHandleOffset(anchor2, side) {
-  const controls = anchor2.controls;
+function getHandleOffset(anchor, side) {
+  const controls = anchor.controls;
   if (!controls || !controls[side]) {
     return { x: 0, y: 0 };
   }
-  if (isRelativeAnchor(anchor2)) {
+  if (isRelativeAnchor(anchor)) {
     return { x: controls[side].x, y: controls[side].y };
   }
   return {
-    x: controls[side].x - anchor2.x,
-    y: controls[side].y - anchor2.y
+    x: controls[side].x - anchor.x,
+    y: controls[side].y - anchor.y
   };
 }
-function hasNonZeroHandle(anchor2, side) {
-  const offset = getHandleOffset(anchor2, side);
+function hasNonZeroHandle(anchor, side) {
+  const offset = getHandleOffset(anchor, side);
   return Math.abs(offset.x) > EPSILON2 || Math.abs(offset.y) > EPSILON2;
 }
-function updateAnchorCommand(anchor2) {
-  if (anchor2.command === Commands.move || anchor2.command === Commands.close) {
+function updateAnchorCommand(anchor) {
+  if (anchor.command === Commands.move || anchor.command === Commands.close) {
     return;
   }
-  anchor2.command = hasNonZeroHandle(anchor2, "left") || hasNonZeroHandle(anchor2, "right") ? Commands.curve : Commands.line;
+  anchor.command = hasNonZeroHandle(anchor, "left") || hasNonZeroHandle(anchor, "right") ? Commands.curve : Commands.line;
 }
-function inheritRelative(anchor2, reference) {
+function inheritRelative(anchor, reference) {
   if (typeof reference.relative === "boolean") {
-    anchor2.relative = reference.relative;
+    anchor.relative = reference.relative;
   }
 }
 function isSegmentCurved(a, b) {
@@ -4809,13 +4816,13 @@ function lerpPoint(a, b, t) {
     y: lerp(a.y, b.y, t)
   };
 }
-function getAbsoluteHandle(anchor2, side) {
-  const controls = anchor2.controls && anchor2.controls[side];
+function getAbsoluteHandle(anchor, side) {
+  const controls = anchor.controls && anchor.controls[side];
   if (!controls) {
-    return { x: anchor2.x, y: anchor2.y };
+    return { x: anchor.x, y: anchor.y };
   }
-  if (isRelativeAnchor(anchor2)) {
-    return { x: anchor2.x + controls.x, y: anchor2.y + controls.y };
+  if (isRelativeAnchor(anchor)) {
+    return { x: anchor.x + controls.x, y: anchor.y + controls.y };
   }
   return { x: controls.x, y: controls.y };
 }
@@ -4832,13 +4839,13 @@ function splitSubdivisionSegment(start, end, t) {
   const r0 = lerpPoint(q0, q1, t);
   const r1 = lerpPoint(q1, q2, t);
   const point = lerpPoint(r0, r1, t);
-  const anchor2 = new Anchor(point.x, point.y);
-  inheritRelative(anchor2, start);
-  setHandleComponent(anchor2, "left", r0.x - point.x, r0.y - point.y);
-  setHandleComponent(anchor2, "right", r1.x - point.x, r1.y - point.y);
-  anchor2.command = Commands.curve;
+  const anchor = new Anchor(point.x, point.y);
+  inheritRelative(anchor, start);
+  setHandleComponent(anchor, "left", r0.x - point.x, r0.y - point.y);
+  setHandleComponent(anchor, "right", r1.x - point.x, r1.y - point.y);
+  anchor.command = Commands.curve;
   return {
-    anchor: anchor2,
+    anchor,
     startOut: q0,
     endIn: q2
   };
@@ -4894,26 +4901,26 @@ function applyGlobalSmooth(vertices, from, to, closed, loop2, asymmetric) {
   const max5 = n - paddingRight;
   for (let i = paddingLeft, j = from; i <= max5; i += 1, j += 1) {
     const index = mod(j, length);
-    const anchor2 = vertices[index];
-    const hx = px[i] - anchor2.x;
-    const hy = py[i] - anchor2.y;
+    const anchor = vertices[index];
+    const hx = px[i] - anchor.x;
+    const hy = py[i] - anchor.y;
     if (loop2 || i < max5) {
-      setHandleComponent(anchor2, "right", hx, hy);
+      setHandleComponent(anchor, "right", hx, hy);
     } else {
-      clearHandleComponent(anchor2, "right");
+      clearHandleComponent(anchor, "right");
     }
     if (loop2 || i > paddingLeft) {
-      setHandleComponent(anchor2, "left", -hx, -hy);
+      setHandleComponent(anchor, "left", -hx, -hy);
     } else {
-      clearHandleComponent(anchor2, "left");
+      clearHandleComponent(anchor, "left");
     }
-    updateAnchorCommand(anchor2);
+    updateAnchorCommand(anchor);
   }
 }
-function applyCatmullRom(anchor2, prev, next, factor, clampIn, clampOut) {
-  const p0 = prev || anchor2;
-  const p1 = anchor2;
-  const p2 = next || anchor2;
+function applyCatmullRom(anchor, prev, next, factor, clampIn, clampOut) {
+  const p0 = prev || anchor;
+  const p1 = anchor;
+  const p2 = next || anchor;
   const d1 = Vector.distanceBetween(p0, p1);
   const d2 = Vector.distanceBetween(p1, p2);
   const a = factor === void 0 ? 0.5 : factor;
@@ -4927,12 +4934,12 @@ function applyCatmullRom(anchor2, prev, next, factor, clampIn, clampOut) {
     if (N !== 0) {
       const hx = (d2_2a * p0.x + A * p1.x - d1_2a * p2.x) / N - p1.x;
       const hy = (d2_2a * p0.y + A * p1.y - d1_2a * p2.y) / N - p1.y;
-      setHandleComponent(anchor2, "left", hx, hy);
+      setHandleComponent(anchor, "left", hx, hy);
     } else {
-      clearHandleComponent(anchor2, "left");
+      clearHandleComponent(anchor, "left");
     }
   } else {
-    clearHandleComponent(anchor2, "left");
+    clearHandleComponent(anchor, "left");
   }
   if (!clampOut && next) {
     const A = 2 * d1_2a + 3 * d1a * d2a + d2_2a;
@@ -4940,28 +4947,28 @@ function applyCatmullRom(anchor2, prev, next, factor, clampIn, clampOut) {
     if (N !== 0) {
       const hx = (d1_2a * p2.x + A * p1.x - d2_2a * p0.x) / N - p1.x;
       const hy = (d1_2a * p2.y + A * p1.y - d2_2a * p0.y) / N - p1.y;
-      setHandleComponent(anchor2, "right", hx, hy);
+      setHandleComponent(anchor, "right", hx, hy);
     } else {
-      clearHandleComponent(anchor2, "right");
+      clearHandleComponent(anchor, "right");
     }
   } else {
-    clearHandleComponent(anchor2, "right");
+    clearHandleComponent(anchor, "right");
   }
-  updateAnchorCommand(anchor2);
+  updateAnchorCommand(anchor);
 }
-function applyGeometric(anchor2, prev, next, factor, clampIn, clampOut) {
+function applyGeometric(anchor, prev, next, factor, clampIn, clampOut) {
   if (!(prev && next)) {
     if (!prev) {
-      clearHandleComponent(anchor2, "left");
+      clearHandleComponent(anchor, "left");
     }
     if (!next) {
-      clearHandleComponent(anchor2, "right");
+      clearHandleComponent(anchor, "right");
     }
-    updateAnchorCommand(anchor2);
+    updateAnchorCommand(anchor);
     return;
   }
   const p0 = prev;
-  const p1 = anchor2;
+  const p1 = anchor;
   const p2 = next;
   const d1 = Vector.distanceBetween(p0, p1);
   const d2 = Vector.distanceBetween(p1, p2);
@@ -4970,17 +4977,17 @@ function applyGeometric(anchor2, prev, next, factor, clampIn, clampOut) {
   const vector3 = { x: p0.x - p2.x, y: p0.y - p2.y };
   if (!clampIn && total !== 0) {
     const k = tension * d1 / total;
-    setHandleComponent(anchor2, "left", vector3.x * k, vector3.y * k);
+    setHandleComponent(anchor, "left", vector3.x * k, vector3.y * k);
   } else {
-    clearHandleComponent(anchor2, "left");
+    clearHandleComponent(anchor, "left");
   }
   if (!clampOut && total !== 0) {
     const k = tension * d1 / total - tension;
-    setHandleComponent(anchor2, "right", vector3.x * k, vector3.y * k);
+    setHandleComponent(anchor, "right", vector3.x * k, vector3.y * k);
   } else {
-    clearHandleComponent(anchor2, "right");
+    clearHandleComponent(anchor, "right");
   }
-  updateAnchorCommand(anchor2);
+  updateAnchorCommand(anchor);
 }
 function applyLocalSmooth(vertices, from, to, closed, loop2, options) {
   const type = options.type || "catmull-rom";
@@ -4988,10 +4995,10 @@ function applyLocalSmooth(vertices, from, to, closed, loop2, options) {
   const length = vertices.length;
   for (let i = from; i <= to; i += 1) {
     const index = mod(i, length);
-    const anchor2 = vertices[index];
-    if (anchor2.command === Commands.move) {
-      clearHandleComponent(anchor2, "left");
-      clearHandleComponent(anchor2, "right");
+    const anchor = vertices[index];
+    if (anchor.command === Commands.move) {
+      clearHandleComponent(anchor, "left");
+      clearHandleComponent(anchor, "right");
       continue;
     }
     const prevIndex = i === from && !loop2 ? null : i - 1;
@@ -5001,9 +5008,9 @@ function applyLocalSmooth(vertices, from, to, closed, loop2, options) {
     const clampIn = prevIndex === null;
     const clampOut = nextIndex === null;
     if (type === "geometric") {
-      applyGeometric(anchor2, prev, next, factor, clampIn, clampOut);
+      applyGeometric(anchor, prev, next, factor, clampIn, clampOut);
     } else {
-      applyCatmullRom(anchor2, prev, next, factor, clampIn, clampOut);
+      applyCatmullRom(anchor, prev, next, factor, clampIn, clampOut);
     }
   }
 }
@@ -5014,15 +5021,15 @@ var max = Math.max;
 var ceil = Math.ceil;
 var floor2 = Math.floor;
 var vector = new Vector();
-function scaleControl(anchor2, side, amount) {
-  const control = anchor2.controls && anchor2.controls[side];
+function scaleControl(anchor, side, amount) {
+  const control = anchor.controls && anchor.controls[side];
   if (!control) {
     return;
   }
-  if (anchor2.relative) {
+  if (anchor.relative) {
     control.multiplyScalar(amount);
   } else {
-    control.lerp(anchor2, 1 - amount);
+    control.lerp(anchor, 1 - amount);
   }
 }
 var hitTestMatrix = new Matrix2();
@@ -5782,10 +5789,10 @@ var _Path = class _Path extends Shape {
     const rangeLength = to - from + 1;
     for (let i = 0; i < rangeLength; i += 1) {
       const index = mod(from + i, length);
-      const anchor2 = vertices[index];
+      const anchor = vertices[index];
       const isOpenStart = !closed && index === 0;
-      if (anchor2.command === Commands.move && !isOpenStart) {
-        anchor2.command = Commands.line;
+      if (anchor.command === Commands.move && !isOpenStart) {
+        anchor.command = Commands.line;
       }
     }
     if (type === "continuous" || type === "asymmetric") {
@@ -5893,12 +5900,12 @@ var _Path = class _Path extends Shape {
           limit
         );
         for (let j = 1; j < subdivided.length; j += 1) {
-          const anchor2 = subdivided[j];
-          inheritRelative(anchor2, prevOriginal);
-          clearHandleComponent(anchor2, "left");
-          clearHandleComponent(anchor2, "right");
-          anchor2.command = Commands.line;
-          points.push(anchor2);
+          const anchor = subdivided[j];
+          inheritRelative(anchor, prevOriginal);
+          clearHandleComponent(anchor, "left");
+          clearHandleComponent(anchor, "right");
+          anchor.command = Commands.line;
+          points.push(anchor);
         }
         const currentClone = currentOriginal.clone();
         points.push(currentClone);
@@ -11435,7 +11442,7 @@ var proto23 = {
   }
 };
 
-// node_modules/dompurify/dist/purify.es.mjs
+// ../two.js/node_modules/dompurify/dist/purify.es.mjs
 function _OverloadYield(e, d) {
   this.v = e, this.k = d;
 }
@@ -13787,7 +13794,8 @@ function readReference(node, styles, reference = node) {
   }
 }
 var regex2 = {
-  path: /[+-]?(?:\d*\.\d+|\d+)(?:[eE][+-]\d+)?/g,
+  // Accept SVG 1.1 trailing decimal points, including before an exponent.
+  number: /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g,
   cssBackgroundImage: /url\(['"]?#([\w.-]*)['"]?\)/i,
   unitSuffix: /[a-zA-Z%]*/i
 };
@@ -13804,8 +13812,8 @@ var reservedAttributesToRemove = [
   "viewBox"
 ];
 var overwriteAttrs = ["x", "y", "width", "height", "href", "xlink:href"];
-function getAlignment(anchor2) {
-  return alignments[anchor2];
+function getAlignment(anchor) {
+  return alignments[anchor];
 }
 function getBaseline(node) {
   const a = node.getAttribute("dominant-baseline");
@@ -13946,7 +13954,8 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
   if (node === null) {
     return styles;
   }
-  if (root.getComputedStyle && !isSvgImport(node)) {
+  const imported = isSvgImport(node);
+  if (root.getComputedStyle && !imported) {
     const computedStyles = root.getComputedStyle(node);
     computedTransform = computedStyles.transform;
     i = computedStyles.length;
@@ -13971,7 +13980,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     styles["fill-opacity"] = styles.opacity;
     delete styles.opacity;
   }
-  if (parentStyles && !isSvgImport(node)) {
+  if (parentStyles && !imported) {
     const display = styles.display;
     _.defaults(styles, parentStyles);
     if (typeof display === "undefined") {
@@ -13979,10 +13988,11 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     }
   }
   _.extend(styles, extracted, attributes2);
-  if (isSvgImport(node)) {
+  if (imported) {
     _.extend(styles, getSvgImportStyles(node, parentStyles, true));
   }
-  styles.visible = !(typeof styles.display !== "undefined" && /none/i.test(styles.display)) && !(typeof styles.visibility !== "undefined" && /hidden/i.test(styles.visibility));
+  const isTemplate = !imported && !parentStyles && getTagName(node.nodeName) === "svg";
+  styles.visible = (isTemplate || !/none/i.test(styles.display)) && !(typeof styles.visibility !== "undefined" && /hidden/i.test(styles.visibility));
   for (key in styles) {
     value = styles[key];
     switch (key) {
@@ -14315,13 +14325,11 @@ var read = {
     } else {
       points = node.getAttribute("points");
     }
+    const coords = points && points.match(regex2.number) || [];
     const verts = [];
-    points.replace(
-      /(-?[\d.eE-]+)[,|\s](-?[\d.eE-]+)/g,
-      function(match, p1, p2) {
-        verts.push(new Anchor(parseFloat(p1), parseFloat(p2)));
-      }
-    );
+    for (let i = 0; i + 1 < coords.length; i += 2) {
+      verts.push(new Anchor(parseFloat(coords[i]), parseFloat(coords[i + 1])));
+    }
     const poly = new Path(verts, true);
     poly.stroke = "none";
     poly.fill = "black";
@@ -14349,7 +14357,7 @@ var read = {
       let commands = path.match(/[a-df-z][^a-df-z]*/gi);
       const last = commands.length - 1;
       _.each(commands.slice(0), function(command, i) {
-        const items = command.slice(1).trim().match(regex2.path);
+        const items = command.slice(1).trim().match(regex2.number);
         const type = command[0];
         const lower = type.toLowerCase();
         let bin, j, l, ct, times;
@@ -14413,11 +14421,11 @@ var read = {
         let result, x, y;
         const type = command[0];
         const lower = type.toLowerCase();
-        coords = command.slice(1).trim().match(regex2.path);
+        coords = command.slice(1).trim().match(regex2.number);
         relative = type === lower;
         let x1, y1, x2, y2, x3, y3, x4, y4, reflection;
         let a, b;
-        let anchor2, rx, ry, xAxisRotation, largeArcFlag, sweepFlag;
+        let anchor, rx, ry, xAxisRotation, largeArcFlag, sweepFlag;
         switch (lower) {
           case "z":
             if (i >= last) {
@@ -14587,15 +14595,15 @@ var read = {
               x4 += x1;
               y4 += y1;
             }
-            anchor2 = new Anchor(x4, y4);
-            anchor2.command = Commands.arc;
-            anchor2.rx = rx;
-            anchor2.ry = ry;
-            anchor2.xAxisRotation = xAxisRotation;
-            anchor2.largeArcFlag = largeArcFlag;
-            anchor2.sweepFlag = sweepFlag;
-            result = anchor2;
-            coord = anchor2;
+            anchor = new Anchor(x4, y4);
+            anchor.command = Commands.arc;
+            anchor.rx = rx;
+            anchor.ry = ry;
+            anchor.xAxisRotation = xAxisRotation;
+            anchor.largeArcFlag = largeArcFlag;
+            anchor.sweepFlag = sweepFlag;
+            result = anchor;
+            coord = anchor;
             control = void 0;
             break;
         }
@@ -19213,6 +19221,7 @@ var _Two = class _Two {
    * @param {Boolean} [add=true] – Automatically add the reconstructed SVG node to scene.
    * @returns {Two.Group}
    * @description Interpret a trusted SVG Node and add it to this instance's scene. This does not sanitize the source DOM. Use {@link Two#load} for untrusted SVG text. Interpretation reconstructs compatible Two.js objects rather than transcribing SVG directly.
+   * A top-level SVG hidden with `display: none` can serve as a drawing template.
    */
   interpret(svg3, shallow, add) {
     const tag = svg3.tagName.toLowerCase();
