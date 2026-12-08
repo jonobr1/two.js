@@ -139,6 +139,9 @@ function paintOpacityProperty(field) {
       return this[field];
     },
     set(value) {
+      if (Object.is(value, this[field])) {
+        return;
+      }
       this[field] = value;
       this._flagOpacity = true;
     },

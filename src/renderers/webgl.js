@@ -35,6 +35,15 @@ const multiplyMatrix = Matrix.Multiply,
 
 const quad = new NumArray([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]);
 
+function strokeWidthChanged(shape, matrixChanged) {
+  return (
+    shape._flagLinewidth ||
+    (!shape._strokeAttenuation &&
+      matrixChanged &&
+      !Object.is(shape._renderer.strokeWidth, getEffectiveStrokeWidth(shape)))
+  );
+}
+
 const webgl = {
   precision: 0.9,
 
@@ -182,7 +191,7 @@ const webgl = {
   },
 
   path: {
-    updateCanvas: function (gl, elem) {
+    updateCanvas: function (gl, elem, strokeWidth = getEffectiveStrokeWidth(elem)) {
       let prev, a, c, ux, uy, vx, vy, ar, bl, br, cl, x, y;
       let isOffset;
 
@@ -242,7 +251,7 @@ const webgl = {
           ctx.strokeStyle = stroke._renderer.effect;
         }
         if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(elem);
+          ctx.lineWidth = strokeWidth;
         }
         if (miter) {
           ctx.miterLimit = miter;
@@ -541,7 +550,7 @@ const webgl = {
             this._stroke._flagOffset ||
             this._fill._flagScale)) ||
         this._flagStroke ||
-        this._flagLinewidth ||
+        strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
         parent._flagOpacity ||
         this._flagVisible ||
@@ -685,7 +694,7 @@ const webgl = {
 
   points: {
     // The canvas is a texture that is a rendering of one vertex
-    updateCanvas: function (gl, elem) {
+    updateCanvas: function (gl, elem, strokeWidth = getEffectiveStrokeWidth(elem)) {
       let isOffset;
 
       const canvas = this.canvas;
@@ -738,7 +747,7 @@ const webgl = {
           ctx.strokeStyle = stroke._renderer.effect;
         }
         if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(elem) / aspect;
+          ctx.lineWidth = strokeWidth / aspect;
         }
       }
       if (typeof opacity === 'number') {
@@ -853,7 +862,7 @@ const webgl = {
             this._stroke._flagOffset ||
             this._fill._flagScale)) ||
         this._flagStroke ||
-        this._flagLinewidth ||
+        strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
         parent._flagOpacity ||
         this._flagVisible ||
@@ -975,7 +984,7 @@ const webgl = {
   },
 
   text: {
-    updateCanvas: function (gl, elem) {
+    updateCanvas: function (gl, elem, strokeWidth = getEffectiveStrokeWidth(elem)) {
       const canvas = this.canvas;
       const ctx = this.ctx;
       const ratio = gl.renderer.ratio;
@@ -1048,7 +1057,7 @@ const webgl = {
           ctx.strokeStyle = stroke._renderer.effect;
         }
         if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(elem);
+          ctx.lineWidth = strokeWidth;
         }
       }
       if (dashes && dashes.length > 0) {
@@ -1294,7 +1303,7 @@ const webgl = {
             this._stroke._flagOffset ||
             this._fill._flagScale)) ||
         this._flagStroke ||
-        this._flagLinewidth ||
+        strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
         parent._flagOpacity ||
         this._flagVisible ||
@@ -1622,7 +1631,8 @@ const webgl = {
 
   updateTexture: function (gl, elem) {
     const prop = CanvasRenderer.Utils.getRendererType(elem._renderer.type);
-    this[prop].updateCanvas.call(webgl, gl, elem);
+    const strokeWidth = getEffectiveStrokeWidth(elem);
+    this[prop].updateCanvas.call(webgl, gl, elem, strokeWidth);
 
     if (this.canvas.width <= 0 || this.canvas.height <= 0) {
       if (elem._renderer.texture) {
@@ -1649,6 +1659,7 @@ const webgl = {
       gl.UNSIGNED_BYTE,
       this.canvas,
     );
+    elem._renderer.strokeWidth = strokeWidth;
 
     // Set the parameters so we can render any size image.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);

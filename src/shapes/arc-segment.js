@@ -4,6 +4,7 @@ import { mod, HALF_PI, TWO_PI } from '../utils/math.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Constants } from '../constants.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.ArcSegment
@@ -393,44 +394,8 @@ export class ArcSegment extends Path {
 }
 
 const proto = {
-  startAngle: {
-    enumerable: true,
-    get: function () {
-      return this._startAngle;
-    },
-    set: function (v) {
-      this._startAngle = v;
-      this._flagStartAngle = true;
-    },
-  },
-  endAngle: {
-    enumerable: true,
-    get: function () {
-      return this._endAngle;
-    },
-    set: function (v) {
-      this._endAngle = v;
-      this._flagEndAngle = true;
-    },
-  },
-  innerRadius: {
-    enumerable: true,
-    get: function () {
-      return this._innerRadius;
-    },
-    set: function (v) {
-      this._innerRadius = v;
-      this._flagInnerRadius = true;
-    },
-  },
-  outerRadius: {
-    enumerable: true,
-    get: function () {
-      return this._outerRadius;
-    },
-    set: function (v) {
-      this._outerRadius = v;
-      this._flagOuterRadius = true;
-    },
-  },
+  startAngle: scalarProperty('startAngle'),
+  endAngle: scalarProperty('endAngle'),
+  innerRadius: scalarProperty('innerRadius'),
+  outerRadius: scalarProperty('outerRadius'),
 };

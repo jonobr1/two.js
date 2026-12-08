@@ -7,6 +7,7 @@ import { _ } from '../utils/underscore.js';
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.ImageSequence
@@ -301,6 +302,7 @@ export class ImageSequence extends Rectangle {
   stop() {
     this._playing = false;
     this._index = this._firstFrame;
+    this._flagIndex = true;
 
     return this;
   }
@@ -452,22 +454,25 @@ export class ImageSequence extends Rectangle {
             }
           }
         }
-      } else if (this._flagIndex || !(this.fill instanceof Texture)) {
+      } else {
         texture = effect[this._index];
 
-        if (texture.loaded) {
-          width = texture.image.width;
-          height = texture.image.height;
-
-          if (this.width !== width) {
-            this.width = width;
+        if (
+          texture &&
+          (this._flagIndex ||
+            this._flagTextures ||
+            !(this.fill instanceof Texture))
+        ) {
+          // Keep the frame pending until its texture dimensions are available.
+          this._flagIndex = !texture.loaded;
+          if (texture.loaded) {
+            this.width = texture.image.width;
+            this.height = texture.image.height;
           }
-          if (this.height !== height) {
-            this.height = height;
+          if (this.fill !== texture) {
+            this.fill = texture;
           }
         }
-
-        this.fill = texture;
       }
     }
 
@@ -491,26 +496,8 @@ export class ImageSequence extends Rectangle {
 }
 
 const proto = {
-  frameRate: {
-    enumerable: true,
-    get: function () {
-      return this._frameRate;
-    },
-    set: function (v) {
-      this._frameRate = v;
-      this._flagFrameRate = true;
-    },
-  },
-  index: {
-    enumerable: true,
-    get: function () {
-      return this._index;
-    },
-    set: function (v) {
-      this._index = v;
-      this._flagIndex = true;
-    },
-  },
+  frameRate: scalarProperty('frameRate'),
+  index: scalarProperty('index'),
   textures: {
     enumerable: true,
     get: function () {

@@ -3,6 +3,7 @@ import { TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -286,6 +287,9 @@ const proto = {
       return this._width;
     },
     set: function (v) {
+      if (Object.is(v, this._width)) {
+        return;
+      }
       this._width = v;
       this._flagWidth = true;
       this._radius = Math.max(this.width, this.height) / 2;
@@ -297,19 +301,13 @@ const proto = {
       return this._height;
     },
     set: function (v) {
+      if (Object.is(v, this._height)) {
+        return;
+      }
       this._height = v;
       this._flagHeight = true;
       this._radius = Math.max(this.width, this.height) / 2;
     },
   },
-  sides: {
-    enumerable: true,
-    get: function () {
-      return this._sides;
-    },
-    set: function (v) {
-      this._sides = v;
-      this._flagSides = true;
-    },
-  },
+  sides: scalarProperty('sides'),
 };

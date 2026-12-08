@@ -4,6 +4,7 @@ import { Events } from '../events.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Rectangle
@@ -233,26 +234,8 @@ export class Rectangle extends Path {
 }
 
 const proto = {
-  width: {
-    enumerable: true,
-    get: function () {
-      return this._width;
-    },
-    set: function (v) {
-      this._width = v;
-      this._flagWidth = true;
-    },
-  },
-  height: {
-    enumerable: true,
-    get: function () {
-      return this._height;
-    },
-    set: function (v) {
-      this._height = v;
-      this._flagHeight = true;
-    },
-  },
+  width: scalarProperty('width'),
+  height: scalarProperty('height'),
   origin: {
     enumerable: true,
     get: function () {

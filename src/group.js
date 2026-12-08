@@ -1109,6 +1109,7 @@ export class Group extends Shape {
     this._flagOrder =
       this._flagMask =
       this._flagOpacity =
+      this._flagVisible =
       this._flagBeginning =
       this._flagEnding =
         false;

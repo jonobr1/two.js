@@ -3,6 +3,7 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -221,14 +222,5 @@ export class Circle extends Path {
 }
 
 const proto = {
-  radius: {
-    enumerable: true,
-    get: function () {
-      return this._radius;
-    },
-    set: function (v) {
-      this._radius = v;
-      this._flagRadius = true;
-    },
-  },
+  radius: scalarProperty('radius'),
 };

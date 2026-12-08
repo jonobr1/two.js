@@ -5,6 +5,7 @@ import { _ } from '../utils/underscore.js';
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Sprite
@@ -522,46 +523,10 @@ const proto = {
       this._flagTexture = true;
     },
   },
-  columns: {
-    enumerable: true,
-    get: function () {
-      return this._columns;
-    },
-    set: function (v) {
-      this._columns = v;
-      this._flagColumns = true;
-    },
-  },
-  rows: {
-    enumerable: true,
-    get: function () {
-      return this._rows;
-    },
-    set: function (v) {
-      this._rows = v;
-      this._flagRows = true;
-    },
-  },
-  frameRate: {
-    enumerable: true,
-    get: function () {
-      return this._frameRate;
-    },
-    set: function (v) {
-      this._frameRate = v;
-      this._flagFrameRate = true;
-    },
-  },
-  index: {
-    enumerable: true,
-    get: function () {
-      return this._index;
-    },
-    set: function (v) {
-      this._index = v;
-      this._flagIndex = true;
-    },
-  },
+  columns: scalarProperty('columns'),
+  rows: scalarProperty('rows'),
+  frameRate: scalarProperty('frameRate'),
+  index: scalarProperty('index'),
   firstFrame: {
     enumerable: true,
     get: function () {

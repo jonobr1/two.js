@@ -4,6 +4,7 @@ import { _ } from './utils/underscore.js';
 import { Shape } from './shape.js';
 
 import { root } from './utils/root.js';
+import { scalarProperty } from './utils/scalar-property.js';
 import { getEffectFromObject, paintOpacityProperty } from './utils/shape.js';
 
 let canvas;
@@ -626,138 +627,21 @@ export class Text extends Shape {
 }
 
 const proto = {
-  value: {
-    enumerable: true,
-    get: function () {
-      return this._value;
-    },
-    set: function (v) {
-      this._value = v;
-      this._flagValue = true;
-    },
-  },
-  family: {
-    enumerable: true,
-    get: function () {
-      return this._family;
-    },
-    set: function (v) {
-      this._family = v;
-      this._flagFamily = true;
-    },
-  },
-  size: {
-    enumerable: true,
-    get: function () {
-      return this._size;
-    },
-    set: function (v) {
-      this._size = v;
-      this._flagSize = true;
-    },
-  },
-  leading: {
-    enumerable: true,
-    get: function () {
-      return this._leading;
-    },
-    set: function (v) {
-      this._leading = v;
-      this._flagLeading = true;
-    },
-  },
-  alignment: {
-    enumerable: true,
-    get: function () {
-      return this._alignment;
-    },
-    set: function (v) {
-      this._alignment = v;
-      this._flagAlignment = true;
-    },
-  },
-  linewidth: {
-    enumerable: true,
-    get: function () {
-      return this._linewidth;
-    },
-    set: function (v) {
-      this._linewidth = v;
-      this._flagLinewidth = true;
-    },
-  },
-  style: {
-    enumerable: true,
-    get: function () {
-      return this._style;
-    },
-    set: function (v) {
-      this._style = v;
-      this._flagStyle = true;
-    },
-  },
-  weight: {
-    enumerable: true,
-    get: function () {
-      return this._weight;
-    },
-    set: function (v) {
-      this._weight = v;
-      this._flagWeight = true;
-    },
-  },
-  decoration: {
-    enumerable: true,
-    get: function () {
-      return this._decoration;
-    },
-    set: function (v) {
-      this._decoration = v;
-      this._flagDecoration = true;
-    },
-  },
-  direction: {
-    enumerable: true,
-    get: function () {
-      return this._direction;
-    },
-    set: function (v) {
-      this._direction = v;
-      this._flagDirection = true;
-    },
-  },
-  baseline: {
-    enumerable: true,
-    get: function () {
-      return this._baseline;
-    },
-    set: function (v) {
-      this._baseline = v;
-      this._flagBaseline = true;
-    },
-  },
+  value: scalarProperty('value'),
+  family: scalarProperty('family'),
+  size: scalarProperty('size'),
+  leading: scalarProperty('leading'),
+  alignment: scalarProperty('alignment'),
+  linewidth: scalarProperty('linewidth'),
+  style: scalarProperty('style'),
+  weight: scalarProperty('weight'),
+  decoration: scalarProperty('decoration'),
+  direction: scalarProperty('direction'),
+  baseline: scalarProperty('baseline'),
   fillOpacity: paintOpacityProperty('_fillOpacity'),
   strokeOpacity: paintOpacityProperty('_strokeOpacity'),
-  opacity: {
-    enumerable: true,
-    get: function () {
-      return this._opacity;
-    },
-    set: function (v) {
-      this._opacity = v;
-      this._flagOpacity = true;
-    },
-  },
-  visible: {
-    enumerable: true,
-    get: function () {
-      return this._visible;
-    },
-    set: function (v) {
-      this._visible = v;
-      this._flagVisible = true;
-    },
-  },
+  opacity: scalarProperty('opacity'),
+  visible: scalarProperty('visible'),
   fill: {
     enumerable: true,
     get: function () {
@@ -775,6 +659,9 @@ const proto = {
       return this._stroke;
     },
     set: function (f) {
+      if (typeof f === 'string' && f === this._stroke) {
+        return;
+      }
       bindEffects(this, 'stroke', [f], this._renderer.flagStroke);
       this._stroke = f;
       this._flagStroke = true;
@@ -793,16 +680,7 @@ const proto = {
       }
     },
   },
-  clip: {
-    enumerable: true,
-    get: function () {
-      return this._clip;
-    },
-    set: function (v) {
-      this._clip = v;
-      this._flagClip = true;
-    },
-  },
+  clip: scalarProperty('clip'),
   dashes: {
     enumerable: true,
     get: function () {
@@ -826,7 +704,11 @@ const proto = {
       return this._strokeAttenuation;
     },
     set: function (v) {
-      this._strokeAttenuation = !!v;
+      const value = !!v;
+      if (value === this._strokeAttenuation) {
+        return;
+      }
+      this._strokeAttenuation = value;
       this._flagStrokeAttenuation = true;
       this._flagLinewidth = true;
     },

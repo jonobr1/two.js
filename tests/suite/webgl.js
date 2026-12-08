@@ -11,6 +11,41 @@
   var deviceRatio = getRatio(document.createElement('canvas').getContext('2d'));
   var suffix = '@' + deviceRatio + 'x.png';
 
+  QUnit.test('Screen-space strokes refresh their texture on zoom', function (assert) {
+    const two = new Two({ type: Two.Types.webgl, width: 100, height: 100 });
+    const path = two.makeCircle(25, 25, 10);
+    const group = two.makeGroup(path);
+    path.strokeAttenuation = false;
+    path.linewidth = 4;
+    two.update();
+
+    const gl = two.renderer.ctx;
+    const texImage2D = gl.texImage2D;
+    let uploads = 0;
+    gl.texImage2D = function () {
+      uploads++;
+      return texImage2D.apply(this, arguments);
+    };
+
+    try {
+      group.scale = 2;
+      path.linewidth = 4;
+      two.update();
+      assert.strictEqual(uploads, 1, 'Zoom refreshes the stroke texture');
+
+      group.scale = 2;
+      path.linewidth = 4;
+      two.update();
+      assert.strictEqual(uploads, 1, 'The next identical frame reuses the texture');
+
+      group.translation.x = 10;
+      two.update();
+      assert.strictEqual(uploads, 1, 'Panning keeps the effective stroke width');
+    } finally {
+      gl.texImage2D = texImage2D;
+    }
+  });
+
   QUnit.test('Two.makeLine', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

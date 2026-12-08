@@ -166,10 +166,11 @@ QUnit.test('Two.ArcSegment', function (assert) {
       properties[i],
       'Can get property ' + prop + ' correctly.'
     );
-    path[prop] = properties[i] * 2;
+    var newValue = properties[i] + 1;
+    path[prop] = newValue;
     assert.equal(
       path[prop],
-      properties[i] * 2,
+      newValue,
       'Can set property ' + prop + ' correctly.'
     );
     assert.equal(

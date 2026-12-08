@@ -2,6 +2,7 @@ import { bindEffects } from '../utils/effects.js';
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Image
@@ -297,14 +298,5 @@ const proto = {
       this._flagTexture = true;
     },
   },
-  mode: {
-    enumerable: true,
-    get: function () {
-      return this._mode;
-    },
-    set: function (v) {
-      this._mode = v;
-      this._flagMode = true;
-    },
-  },
+  mode: scalarProperty('mode'),
 };
