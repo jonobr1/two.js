@@ -391,13 +391,9 @@ const webgl = {
         ctx.globalAlpha = opacity * elem._fillOpacity;
         isOffset = fill._renderer && fill._renderer.offset;
         if (isOffset) {
-          ctx.save();
-          ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-          ctx.scale(fill._renderer.scale.x, fill._renderer.scale.y);
-        }
-        ctx.fill();
-        if (isOffset) {
-          ctx.restore();
+          CanvasUtils.fillTransformedPath(ctx, fill);
+        } else {
+          ctx.fill();
         }
       }
 

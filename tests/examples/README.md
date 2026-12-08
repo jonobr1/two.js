@@ -36,11 +36,18 @@ The earlier `--particle-create-root` flag is an alias.
 
 ## Try the demos interactively
 
-Start the local gallery with the same tarball.
+From the repository root, run `npm ci` if dependencies still need to be installed.
+Start the gallery with one command.
+
+```sh
+npm run preview:examples
+```
+
+This builds the current checkout and packs it in a temporary directory. Open the printed
+localhost URL and choose a demo. Keep the terminal process running while you use the gallery.
+
+To use an existing release tarball, pass its path.
 
 ```sh
 npm run preview:examples -- "$release_dir/$tarball"
 ```
-
-Open the printed localhost URL and choose a demo. The gallery serves the tarball's Two.js bundles
-to the interactive examples. Keep the terminal process running while you use the gallery.
