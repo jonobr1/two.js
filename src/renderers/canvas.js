@@ -249,9 +249,6 @@ const canvas = {
           ctx.lineCap = cap;
         }
       }
-      if (typeof opacity === 'number') {
-        ctx.globalAlpha = opacity;
-      }
 
       if (dashes && dashes.length > 0) {
         ctx.lineDashOffset = dashes.offset || 0;
@@ -375,6 +372,7 @@ const canvas = {
 
       if (!clip && !parentClipped) {
         if (!canvas.isHidden.test(fill)) {
+          ctx.globalAlpha = opacity * this._fillOpacity;
           isOffset = fill._renderer && fill._renderer.offset;
           if (isOffset) {
             ctx.save();
@@ -387,6 +385,7 @@ const canvas = {
           }
         }
         if (!canvas.isHidden.test(stroke)) {
+          ctx.globalAlpha = opacity * this._strokeOpacity;
           isOffset = stroke._renderer && stroke._renderer.offset;
           if (isOffset) {
             ctx.save();
@@ -672,9 +671,6 @@ const canvas = {
           ctx.lineWidth = getEffectiveStrokeWidth(this);
         }
       }
-      if (typeof opacity === 'number') {
-        ctx.globalAlpha = opacity;
-      }
       if (dashes && dashes.length > 0) {
         ctx.lineDashOffset = dashes.offset || 0;
         ctx.setLineDash(dashes);
@@ -682,6 +678,7 @@ const canvas = {
 
       if (!clip && !parentClipped) {
         if (!canvas.isHidden.test(fill)) {
+          ctx.globalAlpha = opacity * this._fillOpacity;
           if (fill._renderer && fill._renderer.offset) {
             sx = fill._renderer.scale.x;
             sy = fill._renderer.scale.y;
@@ -711,6 +708,7 @@ const canvas = {
         }
 
         if (!canvas.isHidden.test(stroke)) {
+          ctx.globalAlpha = opacity * this._strokeOpacity;
           if (stroke._renderer && stroke._renderer.offset) {
             sx = stroke._renderer.scale.x;
             sy = stroke._renderer.scale.y;
@@ -791,6 +789,7 @@ const canvas = {
         }
 
         ctx.lineWidth = Math.max(Math.floor(this._size / 15), 1);
+        ctx.globalAlpha = opacity * this._fillOpacity;
         ctx.strokeStyle = ctx.fillStyle;
 
         ctx.beginPath();
