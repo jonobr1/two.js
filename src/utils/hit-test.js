@@ -359,7 +359,7 @@ function hasVisibleFill(shape, override) {
 
   const fill = shape.fill;
 
-  if (!fill && fill !== 0) {
+  if (shape.fillOpacity === 0 || (!fill && fill !== 0)) {
     return false;
   }
 
@@ -380,7 +380,7 @@ function hasVisibleStroke(shape, override) {
     return override && linewidth > 0;
   }
 
-  if (!(linewidth > 0)) {
+  if (shape.strokeOpacity === 0 || !(linewidth > 0)) {
     return false;
   }
 

@@ -54,6 +54,8 @@ declare module 'two.js/src/text' {
         direction?: DirectionProperties;
         baseline?: BaselineProperties;
         opacity?: number;
+        fillOpacity?: number;
+        strokeOpacity?: number;
         visible?: boolean;
         fill?: string;
         stroke?: string;
@@ -80,6 +82,8 @@ declare module 'two.js/src/text' {
         direction?: DirectionProperties;
         baseline?: BaselineProperties;
         opacity?: number;
+        fillOpacity?: number;
+        strokeOpacity?: number;
         visible?: boolean;
         fill?: string | Gradient | Texture;
         stroke?: string | Gradient | Texture;
@@ -277,6 +281,10 @@ declare module 'two.js/src/text' {
      * @nota-bene Can be used in conjunction with CSS Colors that have an alpha value.
      */
     opacity: number;
+    /** Fill alpha, multiplied by the drawable opacity. Defaults to 1. */
+    fillOpacity: number;
+    /** Stroke alpha, multiplied by the drawable opacity. Defaults to 1. */
+    strokeOpacity: number;
     /**
      * @name Two.Text#visible
      * @property {Boolean} - Display the text object or not.
