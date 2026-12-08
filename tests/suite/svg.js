@@ -51,8 +51,10 @@
     );
 
     path.linewidth = 6;
+    assert.strictEqual(path.linewidth, 6, 'The first linewidth write takes effect');
     path.linewidth = 6;
     path.opacity = 0.25;
+    assert.strictEqual(path.opacity, 0.25, 'The first opacity write takes effect');
     path.opacity = 0.25;
     two.update();
 
@@ -196,6 +198,37 @@
     two.update();
     assert.strictEqual(observer.takeRecords().length, 0);
     observer.disconnect();
+  });
+
+  QUnit.test('Stopping and replacing textures refresh the selected image sequence frame', function (assert) {
+    const two = new Two({ width: 100, height: 100 });
+    const [first, second, replacement] = [20, 40, 60].map(function (width) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = width / 2;
+      return new Two.Texture(canvas);
+    });
+    const sequence = two.makeImageSequence([first, second]);
+    sequence.index = 1;
+    two.update();
+    assert.strictEqual(sequence.fill, second);
+
+    sequence.stop();
+    two.update();
+    assert.strictEqual(sequence.index, 0);
+    assert.strictEqual(sequence.fill, first);
+    assert.strictEqual(sequence.width, 20);
+    assert.strictEqual(sequence.height, 10);
+
+    sequence.textures = [replacement, second];
+    two.update();
+    assert.strictEqual(sequence.fill, replacement);
+    assert.strictEqual(sequence.width, 60);
+    assert.strictEqual(sequence.height, 30);
+    assert.strictEqual(
+      sequence.renderer.elem.getAttribute('fill'),
+      'url(#' + replacement.id + ')'
+    );
   });
 
   QUnit.test('Two.makeLine', function (assert) {

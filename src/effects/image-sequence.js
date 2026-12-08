@@ -302,6 +302,7 @@ export class ImageSequence extends Rectangle {
   stop() {
     this._playing = false;
     this._index = this._firstFrame;
+    this._flagIndex = true;
 
     return this;
   }
@@ -459,8 +460,8 @@ export class ImageSequence extends Rectangle {
         if (
           texture &&
           (this._flagIndex ||
-            !(this.fill instanceof Texture) ||
-            (this._flagTextures && this.fill === texture))
+            this._flagTextures ||
+            !(this.fill instanceof Texture))
         ) {
           // Keep the frame pending until its texture dimensions are available.
           this._flagIndex = !texture.loaded;
