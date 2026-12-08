@@ -52,7 +52,7 @@ async function prepareGallery(tarball, fixParticle) {
           files.set('/demo.js', particleFiles['/demo.js']);
           files.set('/demo.css', particleFiles['/demo.css']);
           if (fixParticle) {
-            label += ' (local demo fixes)';
+            label += ' (compatibility mode)';
           }
         }
       } catch (error) {
@@ -67,7 +67,7 @@ async function prepareGallery(tarball, fixParticle) {
     }));
     const selected = items.find(({ title }) => title === 'Rendering Types') || items[0];
     const options = items.map(({ label, url }) =>
-      `<option value="${url}"${url === selected.url ? ' selected' : ''}>${escapeHtml(label)}</option>`
+      `<option${url === selected.url ? ' selected' : ''}>${escapeHtml(label)}</option>`
     ).join('\n');
     files.set('/', html(template
       .replace('__EXAMPLES__', () => options)

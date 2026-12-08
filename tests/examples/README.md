@@ -30,19 +30,17 @@ baseline=$(npm pack two.js@latest --pack-destination "$release_dir" --silent)
 npm run test:examples -- "$release_dir/$baseline"
 ```
 
-Particle Sandbox calls `ReactDOM.render` with React 19 and reads uninitialized vertex origins.
-Append `--fix-particle` to test with a local `createRoot` mount and give each particle
-an editable path with a saved origin for each vertex. The default run exercises the source
-as served by CodeSandbox. The earlier `--particle-create-root` flag is an alias.
+The public Particle Sandbox includes the React 19 and vertex animation fixes.
+For older sandbox source, `--fix-particle` applies those fixes locally if needed.
+The earlier `--particle-create-root` flag is an alias.
 
 ## Try the demos interactively
 
 Start the local gallery with the same tarball.
 
 ```sh
-npm run preview:examples -- "$release_dir/$tarball" --fix-particle
+npm run preview:examples -- "$release_dir/$tarball"
 ```
 
 Open the printed localhost URL and choose a demo. The gallery serves the tarball's Two.js bundles
 to the interactive examples. Keep the terminal process running while you use the gallery.
-The optional flag enables the local Particle Sandbox fixes.

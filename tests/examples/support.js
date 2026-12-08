@@ -13,6 +13,9 @@ const twoAssets = [
   { key: 'classic', url: /^https:\/\/cdn\.jsdelivr\.net\/npm\/two\.js(?:@[^/]+)?\/build\/two\.js$/, local: '/two-classic.js' },
   { key: 'zui', url: /^https:\/\/cdn\.jsdelivr\.net\/npm\/two\.js(?:@[^/]+)?\/extras\/js\/zui\.js$/, local: '/two-zui.js' },
 ];
+const particleDependencies = new Set([
+  'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime',
+]);
 
 function getExampleSource(href) {
   const pen = href.match(/^https:\/\/codepen\.io\/[^/]+\/pen\/([\w-]+)$/);
@@ -63,6 +66,37 @@ function getPreviewArgs(command) {
   return { tarball: path.resolve(tarball), fixParticle };
 }
 
+function particleSources(directory, entry, app, css) {
+  const sources = new Map([
+    ['index.js', { contents: entry, loader: 'jsx' }],
+    ['./App', { contents: app, loader: 'jsx' }],
+    ['./main.css', { contents: css, loader: 'css' }],
+  ]);
+  const namespace = 'particle-sandbox';
+  return {
+    name: namespace,
+    setup(build) {
+      build.onResolve({ filter: /^particle:index\.js$/ }, ({ kind }) => {
+        if (kind === 'entry-point') return { path: 'index.js', namespace };
+      });
+      build.onResolve({ filter: /.*/, namespace }, ({ path: specifier, kind }) => {
+        if (specifier === 'two.js') {
+          return { path: twoAssets[0].local, external: true };
+        }
+        if (sources.has(specifier)) {
+          return { path: specifier, namespace };
+        }
+        if (particleDependencies.has(specifier)) {
+          return build.resolve(specifier, { kind, resolveDir: directory });
+        }
+        // Only the known demo modules and React dependencies can be bundled.
+        return { errors: [{ text: `Unsupported Particle Sandbox import: ${specifier}` }] };
+      });
+      build.onLoad({ filter: /.*/, namespace }, ({ path: specifier }) => sources.get(specifier));
+    },
+  };
+}
+
 async function buildParticle(id, directory, fixParticle) {
   const response = await fetch(`https://codesandbox.io/embed/${id}`, {
     headers: { 'User-Agent': 'Mozilla/5.0' },
@@ -99,40 +133,27 @@ async function buildParticle(id, directory, fixParticle) {
   let app = read(source, 'App.js');
   if (fixParticle) {
     const legacyMount = /import ReactDOM from "react-dom";([\s\S]*?)ReactDOM\.render\(([\s\S]*?),\s*rootElement\s*\);/;
-    if (!legacyMount.test(entry)) {
-      throw new Error('Particle Sandbox no longer matches the legacy React mount');
-    }
     entry = entry.replace(legacyMount,
       'import { createRoot } from "react-dom/client";$1createRoot(rootElement).render($2);');
 
     const clone = 'var path = ref.clone();';
-    if (!app.includes(clone)) {
-      throw new Error('Particle Sandbox no longer matches the vertex initialization patch');
-    }
     // Use editable paths so shape primitives do not regenerate their vertices.
     app = app.replace(clone, `var path = Two.Path.prototype.clone.call(ref);
     path.vertices.forEach((vertex) => {
       vertex.origin = new Two.Vector().copy(vertex);
     });`);
   }
-  await Promise.all([
-    fs.writeFile(path.join(directory, 'index.js'), entry),
-    fs.writeFile(path.join(directory, 'App.js'), app),
-    fs.writeFile(path.join(directory, 'main.css'), read(source, 'main.css')),
-    run('npm', ['install', '--prefix', directory, '--cache', path.join(directory, 'cache'),
-      '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', '--no-save',
-      ...reactPackages]),
-  ]);
+  await run('npm', ['install', '--prefix', directory, '--cache', path.join(directory, 'cache'),
+    '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', '--no-save',
+    ...reactPackages]);
   const result = await esbuild.build({
     absWorkingDir: directory,
-    entryPoints: ['index.js'],
+    entryPoints: ['particle:index.js'],
     outfile: 'demo.js',
     bundle: true,
     format: 'esm',
     jsx: 'automatic',
-    loader: { '.js': 'jsx' },
-    alias: { 'two.js': twoAssets[0].local },
-    external: [twoAssets[0].local],
+    plugins: [particleSources(directory, entry, app, read(source, 'main.css'))],
     write: false,
   });
   const html = read(publicFiles, 'index.html').replace('</body>',

@@ -156,7 +156,7 @@ async function main() {
       `${packed.version}-${packed.digest}${fixParticle ? '-fix-particle' : ''}`);
     console.log(`Testing ${examples.length} official examples with Two.js ${packed.version}`);
     if (fixParticle) {
-      console.log('Using local React mount and vertex initialization fixes in Particle Sandbox');
+      console.log('Using Particle Sandbox compatibility mode');
     }
     browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
     const results = [];

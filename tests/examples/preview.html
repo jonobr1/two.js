@@ -67,8 +67,10 @@
   const select = document.getElementById('demo');
   const preview = document.getElementById('preview');
   const showDemo = () => {
-    preview.title = select.selectedOptions[0].textContent;
-    preview.src = select.value;
+    const index = select.selectedIndex;
+    if (index < 0) return;
+    preview.title = select.options[index].textContent;
+    preview.src = `/demo/${index}/`;
   };
   preview.title = select.selectedOptions[0].textContent;
   select.addEventListener('change', showDemo);
