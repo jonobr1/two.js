@@ -1194,10 +1194,10 @@ export default class Two {
    * @param {String|SVGElement} pathOrSVGContent - The URL path of an SVG file or an SVG document as text.
    * @param {Function} [callback] - Function to call once loading has completed.
    * @param {Object} [options] - SVG import options.
-   * @param {Boolean} [options.allowExternalImages=false] - Allow HTTP(S) image requests. Embedded PNG, JPEG, GIF, WebP and AVIF images are allowed by default.
+   * @param {Boolean} [options.allowExternalImages=false] - Opt in to HTTP(S) image requests. Embedded PNG, JPEG, GIF, WebP and AVIF images are allowed by default.
    * @param {Function} [options.onError] - Called with an error on failure. Inline failures throw if omitted; asynchronous failures emit an `error` event on this instance.
    * @returns {Two.Group}
-   * @description Load SVG through a sanitized, detached drawing document. Active content, stylesheets and external references are removed. The success callback receives sanitized detached nodes (a stable array for multiple roots). Existing DOM nodes are serialized and sanitized; effects from their earlier insertion cannot be undone.
+   * @description Load SVG through a sanitized, detached drawing document. Active content, stylesheets and external references are removed. The success callback receives sanitized detached nodes (a stable array for multiple roots). Existing DOM nodes are serialized and sanitized. Effects from their earlier insertion may already have occurred. See the [SVG import contract and migration guide](/svg-import/).
    */
   load(pathOrSVGContent, callback, options = {}) {
     const group = new Group();

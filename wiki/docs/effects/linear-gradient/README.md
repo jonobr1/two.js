@@ -18,7 +18,7 @@ Extends: [Two.Gradient](/docs/effects/gradient/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js" />
 </div>
 
 
@@ -70,7 +70,7 @@ See: [Two.Stop](/docs/effects/stop/)
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L64">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L64">
     linear-gradient.js:64
   </a>
 
@@ -130,7 +130,7 @@ Create a new [Two.LinearGradient](/docs/effects/linear-gradient/) from an object
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L72">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L72">
     linear-gradient.js:72
   </a>
 
@@ -187,7 +187,7 @@ The x and y value for where the first end point is placed on the canvas.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L39">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L39">
     linear-gradient.js:39
   </a>
 
@@ -234,7 +234,7 @@ The x and y value for where the second end point is placed on the canvas.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L44">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L44">
     linear-gradient.js:44
   </a>
 
@@ -286,7 +286,7 @@ Copy the properties of one [Two.LinearGradient](/docs/effects/linear-gradient/) 
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L90">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L90">
     linear-gradient.js:90
   </a>
 
@@ -346,7 +346,7 @@ Create a new instance of [Two.LinearGradient](/docs/effects/linear-gradient/) wi
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L112">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L112">
     linear-gradient.js:112
   </a>
 
@@ -399,7 +399,7 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/effects/linear-gradient.js#L147">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/linear-gradient.js#L147">
     linear-gradient.js:147
   </a>
 

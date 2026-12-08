@@ -12,7 +12,7 @@ An arbitrary class to manage a directory of things. Mainly used for keeping tabs
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/main/src/registry.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/registry.js" />
 </div>
 
 
@@ -63,7 +63,7 @@ Adds any value to the directory. Assigned by the `id`.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/registry.js#L12">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/registry.js#L12">
     registry.js:12
   </a>
 
@@ -115,7 +115,7 @@ Remove any value from the directory by its `id`.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/registry.js#L24">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/registry.js#L24">
     registry.js:24
   </a>
 
@@ -177,7 +177,7 @@ Get a registered value by its `id`.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/registry.js#L35">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/registry.js#L35">
     registry.js:35
   </a>
 
@@ -237,7 +237,7 @@ Convenience method to see if a value is registered to an `id` already.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/registry.js#L46">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/registry.js#L46">
     registry.js:46
   </a>
 

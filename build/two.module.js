@@ -1347,12 +1347,12 @@ var Constants = {
    * @name Two.Version
    * @property {String} - The current working version of the library.
    */
-  Version: "v0.8.24",
+  Version: "v0.8.25",
   /**
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-08T06:11:09.398Z",
+  PublishDate: "2026-12-08T07:04:39.671Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -2170,6 +2170,24 @@ var proto3 = {
   }
 };
 
+// src/utils/scalar-property.js
+function scalarProperty(property, flag = "_flag" + property[0].toUpperCase() + property.slice(1)) {
+  const key = "_" + property;
+  return {
+    enumerable: true,
+    get: function() {
+      return this[key];
+    },
+    set: function(value) {
+      if (Object.is(value, this[key])) {
+        return;
+      }
+      this[key] = value;
+      this[flag] = true;
+    }
+  };
+}
+
 // src/effects/texture.js
 var legacyAnchor;
 var regex = {
@@ -2599,36 +2617,9 @@ __publicField(_Texture, "Register", {
 });
 var Texture = _Texture;
 var proto4 = {
-  src: {
-    enumerable: true,
-    get: function() {
-      return this._src;
-    },
-    set: function(v) {
-      this._src = v;
-      this._flagSrc = true;
-    }
-  },
-  loaded: {
-    enumerable: true,
-    get: function() {
-      return this._loaded;
-    },
-    set: function(v) {
-      this._loaded = v;
-      this._flagLoaded = true;
-    }
-  },
-  repeat: {
-    enumerable: true,
-    get: function() {
-      return this._repeat;
-    },
-    set: function(v) {
-      this._repeat = v;
-      this._flagRepeat = true;
-    }
-  },
+  src: scalarProperty("src"),
+  loaded: scalarProperty("loaded"),
+  repeat: scalarProperty("repeat"),
   image: {
     enumerable: true,
     get: function() {
@@ -2672,6 +2663,9 @@ var proto4 = {
       return this._scale;
     },
     set: function(v) {
+      if (typeof v === "number" && Object.is(v, this._scale)) {
+        return;
+      }
       if (this._scale instanceof Vector) {
         this._scale.unbind(Events.Types.change, this._renderer.flagScale);
       }
@@ -2839,6 +2833,9 @@ var proto5 = {
       return this._offset;
     },
     set: function(v) {
+      if (Object.is(v, this._offset)) {
+        return;
+      }
       this._offset = v;
       this._flagOffset = true;
       if (this.parent) {
@@ -2852,6 +2849,9 @@ var proto5 = {
       return this._opacity;
     },
     set: function(v) {
+      if (Object.is(v, this._opacity)) {
+        return;
+      }
       this._opacity = v;
       this._flagOpacity = true;
       if (this.parent) {
@@ -2865,6 +2865,9 @@ var proto5 = {
       return this._color;
     },
     set: function(v) {
+      if (Object.is(v, this._color)) {
+        return;
+      }
       this._color = v;
       this._flagColor = true;
       if (this.parent) {
@@ -3064,26 +3067,8 @@ __publicField(_Gradient, "Stop", Stop);
 __publicField(_Gradient, "Properties", ["spread", "stops", "units"]);
 var Gradient = _Gradient;
 var proto6 = {
-  spread: {
-    enumerable: true,
-    get: function() {
-      return this._spread;
-    },
-    set: function(v) {
-      this._spread = v;
-      this._flagSpread = true;
-    }
-  },
-  units: {
-    enumerable: true,
-    get: function() {
-      return this._units;
-    },
-    set: function(v) {
-      this._units = v;
-      this._flagUnits = true;
-    }
-  },
+  spread: scalarProperty("spread"),
+  units: scalarProperty("units"),
   stops: {
     enumerable: true,
     get: function() {
@@ -3302,7 +3287,7 @@ var _RadialGradient = class _RadialGradient extends Gradient {
      * @private
      * @property {Boolean} - Determines whether the {@link Two.RadialGradient#radius} changed and needs to update.
      */
-    __publicField(this, "_flagRadius", false);
+    __publicField(this, "_flagRadius", true);
     /**
      * @name Two.RadialGradient#_flagCenter
      * @private
@@ -3464,16 +3449,7 @@ __publicField(_RadialGradient, "Stop", Stop);
 __publicField(_RadialGradient, "Properties", ["center", "radius", "focal"]);
 var RadialGradient = _RadialGradient;
 var proto8 = {
-  radius: {
-    enumerable: true,
-    get: function() {
-      return this._radius;
-    },
-    set: function(v) {
-      this._radius = v;
-      this._flagRadius = true;
-    }
-  },
+  radius: scalarProperty("radius"),
   center: {
     enumerable: true,
     get: function() {
@@ -3607,6 +3583,9 @@ function paintOpacityProperty(field) {
       return this[field];
     },
     set(value) {
+      if (Object.is(value, this[field])) {
+        return;
+      }
       this[field] = value;
       this._flagOpacity = true;
     }
@@ -4383,22 +4362,16 @@ var proto9 = {
       FlagMatrix.call(this);
     }
   },
-  rotation: {
-    enumerable: true,
-    get: function() {
-      return this._rotation;
-    },
-    set: function(v) {
-      this._rotation = v;
-      this._flagMatrix = true;
-    }
-  },
+  rotation: scalarProperty("rotation", "_flagMatrix"),
   scale: {
     enumerable: true,
     get: function() {
       return this._scale;
     },
     set: function(v) {
+      if (typeof v === "number" && Object.is(v, this._scale)) {
+        return;
+      }
       if (this._scale instanceof Vector) {
         this._scale.unbind(Events.Types.change, this._renderer.flagMatrix);
       }
@@ -4410,26 +4383,8 @@ var proto9 = {
       this._flagScale = true;
     }
   },
-  skewX: {
-    enumerable: true,
-    get: function() {
-      return this._skewX;
-    },
-    set: function(v) {
-      this._skewX = v;
-      this._flagMatrix = true;
-    }
-  },
-  skewY: {
-    enumerable: true,
-    get: function() {
-      return this._skewY;
-    },
-    set: function(v) {
-      this._skewY = v;
-      this._flagMatrix = true;
-    }
-  },
+  skewX: scalarProperty("skewX", "_flagMatrix"),
+  skewY: scalarProperty("skewY", "_flagMatrix"),
   matrix: {
     enumerable: true,
     get: function() {
@@ -6169,74 +6124,23 @@ __publicField(_Path, "Utils", {
 });
 var Path = _Path;
 var proto10 = {
-  linewidth: {
-    enumerable: true,
-    get: function() {
-      return this._linewidth;
-    },
-    set: function(v) {
-      this._linewidth = v;
-      this._flagLinewidth = true;
-    }
-  },
+  linewidth: scalarProperty("linewidth"),
   fillOpacity: paintOpacityProperty("_fillOpacity"),
   strokeOpacity: paintOpacityProperty("_strokeOpacity"),
-  opacity: {
-    enumerable: true,
-    get: function() {
-      return this._opacity;
-    },
-    set: function(v) {
-      this._opacity = v;
-      this._flagOpacity = true;
-    }
-  },
-  visible: {
-    enumerable: true,
-    get: function() {
-      return this._visible;
-    },
-    set: function(v) {
-      this._visible = v;
-      this._flagVisible = true;
-    }
-  },
-  cap: {
-    enumerable: true,
-    get: function() {
-      return this._cap;
-    },
-    set: function(v) {
-      this._cap = v;
-      this._flagCap = true;
-    }
-  },
-  join: {
-    enumerable: true,
-    get: function() {
-      return this._join;
-    },
-    set: function(v) {
-      this._join = v;
-      this._flagJoin = true;
-    }
-  },
-  miter: {
-    enumerable: true,
-    get: function() {
-      return this._miter;
-    },
-    set: function(v) {
-      this._miter = v;
-      this._flagMiter = true;
-    }
-  },
+  opacity: scalarProperty("opacity"),
+  visible: scalarProperty("visible"),
+  cap: scalarProperty("cap"),
+  join: scalarProperty("join"),
+  miter: scalarProperty("miter"),
   fill: {
     enumerable: true,
     get: function() {
       return this._fill;
     },
     set: function(f) {
+      if (typeof f === "string" && f === this._fill) {
+        return;
+      }
       bindEffects(this, "fill", [f], this._renderer.flagFill);
       this._fill = f;
       this._flagFill = true;
@@ -6248,6 +6152,9 @@ var proto10 = {
       return this._stroke;
     },
     set: function(f) {
+      if (typeof f === "string" && f === this._stroke) {
+        return;
+      }
       bindEffects(this, "stroke", [f], this._renderer.flagStroke);
       this._stroke = f;
       this._flagStroke = true;
@@ -6271,7 +6178,11 @@ var proto10 = {
       return this._closed;
     },
     set: function(v) {
-      this._closed = !!v;
+      const value = !!v;
+      if (value === this._closed) {
+        return;
+      }
+      this._closed = value;
       this._flagVertices = true;
       this._flagLength = true;
     }
@@ -6282,7 +6193,11 @@ var proto10 = {
       return this._curved;
     },
     set: function(v) {
-      this._curved = !!v;
+      const value = !!v;
+      if (value === this._curved) {
+        return;
+      }
+      this._curved = value;
       this._flagVertices = true;
     }
   },
@@ -6292,36 +6207,19 @@ var proto10 = {
       return this._automatic;
     },
     set: function(v) {
-      if (v === this._automatic) {
+      const value = !!v;
+      if (value === this._automatic) {
         return;
       }
-      this._automatic = !!v;
-      const method = this._automatic ? "ignore" : "listen";
+      this._automatic = value;
+      const method = value ? "ignore" : "listen";
       _.each(this.vertices, function(v2) {
         v2[method]();
       });
     }
   },
-  beginning: {
-    enumerable: true,
-    get: function() {
-      return this._beginning;
-    },
-    set: function(v) {
-      this._beginning = v;
-      this._flagVertices = true;
-    }
-  },
-  ending: {
-    enumerable: true,
-    get: function() {
-      return this._ending;
-    },
-    set: function(v) {
-      this._ending = v;
-      this._flagVertices = true;
-    }
-  },
+  beginning: scalarProperty("beginning", "_flagVertices"),
+  ending: scalarProperty("ending", "_flagVertices"),
   vertices: {
     enumerable: true,
     get: function() {
@@ -6364,16 +6262,7 @@ var proto10 = {
    * @name Two.Path#clip
    * @property {Boolean} - Tells Two.js renderer if this object represents a mask for another object (or not).
    */
-  clip: {
-    enumerable: true,
-    get: function() {
-      return this._clip;
-    },
-    set: function(v) {
-      this._clip = v;
-      this._flagClip = true;
-    }
-  },
+  clip: scalarProperty("clip"),
   dashes: {
     enumerable: true,
     get: function() {
@@ -6397,7 +6286,11 @@ var proto10 = {
       return this._strokeAttenuation;
     },
     set: function(v) {
-      this._strokeAttenuation = !!v;
+      const value = !!v;
+      if (value === this._strokeAttenuation) {
+        return;
+      }
+      this._strokeAttenuation = value;
       this._flagStrokeAttenuation = true;
       this._flagLinewidth = true;
     }
@@ -6606,26 +6499,8 @@ var _Rectangle = class _Rectangle extends Path {
 __publicField(_Rectangle, "Properties", ["width", "height", "origin"]);
 var Rectangle = _Rectangle;
 var proto11 = {
-  width: {
-    enumerable: true,
-    get: function() {
-      return this._width;
-    },
-    set: function(v) {
-      this._width = v;
-      this._flagWidth = true;
-    }
-  },
-  height: {
-    enumerable: true,
-    get: function() {
-      return this._height;
-    },
-    set: function(v) {
-      this._height = v;
-      this._flagHeight = true;
-    }
-  },
+  width: scalarProperty("width"),
+  height: scalarProperty("height"),
   origin: {
     enumerable: true,
     get: function() {
@@ -7038,46 +6913,10 @@ var proto12 = {
       this._flagTexture = true;
     }
   },
-  columns: {
-    enumerable: true,
-    get: function() {
-      return this._columns;
-    },
-    set: function(v) {
-      this._columns = v;
-      this._flagColumns = true;
-    }
-  },
-  rows: {
-    enumerable: true,
-    get: function() {
-      return this._rows;
-    },
-    set: function(v) {
-      this._rows = v;
-      this._flagRows = true;
-    }
-  },
-  frameRate: {
-    enumerable: true,
-    get: function() {
-      return this._frameRate;
-    },
-    set: function(v) {
-      this._frameRate = v;
-      this._flagFrameRate = true;
-    }
-  },
-  index: {
-    enumerable: true,
-    get: function() {
-      return this._index;
-    },
-    set: function(v) {
-      this._index = v;
-      this._flagIndex = true;
-    }
-  },
+  columns: scalarProperty("columns"),
+  rows: scalarProperty("rows"),
+  frameRate: scalarProperty("frameRate"),
+  index: scalarProperty("index"),
   firstFrame: {
     enumerable: true,
     get: function() {
@@ -7445,46 +7284,10 @@ var _ArcSegment = class _ArcSegment extends Path {
 __publicField(_ArcSegment, "Properties", ["startAngle", "endAngle", "innerRadius", "outerRadius"]);
 var ArcSegment = _ArcSegment;
 var proto13 = {
-  startAngle: {
-    enumerable: true,
-    get: function() {
-      return this._startAngle;
-    },
-    set: function(v) {
-      this._startAngle = v;
-      this._flagStartAngle = true;
-    }
-  },
-  endAngle: {
-    enumerable: true,
-    get: function() {
-      return this._endAngle;
-    },
-    set: function(v) {
-      this._endAngle = v;
-      this._flagEndAngle = true;
-    }
-  },
-  innerRadius: {
-    enumerable: true,
-    get: function() {
-      return this._innerRadius;
-    },
-    set: function(v) {
-      this._innerRadius = v;
-      this._flagInnerRadius = true;
-    }
-  },
-  outerRadius: {
-    enumerable: true,
-    get: function() {
-      return this._outerRadius;
-    },
-    set: function(v) {
-      this._outerRadius = v;
-      this._flagOuterRadius = true;
-    }
-  }
+  startAngle: scalarProperty("startAngle"),
+  endAngle: scalarProperty("endAngle"),
+  innerRadius: scalarProperty("innerRadius"),
+  outerRadius: scalarProperty("outerRadius")
 };
 
 // src/shapes/circle.js
@@ -7652,16 +7455,7 @@ var _Circle = class _Circle extends Path {
 __publicField(_Circle, "Properties", ["radius"]);
 var Circle = _Circle;
 var proto14 = {
-  radius: {
-    enumerable: true,
-    get: function() {
-      return this._radius;
-    },
-    set: function(v) {
-      this._radius = v;
-      this._flagRadius = true;
-    }
-  }
+  radius: scalarProperty("radius")
 };
 
 // src/shapes/ellipse.js
@@ -7850,26 +7644,8 @@ var _Ellipse = class _Ellipse extends Path {
 __publicField(_Ellipse, "Properties", ["width", "height"]);
 var Ellipse = _Ellipse;
 var proto15 = {
-  width: {
-    enumerable: true,
-    get: function() {
-      return this._width;
-    },
-    set: function(v) {
-      this._width = v;
-      this._flagWidth = true;
-    }
-  },
-  height: {
-    enumerable: true,
-    get: function() {
-      return this._height;
-    },
-    set: function(v) {
-      this._height = v;
-      this._flagHeight = true;
-    }
-  }
+  width: scalarProperty("width"),
+  height: scalarProperty("height")
 };
 
 // src/shapes/points.js
@@ -8183,62 +7959,20 @@ __publicField(_Points, "Properties", [
 ]);
 var Points = _Points;
 var proto16 = {
-  linewidth: {
-    enumerable: true,
-    get: function() {
-      return this._linewidth;
-    },
-    set: function(v) {
-      this._linewidth = v;
-      this._flagLinewidth = true;
-    }
-  },
-  opacity: {
-    enumerable: true,
-    get: function() {
-      return this._opacity;
-    },
-    set: function(v) {
-      this._opacity = v;
-      this._flagOpacity = true;
-    }
-  },
-  visible: {
-    enumerable: true,
-    get: function() {
-      return this._visible;
-    },
-    set: function(v) {
-      this._visible = v;
-      this._flagVisible = true;
-    }
-  },
-  size: {
-    enumerable: true,
-    get: function() {
-      return this._size;
-    },
-    set: function(v) {
-      this._size = v;
-      this._flagSize = true;
-    }
-  },
-  sizeAttenuation: {
-    enumerable: true,
-    get: function() {
-      return this._sizeAttenuation;
-    },
-    set: function(v) {
-      this._sizeAttenuation = v;
-      this._flagSizeAttenuation = true;
-    }
-  },
+  linewidth: scalarProperty("linewidth"),
+  opacity: scalarProperty("opacity"),
+  visible: scalarProperty("visible"),
+  size: scalarProperty("size"),
+  sizeAttenuation: scalarProperty("sizeAttenuation"),
   fill: {
     enumerable: true,
     get: function() {
       return this._fill;
     },
     set: function(f) {
+      if (typeof f === "string" && f === this._fill) {
+        return;
+      }
       bindEffects(this, "fill", [f], this._renderer.flagFill);
       this._fill = f;
       this._flagFill = true;
@@ -8250,6 +7984,9 @@ var proto16 = {
       return this._stroke;
     },
     set: function(f) {
+      if (typeof f === "string" && f === this._stroke) {
+        return;
+      }
       bindEffects(this, "stroke", [f], this._renderer.flagStroke);
       this._stroke = f;
       this._flagStroke = true;
@@ -8267,26 +8004,8 @@ var proto16 = {
       return this._length;
     }
   },
-  beginning: {
-    enumerable: true,
-    get: function() {
-      return this._beginning;
-    },
-    set: function(v) {
-      this._beginning = v;
-      this._flagVertices = true;
-    }
-  },
-  ending: {
-    enumerable: true,
-    get: function() {
-      return this._ending;
-    },
-    set: function(v) {
-      this._ending = v;
-      this._flagVertices = true;
-    }
-  },
+  beginning: scalarProperty("beginning", "_flagVertices"),
+  ending: scalarProperty("ending", "_flagVertices"),
   vertices: {
     enumerable: true,
     get: function() {
@@ -8330,7 +8049,11 @@ var proto16 = {
       return this._strokeAttenuation;
     },
     set: function(v) {
-      this._strokeAttenuation = !!v;
+      const value = !!v;
+      if (value === this._strokeAttenuation) {
+        return;
+      }
+      this._strokeAttenuation = value;
       this._flagStrokeAttenuation = true;
       this._flagLinewidth = true;
     }
@@ -8549,6 +8272,9 @@ var proto17 = {
       return this._width;
     },
     set: function(v) {
+      if (Object.is(v, this._width)) {
+        return;
+      }
       this._width = v;
       this._flagWidth = true;
       this._radius = Math.max(this.width, this.height) / 2;
@@ -8560,21 +8286,15 @@ var proto17 = {
       return this._height;
     },
     set: function(v) {
+      if (Object.is(v, this._height)) {
+        return;
+      }
       this._height = v;
       this._flagHeight = true;
       this._radius = Math.max(this.width, this.height) / 2;
     }
   },
-  sides: {
-    enumerable: true,
-    get: function() {
-      return this._sides;
-    },
-    set: function(v) {
-      this._sides = v;
-      this._flagSides = true;
-    }
-  }
+  sides: scalarProperty("sides")
 };
 
 // src/shapes/rounded-rectangle.js
@@ -8826,32 +8546,17 @@ var _RoundedRectangle = class _RoundedRectangle extends Path {
 __publicField(_RoundedRectangle, "Properties", ["width", "height", "radius"]);
 var RoundedRectangle = _RoundedRectangle;
 var proto18 = {
-  width: {
-    enumerable: true,
-    get: function() {
-      return this._width;
-    },
-    set: function(v) {
-      this._width = v;
-      this._flagWidth = true;
-    }
-  },
-  height: {
-    enumerable: true,
-    get: function() {
-      return this._height;
-    },
-    set: function(v) {
-      this._height = v;
-      this._flagHeight = true;
-    }
-  },
+  width: scalarProperty("width"),
+  height: scalarProperty("height"),
   radius: {
     enumerable: true,
     get: function() {
       return this._radius;
     },
     set: function(v) {
+      if (typeof v === "number" && Object.is(v, this._radius)) {
+        return;
+      }
       if (this._radius instanceof Vector) {
         this._radius.unbind(Events.Types.change, this._renderer.flagRadius);
       }
@@ -9067,36 +8772,9 @@ var _Star = class _Star extends Path {
 __publicField(_Star, "Properties", ["innerRadius", "outerRadius", "sides"]);
 var Star = _Star;
 var proto19 = {
-  innerRadius: {
-    enumerable: true,
-    get: function() {
-      return this._innerRadius;
-    },
-    set: function(v) {
-      this._innerRadius = v;
-      this._flagInnerRadius = true;
-    }
-  },
-  outerRadius: {
-    enumerable: true,
-    get: function() {
-      return this._outerRadius;
-    },
-    set: function(v) {
-      this._outerRadius = v;
-      this._flagOuterRadius = true;
-    }
-  },
-  sides: {
-    enumerable: true,
-    get: function() {
-      return this._sides;
-    },
-    set: function(v) {
-      this._sides = v;
-      this._flagSides = true;
-    }
-  }
+  innerRadius: scalarProperty("innerRadius"),
+  outerRadius: scalarProperty("outerRadius"),
+  sides: scalarProperty("sides")
 };
 
 // src/text.js
@@ -9591,138 +9269,21 @@ __publicField(_Text, "Properties", [
 ]);
 var Text = _Text;
 var proto20 = {
-  value: {
-    enumerable: true,
-    get: function() {
-      return this._value;
-    },
-    set: function(v) {
-      this._value = v;
-      this._flagValue = true;
-    }
-  },
-  family: {
-    enumerable: true,
-    get: function() {
-      return this._family;
-    },
-    set: function(v) {
-      this._family = v;
-      this._flagFamily = true;
-    }
-  },
-  size: {
-    enumerable: true,
-    get: function() {
-      return this._size;
-    },
-    set: function(v) {
-      this._size = v;
-      this._flagSize = true;
-    }
-  },
-  leading: {
-    enumerable: true,
-    get: function() {
-      return this._leading;
-    },
-    set: function(v) {
-      this._leading = v;
-      this._flagLeading = true;
-    }
-  },
-  alignment: {
-    enumerable: true,
-    get: function() {
-      return this._alignment;
-    },
-    set: function(v) {
-      this._alignment = v;
-      this._flagAlignment = true;
-    }
-  },
-  linewidth: {
-    enumerable: true,
-    get: function() {
-      return this._linewidth;
-    },
-    set: function(v) {
-      this._linewidth = v;
-      this._flagLinewidth = true;
-    }
-  },
-  style: {
-    enumerable: true,
-    get: function() {
-      return this._style;
-    },
-    set: function(v) {
-      this._style = v;
-      this._flagStyle = true;
-    }
-  },
-  weight: {
-    enumerable: true,
-    get: function() {
-      return this._weight;
-    },
-    set: function(v) {
-      this._weight = v;
-      this._flagWeight = true;
-    }
-  },
-  decoration: {
-    enumerable: true,
-    get: function() {
-      return this._decoration;
-    },
-    set: function(v) {
-      this._decoration = v;
-      this._flagDecoration = true;
-    }
-  },
-  direction: {
-    enumerable: true,
-    get: function() {
-      return this._direction;
-    },
-    set: function(v) {
-      this._direction = v;
-      this._flagDirection = true;
-    }
-  },
-  baseline: {
-    enumerable: true,
-    get: function() {
-      return this._baseline;
-    },
-    set: function(v) {
-      this._baseline = v;
-      this._flagBaseline = true;
-    }
-  },
+  value: scalarProperty("value"),
+  family: scalarProperty("family"),
+  size: scalarProperty("size"),
+  leading: scalarProperty("leading"),
+  alignment: scalarProperty("alignment"),
+  linewidth: scalarProperty("linewidth"),
+  style: scalarProperty("style"),
+  weight: scalarProperty("weight"),
+  decoration: scalarProperty("decoration"),
+  direction: scalarProperty("direction"),
+  baseline: scalarProperty("baseline"),
   fillOpacity: paintOpacityProperty("_fillOpacity"),
   strokeOpacity: paintOpacityProperty("_strokeOpacity"),
-  opacity: {
-    enumerable: true,
-    get: function() {
-      return this._opacity;
-    },
-    set: function(v) {
-      this._opacity = v;
-      this._flagOpacity = true;
-    }
-  },
-  visible: {
-    enumerable: true,
-    get: function() {
-      return this._visible;
-    },
-    set: function(v) {
-      this._visible = v;
-      this._flagVisible = true;
-    }
-  },
+  opacity: scalarProperty("opacity"),
+  visible: scalarProperty("visible"),
   fill: {
     enumerable: true,
     get: function() {
@@ -9740,6 +9301,9 @@ var proto20 = {
       return this._stroke;
     },
     set: function(f) {
+      if (typeof f === "string" && f === this._stroke) {
+        return;
+      }
       bindEffects(this, "stroke", [f], this._renderer.flagStroke);
       this._stroke = f;
       this._flagStroke = true;
@@ -9758,16 +9322,7 @@ var proto20 = {
       }
     }
   },
-  clip: {
-    enumerable: true,
-    get: function() {
-      return this._clip;
-    },
-    set: function(v) {
-      this._clip = v;
-      this._flagClip = true;
-    }
-  },
+  clip: scalarProperty("clip"),
   dashes: {
     enumerable: true,
     get: function() {
@@ -9791,7 +9346,11 @@ var proto20 = {
       return this._strokeAttenuation;
     },
     set: function(v) {
-      this._strokeAttenuation = !!v;
+      const value = !!v;
+      if (value === this._strokeAttenuation) {
+        return;
+      }
+      this._strokeAttenuation = value;
       this._flagStrokeAttenuation = true;
       this._flagLinewidth = true;
     }
@@ -10011,6 +9570,7 @@ var _ImageSequence = class _ImageSequence extends Rectangle {
   stop() {
     this._playing = false;
     this._index = this._firstFrame;
+    this._flagIndex = true;
     return this;
   }
   /**
@@ -10131,19 +9691,18 @@ var _ImageSequence = class _ImageSequence extends Rectangle {
             }
           }
         }
-      } else if (this._flagIndex || !(this.fill instanceof Texture)) {
+      } else {
         texture = effect[this._index];
-        if (texture.loaded) {
-          width = texture.image.width;
-          height = texture.image.height;
-          if (this.width !== width) {
-            this.width = width;
+        if (texture && (this._flagIndex || this._flagTextures || !(this.fill instanceof Texture))) {
+          this._flagIndex = !texture.loaded;
+          if (texture.loaded) {
+            this.width = texture.image.width;
+            this.height = texture.image.height;
           }
-          if (this.height !== height) {
-            this.height = height;
+          if (this.fill !== texture) {
+            this.fill = texture;
           }
         }
-        this.fill = texture;
       }
     }
     super._update.call(this);
@@ -10180,26 +9739,8 @@ __publicField(_ImageSequence, "Properties", [
 __publicField(_ImageSequence, "DefaultFrameRate", 30);
 var ImageSequence = _ImageSequence;
 var proto21 = {
-  frameRate: {
-    enumerable: true,
-    get: function() {
-      return this._frameRate;
-    },
-    set: function(v) {
-      this._frameRate = v;
-      this._flagFrameRate = true;
-    }
-  },
-  index: {
-    enumerable: true,
-    get: function() {
-      return this._index;
-    },
-    set: function(v) {
-      this._index = v;
-      this._flagIndex = true;
-    }
-  },
+  frameRate: scalarProperty("frameRate"),
+  index: scalarProperty("index"),
   textures: {
     enumerable: true,
     get: function() {
@@ -11087,7 +10628,7 @@ var _Group = class _Group extends Shape {
       this.subtractions.length = 0;
       this._flagSubtractions = false;
     }
-    this._flagOrder = this._flagMask = this._flagOpacity = this._flagBeginning = this._flagEnding = false;
+    this._flagOrder = this._flagMask = this._flagOpacity = this._flagVisible = this._flagBeginning = this._flagEnding = false;
     super.flagReset.call(this);
     return this;
   }
@@ -11442,7 +10983,7 @@ var proto23 = {
   }
 };
 
-// ../two.js/node_modules/dompurify/dist/purify.es.mjs
+// node_modules/dompurify/dist/purify.es.mjs
 function _OverloadYield(e, d) {
   this.v = e, this.k = d;
 }
@@ -15116,16 +14657,7 @@ var proto24 = {
       this._flagTexture = true;
     }
   },
-  mode: {
-    enumerable: true,
-    get: function() {
-      return this._mode;
-    },
-    set: function(v) {
-      this._mode = v;
-      this._flagMode = true;
-    }
-  }
+  mode: scalarProperty("mode")
 };
 
 // src/renderers/canvas.js
@@ -15152,6 +14684,19 @@ var canvas2 = {
   },
   getRendererType: function(type) {
     return type in canvas2 ? type : "path";
+  },
+  fillTransformedPath: function(ctx, fill) {
+    const { offset, scale, type } = fill._renderer;
+    ctx.save();
+    ctx.translate(-offset.x, -offset.y);
+    ctx.scale(scale.x, scale.y);
+    if (type === "texture" && fill._repeat === "no-repeat" && fill.loaded) {
+      ctx.clip();
+      ctx.drawImage(fill.image, 0, 0);
+    } else {
+      ctx.fill();
+    }
+    ctx.restore();
   },
   group: {
     renderChild: function(child) {
@@ -15379,13 +14924,9 @@ var canvas2 = {
           ctx.globalAlpha = opacity * this._fillOpacity;
           isOffset = fill._renderer && fill._renderer.offset;
           if (isOffset) {
-            ctx.save();
-            ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-            ctx.scale(fill._renderer.scale.x, fill._renderer.scale.y);
-          }
-          ctx.fill();
-          if (isOffset) {
-            ctx.restore();
+            canvas2.fillTransformedPath(ctx, fill);
+          } else {
+            ctx.fill();
           }
         }
         if (!canvas2.isHidden.test(stroke)) {
@@ -16010,6 +15551,19 @@ function isDefaultMatrix(m) {
 }
 
 // src/renderers/svg.js
+function updateStrokeWidth(shape, changed) {
+  if (shape._strokeAttenuation) {
+    if (shape._flagLinewidth) {
+      changed["stroke-width"] = shape._linewidth;
+    }
+    return;
+  }
+  const width = getEffectiveStrokeWidth(shape);
+  if (shape._flagLinewidth || !Object.is(width, shape._renderer.strokeWidth)) {
+    changed["stroke-width"] = width;
+    shape._renderer.strokeWidth = width;
+  }
+}
 var svg2 = {
   version: 1.1,
   ns: "http://www.w3.org/2000/svg",
@@ -16348,9 +15902,7 @@ var svg2 = {
           delete this._renderer.hasStrokeEffect;
         }
       }
-      if (this._flagLinewidth) {
-        changed["stroke-width"] = getEffectiveStrokeWidth(this);
-      }
+      updateStrokeWidth(this, changed);
       if (this._flagOpacity) {
         changed["stroke-opacity"] = this._opacity * this._strokeOpacity;
         changed["fill-opacity"] = this._opacity * this._fillOpacity;
@@ -16465,9 +16017,7 @@ var svg2 = {
           delete this._renderer.hasStrokeEffect;
         }
       }
-      if (this._flagLinewidth) {
-        changed["stroke-width"] = getEffectiveStrokeWidth(this);
-      }
+      updateStrokeWidth(this, changed);
       if (this._flagOpacity) {
         changed["stroke-opacity"] = this._opacity;
         changed["fill-opacity"] = this._opacity;
@@ -16559,9 +16109,7 @@ var svg2 = {
           delete this._renderer.hasStrokeEffect;
         }
       }
-      if (this._flagLinewidth) {
-        changed["stroke-width"] = getEffectiveStrokeWidth(this);
-      }
+      updateStrokeWidth(this, changed);
       if (this._flagOpacity) {
         changed.opacity = this._opacity;
         changed["fill-opacity"] = this._fillOpacity;
@@ -17007,6 +16555,9 @@ var transformation = new NumArray(9);
 var CanvasUtils = Renderer.Utils;
 var vector2 = new Vector();
 var quad = new NumArray([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]);
+function strokeWidthChanged(shape, matrixChanged) {
+  return shape._flagLinewidth || !shape._strokeAttenuation && matrixChanged && !Object.is(shape._renderer.strokeWidth, getEffectiveStrokeWidth(shape));
+}
 var webgl = {
   precision: 0.9,
   isHidden: /(undefined|none|transparent)/i,
@@ -17117,7 +16668,7 @@ var webgl = {
     }
   },
   path: {
-    updateCanvas: function(gl, elem) {
+    updateCanvas: function(gl, elem, strokeWidth = getEffectiveStrokeWidth(elem)) {
       let prev, a, c, ux, uy, vx, vy, ar, bl, br, cl, x, y;
       let isOffset;
       const commands = elem._renderer.vertices;
@@ -17170,7 +16721,7 @@ var webgl = {
           ctx.strokeStyle = stroke._renderer.effect;
         }
         if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(elem);
+          ctx.lineWidth = strokeWidth;
         }
         if (miter) {
           ctx.miterLimit = miter;
@@ -17281,13 +16832,9 @@ var webgl = {
         ctx.globalAlpha = opacity * elem._fillOpacity;
         isOffset = fill._renderer && fill._renderer.offset;
         if (isOffset) {
-          ctx.save();
-          ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-          ctx.scale(fill._renderer.scale.x, fill._renderer.scale.y);
-        }
-        ctx.fill();
-        if (isOffset) {
-          ctx.restore();
+          CanvasUtils.fillTransformedPath(ctx, fill);
+        } else {
+          ctx.fill();
         }
       }
       if (!webgl.isHidden.test(stroke)) {
@@ -17371,7 +16918,7 @@ var webgl = {
       const flagParentMatrix = parent._matrix.manual || parent._flagMatrix;
       const flagMatrix = this._matrix.manual || this._flagMatrix;
       const parentChanged = this._renderer.parent !== parent;
-      const flagTexture = this._flagVertices || this._flagFill || this._fill instanceof LinearGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagEndPoints) || this._fill instanceof RadialGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagRadius || this._fill._flagCenter || this._fill._flagFocal) || this._fill instanceof Texture && (this._fill._flagLoaded && this._fill.loaded || this._fill._flagImage || this._fill._flagVideo || this._fill._flagRepeat || this._fill._flagOffset || this._fill._flagScale) || this._stroke instanceof LinearGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagEndPoints) || this._stroke instanceof RadialGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagRadius || this._stroke._flagCenter || this._stroke._flagFocal) || this._stroke instanceof Texture && (this._stroke._flagLoaded && this._stroke.loaded || this._stroke._flagImage || this._stroke._flagVideo || this._stroke._flagRepeat || this._stroke._flagOffset || this._fill._flagScale) || this._flagStroke || this._flagLinewidth || this._flagOpacity || parent._flagOpacity || this._flagVisible || this._flagCap || this._flagJoin || this._flagMiter || this._flagScale || this.dashes && this.dashes.length > 0 || !this._renderer.texture;
+      const flagTexture = this._flagVertices || this._flagFill || this._fill instanceof LinearGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagEndPoints) || this._fill instanceof RadialGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagRadius || this._fill._flagCenter || this._fill._flagFocal) || this._fill instanceof Texture && (this._fill._flagLoaded && this._fill.loaded || this._fill._flagImage || this._fill._flagVideo || this._fill._flagRepeat || this._fill._flagOffset || this._fill._flagScale) || this._stroke instanceof LinearGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagEndPoints) || this._stroke instanceof RadialGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagRadius || this._stroke._flagCenter || this._stroke._flagFocal) || this._stroke instanceof Texture && (this._stroke._flagLoaded && this._stroke.loaded || this._stroke._flagImage || this._stroke._flagVideo || this._stroke._flagRepeat || this._stroke._flagOffset || this._fill._flagScale) || this._flagStroke || strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) || this._flagOpacity || parent._flagOpacity || this._flagVisible || this._flagCap || this._flagJoin || this._flagMiter || this._flagScale || this.dashes && this.dashes.length > 0 || !this._renderer.texture;
       if (flagParentMatrix || flagMatrix || parentChanged) {
         if (!this._renderer.matrix) {
           this._renderer.matrix = new NumArray(9);
@@ -17473,7 +17020,7 @@ var webgl = {
   },
   points: {
     // The canvas is a texture that is a rendering of one vertex
-    updateCanvas: function(gl, elem) {
+    updateCanvas: function(gl, elem, strokeWidth = getEffectiveStrokeWidth(elem)) {
       let isOffset;
       const canvas3 = this.canvas;
       const ctx = this.ctx;
@@ -17517,7 +17064,7 @@ var webgl = {
           ctx.strokeStyle = stroke._renderer.effect;
         }
         if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(elem) / aspect;
+          ctx.lineWidth = strokeWidth / aspect;
         }
       }
       if (typeof opacity === "number") {
@@ -17582,7 +17129,7 @@ var webgl = {
       const commands = this._renderer.vertices;
       const length = this._renderer.collection.length;
       const flagVertices = this._flagVertices;
-      const flagTexture = this._flagFill || this._fill instanceof LinearGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagEndPoints) || this._fill instanceof RadialGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagRadius || this._fill._flagCenter || this._fill._flagFocal) || this._fill instanceof Texture && (this._fill._flagLoaded && this._fill.loaded || this._fill._flagImage || this._fill._flagVideo || this._fill._flagRepeat || this._fill._flagOffset || this._fill._flagScale) || this._stroke instanceof LinearGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagEndPoints) || this._stroke instanceof RadialGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagRadius || this._stroke._flagCenter || this._stroke._flagFocal) || this._stroke instanceof Texture && (this._stroke._flagLoaded && this._stroke.loaded || this._stroke._flagImage || this._stroke._flagVideo || this._stroke._flagRepeat || this._stroke._flagOffset || this._fill._flagScale) || this._flagStroke || this._flagLinewidth || this._flagOpacity || parent._flagOpacity || this._flagVisible || this._flagScale || this.dashes && this.dashes.length > 0 || !this._renderer.texture;
+      const flagTexture = this._flagFill || this._fill instanceof LinearGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagEndPoints) || this._fill instanceof RadialGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagRadius || this._fill._flagCenter || this._fill._flagFocal) || this._fill instanceof Texture && (this._fill._flagLoaded && this._fill.loaded || this._fill._flagImage || this._fill._flagVideo || this._fill._flagRepeat || this._fill._flagOffset || this._fill._flagScale) || this._stroke instanceof LinearGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagEndPoints) || this._stroke instanceof RadialGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagRadius || this._stroke._flagCenter || this._stroke._flagFocal) || this._stroke instanceof Texture && (this._stroke._flagLoaded && this._stroke.loaded || this._stroke._flagImage || this._stroke._flagVideo || this._stroke._flagRepeat || this._stroke._flagOffset || this._fill._flagScale) || this._flagStroke || strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) || this._flagOpacity || parent._flagOpacity || this._flagVisible || this._flagScale || this.dashes && this.dashes.length > 0 || !this._renderer.texture;
       if (flagParentMatrix || flagMatrix || parentChanged) {
         if (!this._renderer.matrix) {
           this._renderer.matrix = new NumArray(9);
@@ -17672,7 +17219,7 @@ var webgl = {
     }
   },
   text: {
-    updateCanvas: function(gl, elem) {
+    updateCanvas: function(gl, elem, strokeWidth = getEffectiveStrokeWidth(elem)) {
       const canvas3 = this.canvas;
       const ctx = this.ctx;
       const ratio = gl.renderer.ratio;
@@ -17731,7 +17278,7 @@ var webgl = {
           ctx.strokeStyle = stroke._renderer.effect;
         }
         if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(elem);
+          ctx.lineWidth = strokeWidth;
         }
       }
       if (dashes && dashes.length > 0) {
@@ -17897,7 +17444,7 @@ var webgl = {
       const flagParentMatrix = parent._matrix.manual || parent._flagMatrix;
       const flagMatrix = this._matrix.manual || this._flagMatrix;
       const parentChanged = this._renderer.parent !== parent;
-      const flagTexture = this._flagVertices || this._flagFill || this._fill instanceof LinearGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagEndPoints) || this._fill instanceof RadialGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagRadius || this._fill._flagCenter || this._fill._flagFocal) || this._fill instanceof Texture && (this._fill._flagLoaded && this._fill.loaded || this._fill._flagImage || this._fill._flagVideo || this._fill._flagRepeat || this._fill._flagOffset || this._fill._flagScale) || this._stroke instanceof LinearGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagEndPoints) || this._stroke instanceof RadialGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagRadius || this._stroke._flagCenter || this._stroke._flagFocal) || this._stroke instanceof Texture && (this._stroke._flagLoaded && this._stroke.loaded || this._stroke._flagImage || this._stroke._flagVideo || this._stroke._flagRepeat || this._stroke._flagOffset || this._fill._flagScale) || this._flagStroke || this._flagLinewidth || this._flagOpacity || parent._flagOpacity || this._flagVisible || this._flagScale || this._flagValue || this._flagFamily || this._flagSize || this._flagLeading || this._flagAlignment || this._flagBaseline || this._flagStyle || this._flagWeight || this._flagDecoration || this.dashes && this.dashes.length > 0 || !this._renderer.texture;
+      const flagTexture = this._flagVertices || this._flagFill || this._fill instanceof LinearGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagEndPoints) || this._fill instanceof RadialGradient && (this._fill._flagSpread || this._fill._flagStops || this._fill._flagRadius || this._fill._flagCenter || this._fill._flagFocal) || this._fill instanceof Texture && (this._fill._flagLoaded && this._fill.loaded || this._fill._flagImage || this._fill._flagVideo || this._fill._flagRepeat || this._fill._flagOffset || this._fill._flagScale) || this._stroke instanceof LinearGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagEndPoints) || this._stroke instanceof RadialGradient && (this._stroke._flagSpread || this._stroke._flagStops || this._stroke._flagRadius || this._stroke._flagCenter || this._stroke._flagFocal) || this._stroke instanceof Texture && (this._stroke._flagLoaded && this._stroke.loaded || this._stroke._flagImage || this._stroke._flagVideo || this._stroke._flagRepeat || this._stroke._flagOffset || this._fill._flagScale) || this._flagStroke || strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) || this._flagOpacity || parent._flagOpacity || this._flagVisible || this._flagScale || this._flagValue || this._flagFamily || this._flagSize || this._flagLeading || this._flagAlignment || this._flagBaseline || this._flagStyle || this._flagWeight || this._flagDecoration || this.dashes && this.dashes.length > 0 || !this._renderer.texture;
       if (flagParentMatrix || flagMatrix || parentChanged) {
         if (!this._renderer.matrix) {
           this._renderer.matrix = new NumArray(9);
@@ -18126,7 +17673,8 @@ var webgl = {
   },
   updateTexture: function(gl, elem) {
     const prop = Renderer.Utils.getRendererType(elem._renderer.type);
-    this[prop].updateCanvas.call(webgl, gl, elem);
+    const strokeWidth = getEffectiveStrokeWidth(elem);
+    this[prop].updateCanvas.call(webgl, gl, elem, strokeWidth);
     if (this.canvas.width <= 0 || this.canvas.height <= 0) {
       if (elem._renderer.texture) {
         gl.deleteTexture(elem._renderer.texture);
@@ -18147,6 +17695,7 @@ var webgl = {
       gl.UNSIGNED_BYTE,
       this.canvas
     );
+    elem._renderer.strokeWidth = strokeWidth;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -19243,10 +18792,10 @@ var _Two = class _Two {
    * @param {String|SVGElement} pathOrSVGContent - The URL path of an SVG file or an SVG document as text.
    * @param {Function} [callback] - Function to call once loading has completed.
    * @param {Object} [options] - SVG import options.
-   * @param {Boolean} [options.allowExternalImages=false] - Allow HTTP(S) image requests. Embedded PNG, JPEG, GIF, WebP and AVIF images are allowed by default.
+   * @param {Boolean} [options.allowExternalImages=false] - Opt in to HTTP(S) image requests. Embedded PNG, JPEG, GIF, WebP and AVIF images are allowed by default.
    * @param {Function} [options.onError] - Called with an error on failure. Inline failures throw if omitted; asynchronous failures emit an `error` event on this instance.
    * @returns {Two.Group}
-   * @description Load SVG through a sanitized, detached drawing document. Active content, stylesheets and external references are removed. The success callback receives sanitized detached nodes (a stable array for multiple roots). Existing DOM nodes are serialized and sanitized; effects from their earlier insertion cannot be undone.
+   * @description Load SVG through a sanitized, detached drawing document. Active content, stylesheets and external references are removed. The success callback receives sanitized detached nodes (a stable array for multiple roots). Existing DOM nodes are serialized and sanitized. Effects from their earlier insertion may already have occurred. See the [SVG import contract and migration guide](/svg-import/).
    */
   load(pathOrSVGContent, callback, options = {}) {
     const group = new Group();

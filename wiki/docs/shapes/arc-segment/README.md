@@ -18,7 +18,7 @@ Extends: [Two.Path](/docs/path/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js" />
 </div>
 
 
@@ -74,8 +74,8 @@ A list of properties that are on every [Two.ArcSegment](/docs/shapes/arc-segment
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L128">
-    arc-segment.js:128
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L129">
+    arc-segment.js:129
   </a>
 
 </div>
@@ -134,8 +134,8 @@ Create a new [Two.ArcSegment](/docs/shapes/arc-segment/) from an object notation
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L134">
-    arc-segment.js:134
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L135">
+    arc-segment.js:135
   </a>
 
 </div>
@@ -191,8 +191,8 @@ The size of the inner radius of the arc segment.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L86">
-    arc-segment.js:86
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L87">
+    arc-segment.js:87
   </a>
 
 </div>
@@ -238,8 +238,8 @@ The size of the outer radius of the arc segment.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L94">
-    arc-segment.js:94
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L95">
+    arc-segment.js:95
   </a>
 
 </div>
@@ -285,8 +285,8 @@ The angle of one side for the arc segment.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L102">
-    arc-segment.js:102
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L103">
+    arc-segment.js:103
   </a>
 
 </div>
@@ -332,8 +332,8 @@ The angle of the other side for the arc segment.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L110">
-    arc-segment.js:110
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L111">
+    arc-segment.js:111
   </a>
 
 </div>
@@ -384,8 +384,8 @@ Copy the properties of one [Two.ArcSegment](/docs/shapes/arc-segment/) onto anot
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L152">
-    arc-segment.js:152
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L153">
+    arc-segment.js:153
   </a>
 
 </div>
@@ -444,8 +444,8 @@ Create a new instance of [Two.ArcSegment](/docs/shapes/arc-segment/) with the sa
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L337">
-    arc-segment.js:337
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L338">
+    arc-segment.js:338
   </a>
 
 </div>
@@ -497,8 +497,8 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/main/src/shapes/arc-segment.js#L375">
-    arc-segment.js:375
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/arc-segment.js#L376">
+    arc-segment.js:376
   </a>
 
 </div>
