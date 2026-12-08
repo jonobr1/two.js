@@ -17,6 +17,7 @@ import {
 } from '../path.js';
 
 import { getEffectFromObject } from '../utils/shape.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 const ceil = Math.ceil,
   floor = Math.floor;
@@ -489,56 +490,11 @@ export class Points extends Shape {
 }
 
 const proto = {
-  linewidth: {
-    enumerable: true,
-    get: function () {
-      return this._linewidth;
-    },
-    set: function (v) {
-      this._linewidth = v;
-      this._flagLinewidth = true;
-    },
-  },
-  opacity: {
-    enumerable: true,
-    get: function () {
-      return this._opacity;
-    },
-    set: function (v) {
-      this._opacity = v;
-      this._flagOpacity = true;
-    },
-  },
-  visible: {
-    enumerable: true,
-    get: function () {
-      return this._visible;
-    },
-    set: function (v) {
-      this._visible = v;
-      this._flagVisible = true;
-    },
-  },
-  size: {
-    enumerable: true,
-    get: function () {
-      return this._size;
-    },
-    set: function (v) {
-      this._size = v;
-      this._flagSize = true;
-    },
-  },
-  sizeAttenuation: {
-    enumerable: true,
-    get: function () {
-      return this._sizeAttenuation;
-    },
-    set: function (v) {
-      this._sizeAttenuation = v;
-      this._flagSizeAttenuation = true;
-    },
-  },
+  linewidth: scalarProperty('linewidth'),
+  opacity: scalarProperty('opacity'),
+  visible: scalarProperty('visible'),
+  size: scalarProperty('size'),
+  sizeAttenuation: scalarProperty('sizeAttenuation'),
 
   fill: {
     enumerable: true,
@@ -546,6 +502,9 @@ const proto = {
       return this._fill;
     },
     set: function (f) {
+      if (typeof f === 'string' && f === this._fill) {
+        return;
+      }
       bindEffects(this, 'fill', [f], this._renderer.flagFill);
       this._fill = f;
       this._flagFill = true;
@@ -558,6 +517,9 @@ const proto = {
       return this._stroke;
     },
     set: function (f) {
+      if (typeof f === 'string' && f === this._stroke) {
+        return;
+      }
       bindEffects(this, 'stroke', [f], this._renderer.flagStroke);
       this._stroke = f;
       this._flagStroke = true;
@@ -577,27 +539,9 @@ const proto = {
     },
   },
 
-  beginning: {
-    enumerable: true,
-    get: function () {
-      return this._beginning;
-    },
-    set: function (v) {
-      this._beginning = v;
-      this._flagVertices = true;
-    },
-  },
+  beginning: scalarProperty('beginning', '_flagVertices'),
 
-  ending: {
-    enumerable: true,
-    get: function () {
-      return this._ending;
-    },
-    set: function (v) {
-      this._ending = v;
-      this._flagVertices = true;
-    },
-  },
+  ending: scalarProperty('ending', '_flagVertices'),
 
   vertices: {
     enumerable: true,
@@ -658,7 +602,11 @@ const proto = {
       return this._strokeAttenuation;
     },
     set: function (v) {
-      this._strokeAttenuation = !!v;
+      const value = !!v;
+      if (value === this._strokeAttenuation) {
+        return;
+      }
+      this._strokeAttenuation = value;
       this._flagStrokeAttenuation = true;
       this._flagLinewidth = true;
     },

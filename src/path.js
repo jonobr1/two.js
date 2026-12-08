@@ -39,6 +39,7 @@ import {
   applyGlobalSmooth,
   applyLocalSmooth,
 } from './utils/path.js';
+import { scalarProperty } from './utils/scalar-property.js';
 
 // Constants
 
@@ -1652,68 +1653,14 @@ export class Path extends Shape {
 }
 
 const proto = {
-  linewidth: {
-    enumerable: true,
-    get: function () {
-      return this._linewidth;
-    },
-    set: function (v) {
-      this._linewidth = v;
-      this._flagLinewidth = true;
-    },
-  },
+  linewidth: scalarProperty('linewidth'),
   fillOpacity: paintOpacityProperty('_fillOpacity'),
   strokeOpacity: paintOpacityProperty('_strokeOpacity'),
-  opacity: {
-    enumerable: true,
-    get: function () {
-      return this._opacity;
-    },
-    set: function (v) {
-      this._opacity = v;
-      this._flagOpacity = true;
-    },
-  },
-  visible: {
-    enumerable: true,
-    get: function () {
-      return this._visible;
-    },
-    set: function (v) {
-      this._visible = v;
-      this._flagVisible = true;
-    },
-  },
-  cap: {
-    enumerable: true,
-    get: function () {
-      return this._cap;
-    },
-    set: function (v) {
-      this._cap = v;
-      this._flagCap = true;
-    },
-  },
-  join: {
-    enumerable: true,
-    get: function () {
-      return this._join;
-    },
-    set: function (v) {
-      this._join = v;
-      this._flagJoin = true;
-    },
-  },
-  miter: {
-    enumerable: true,
-    get: function () {
-      return this._miter;
-    },
-    set: function (v) {
-      this._miter = v;
-      this._flagMiter = true;
-    },
-  },
+  opacity: scalarProperty('opacity'),
+  visible: scalarProperty('visible'),
+  cap: scalarProperty('cap'),
+  join: scalarProperty('join'),
+  miter: scalarProperty('miter'),
 
   fill: {
     enumerable: true,
@@ -1721,6 +1668,9 @@ const proto = {
       return this._fill;
     },
     set: function (f) {
+      if (typeof f === 'string' && f === this._fill) {
+        return;
+      }
       bindEffects(this, 'fill', [f], this._renderer.flagFill);
       this._fill = f;
       this._flagFill = true;
@@ -1733,6 +1683,9 @@ const proto = {
       return this._stroke;
     },
     set: function (f) {
+      if (typeof f === 'string' && f === this._stroke) {
+        return;
+      }
       bindEffects(this, 'stroke', [f], this._renderer.flagStroke);
       this._stroke = f;
       this._flagStroke = true;
@@ -1758,7 +1711,11 @@ const proto = {
       return this._closed;
     },
     set: function (v) {
-      this._closed = !!v;
+      const value = !!v;
+      if (value === this._closed) {
+        return;
+      }
+      this._closed = value;
       this._flagVertices = true;
       this._flagLength = true;
     },
@@ -1770,7 +1727,11 @@ const proto = {
       return this._curved;
     },
     set: function (v) {
-      this._curved = !!v;
+      const value = !!v;
+      if (value === this._curved) {
+        return;
+      }
+      this._curved = value;
       this._flagVertices = true;
     },
   },
@@ -1781,38 +1742,21 @@ const proto = {
       return this._automatic;
     },
     set: function (v) {
-      if (v === this._automatic) {
+      const value = !!v;
+      if (value === this._automatic) {
         return;
       }
-      this._automatic = !!v;
-      const method = this._automatic ? 'ignore' : 'listen';
+      this._automatic = value;
+      const method = value ? 'ignore' : 'listen';
       _.each(this.vertices, function (v) {
         v[method]();
       });
     },
   },
 
-  beginning: {
-    enumerable: true,
-    get: function () {
-      return this._beginning;
-    },
-    set: function (v) {
-      this._beginning = v;
-      this._flagVertices = true;
-    },
-  },
+  beginning: scalarProperty('beginning', '_flagVertices'),
 
-  ending: {
-    enumerable: true,
-    get: function () {
-      return this._ending;
-    },
-    set: function (v) {
-      this._ending = v;
-      this._flagVertices = true;
-    },
-  },
+  ending: scalarProperty('ending', '_flagVertices'),
 
   vertices: {
     enumerable: true,
@@ -1874,16 +1818,7 @@ const proto = {
    * @name Two.Path#clip
    * @property {Boolean} - Tells Two.js renderer if this object represents a mask for another object (or not).
    */
-  clip: {
-    enumerable: true,
-    get: function () {
-      return this._clip;
-    },
-    set: function (v) {
-      this._clip = v;
-      this._flagClip = true;
-    },
-  },
+  clip: scalarProperty('clip'),
 
   dashes: {
     enumerable: true,
@@ -1909,7 +1844,11 @@ const proto = {
       return this._strokeAttenuation;
     },
     set: function (v) {
-      this._strokeAttenuation = !!v;
+      const value = !!v;
+      if (value === this._strokeAttenuation) {
+        return;
+      }
+      this._strokeAttenuation = value;
       this._flagStrokeAttenuation = true;
       this._flagLinewidth = true;
     },

@@ -3,6 +3,7 @@ import { Element } from './element.js';
 import { Matrix } from './matrix.js';
 import { Vector } from './vector.js';
 import { getComputedMatrix } from './utils/math.js';
+import { scalarProperty } from './utils/scalar-property.js';
 
 /**
  * @name Two.Shape
@@ -438,22 +439,16 @@ const proto = {
       FlagMatrix.call(this);
     },
   },
-  rotation: {
-    enumerable: true,
-    get: function () {
-      return this._rotation;
-    },
-    set: function (v) {
-      this._rotation = v;
-      this._flagMatrix = true;
-    },
-  },
+  rotation: scalarProperty('rotation', '_flagMatrix'),
   scale: {
     enumerable: true,
     get: function () {
       return this._scale;
     },
     set: function (v) {
+      if (typeof v === 'number' && Object.is(v, this._scale)) {
+        return;
+      }
       if (this._scale instanceof Vector) {
         this._scale.unbind(Events.Types.change, this._renderer.flagMatrix);
       }
@@ -465,26 +460,8 @@ const proto = {
       this._flagScale = true;
     },
   },
-  skewX: {
-    enumerable: true,
-    get: function () {
-      return this._skewX;
-    },
-    set: function (v) {
-      this._skewX = v;
-      this._flagMatrix = true;
-    },
-  },
-  skewY: {
-    enumerable: true,
-    get: function () {
-      return this._skewY;
-    },
-    set: function (v) {
-      this._skewY = v;
-      this._flagMatrix = true;
-    },
-  },
+  skewX: scalarProperty('skewX', '_flagMatrix'),
+  skewY: scalarProperty('skewY', '_flagMatrix'),
   matrix: {
     enumerable: true,
     get: function () {

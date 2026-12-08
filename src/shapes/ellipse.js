@@ -3,6 +3,7 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -249,24 +250,6 @@ export class Ellipse extends Path {
 }
 
 const proto = {
-  width: {
-    enumerable: true,
-    get: function () {
-      return this._width;
-    },
-    set: function (v) {
-      this._width = v;
-      this._flagWidth = true;
-    },
-  },
-  height: {
-    enumerable: true,
-    get: function () {
-      return this._height;
-    },
-    set: function (v) {
-      this._height = v;
-      this._flagHeight = true;
-    },
-  },
+  width: scalarProperty('width'),
+  height: scalarProperty('height'),
 };

@@ -3,6 +3,7 @@ import { Events } from '../events.js';
 import { Element } from '../element.js';
 import { _ } from '../utils/underscore.js';
 import { Stop } from './stop.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Gradient
@@ -240,26 +241,8 @@ export class Gradient extends Element {
 }
 
 const proto = {
-  spread: {
-    enumerable: true,
-    get: function () {
-      return this._spread;
-    },
-    set: function (v) {
-      this._spread = v;
-      this._flagSpread = true;
-    },
-  },
-  units: {
-    enumerable: true,
-    get: function () {
-      return this._units;
-    },
-    set: function (v) {
-      this._units = v;
-      this._flagUnits = true;
-    },
-  },
+  spread: scalarProperty('spread'),
+  units: scalarProperty('units'),
   stops: {
     enumerable: true,
 

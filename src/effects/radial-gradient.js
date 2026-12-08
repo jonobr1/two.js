@@ -4,6 +4,7 @@ import { _ } from '../utils/underscore.js';
 import { Stop } from './stop.js';
 import { Gradient } from './gradient.js';
 import { Vector } from '../vector.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.RadialGradient
@@ -23,7 +24,7 @@ export class RadialGradient extends Gradient {
    * @private
    * @property {Boolean} - Determines whether the {@link Two.RadialGradient#radius} changed and needs to update.
    */
-  _flagRadius = false;
+  _flagRadius = true;
   /**
    * @name Two.RadialGradient#_flagCenter
    * @private
@@ -237,16 +238,7 @@ export class RadialGradient extends Gradient {
 }
 
 const proto = {
-  radius: {
-    enumerable: true,
-    get: function () {
-      return this._radius;
-    },
-    set: function (v) {
-      this._radius = v;
-      this._flagRadius = true;
-    },
-  },
+  radius: scalarProperty('radius'),
   center: {
     enumerable: true,
     get: function () {

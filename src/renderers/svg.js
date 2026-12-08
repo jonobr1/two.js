@@ -6,6 +6,22 @@ import { _ } from '../utils/underscore.js';
 import { Group } from '../group.js';
 import { Vector } from '../vector.js';
 
+function updateStrokeWidth(shape, changed) {
+  if (shape._strokeAttenuation) {
+    if (shape._flagLinewidth) {
+      changed['stroke-width'] = shape._linewidth;
+    }
+    return;
+  }
+
+  // A transform can change the effective width without changing linewidth.
+  const width = getEffectiveStrokeWidth(shape);
+  if (shape._flagLinewidth || !Object.is(width, shape._renderer.strokeWidth)) {
+    changed['stroke-width'] = width;
+    shape._renderer.strokeWidth = width;
+  }
+}
+
 const svg = {
   version: 1.1,
 
@@ -512,9 +528,7 @@ const svg = {
         }
       }
 
-      if (this._flagLinewidth) {
-        changed['stroke-width'] = getEffectiveStrokeWidth(this);
-      }
+      updateStrokeWidth(this, changed);
 
       if (this._flagOpacity) {
         changed['stroke-opacity'] = this._opacity * this._strokeOpacity;
@@ -679,9 +693,7 @@ const svg = {
         }
       }
 
-      if (this._flagLinewidth) {
-        changed['stroke-width'] = getEffectiveStrokeWidth(this);
-      }
+      updateStrokeWidth(this, changed);
 
       if (this._flagOpacity) {
         changed['stroke-opacity'] = this._opacity;
@@ -804,9 +816,7 @@ const svg = {
           delete this._renderer.hasStrokeEffect;
         }
       }
-      if (this._flagLinewidth) {
-        changed['stroke-width'] = getEffectiveStrokeWidth(this);
-      }
+      updateStrokeWidth(this, changed);
       if (this._flagOpacity) {
         changed.opacity = this._opacity;
         changed['fill-opacity'] = this._fillOpacity;

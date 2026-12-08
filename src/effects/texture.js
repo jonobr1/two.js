@@ -6,6 +6,7 @@ import { CanvasPolyfill } from '../utils/canvas-polyfill.js';
 
 import { Vector } from '../vector.js';
 import { Registry } from '../registry.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 let legacyAnchor;
 
@@ -583,36 +584,9 @@ export class Texture extends Element {
 }
 
 const proto = {
-  src: {
-    enumerable: true,
-    get: function () {
-      return this._src;
-    },
-    set: function (v) {
-      this._src = v;
-      this._flagSrc = true;
-    },
-  },
-  loaded: {
-    enumerable: true,
-    get: function () {
-      return this._loaded;
-    },
-    set: function (v) {
-      this._loaded = v;
-      this._flagLoaded = true;
-    },
-  },
-  repeat: {
-    enumerable: true,
-    get: function () {
-      return this._repeat;
-    },
-    set: function (v) {
-      this._repeat = v;
-      this._flagRepeat = true;
-    },
-  },
+  src: scalarProperty('src'),
+  loaded: scalarProperty('loaded'),
+  repeat: scalarProperty('repeat'),
 
   image: {
     enumerable: true,
@@ -662,6 +636,9 @@ const proto = {
       return this._scale;
     },
     set: function (v) {
+      if (typeof v === 'number' && Object.is(v, this._scale)) {
+        return;
+      }
       if (this._scale instanceof Vector) {
         this._scale.unbind(Events.Types.change, this._renderer.flagScale);
       }

@@ -202,6 +202,9 @@ const proto = {
       return this._offset;
     },
     set: function (v) {
+      if (Object.is(v, this._offset)) {
+        return;
+      }
       this._offset = v;
       this._flagOffset = true;
       if (this.parent) {
@@ -215,6 +218,9 @@ const proto = {
       return this._opacity;
     },
     set: function (v) {
+      if (Object.is(v, this._opacity)) {
+        return;
+      }
       this._opacity = v;
       this._flagOpacity = true;
       if (this.parent) {
@@ -228,6 +234,9 @@ const proto = {
       return this._color;
     },
     set: function (v) {
+      if (Object.is(v, this._color)) {
+        return;
+      }
       this._color = v;
       this._flagColor = true;
       if (this.parent) {

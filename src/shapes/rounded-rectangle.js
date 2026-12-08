@@ -4,6 +4,7 @@ import { Events } from '../events.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.RoundedRectangle
@@ -349,32 +350,17 @@ export class RoundedRectangle extends Path {
 }
 
 const proto = {
-  width: {
-    enumerable: true,
-    get: function () {
-      return this._width;
-    },
-    set: function (v) {
-      this._width = v;
-      this._flagWidth = true;
-    },
-  },
-  height: {
-    enumerable: true,
-    get: function () {
-      return this._height;
-    },
-    set: function (v) {
-      this._height = v;
-      this._flagHeight = true;
-    },
-  },
+  width: scalarProperty('width'),
+  height: scalarProperty('height'),
   radius: {
     enumerable: true,
     get: function () {
       return this._radius;
     },
     set: function (v) {
+      if (typeof v === 'number' && Object.is(v, this._radius)) {
+        return;
+      }
       if (this._radius instanceof Vector) {
         this._radius.unbind(Events.Types.change, this._renderer.flagRadius);
       }

@@ -5,6 +5,199 @@
 (function () {
   QUnit.module('SVGRenderer');
 
+  QUnit.test('Repeating scalar values leaves rendered attributes alone', function (assert) {
+    const two = new Two({ width: 100, height: 100 });
+    const path = two.makeCircle(25, 25, 10);
+    const text = two.makeText('Test', 50, 50);
+    const points = two.makePoints(80, 80, 90, 90);
+
+    path.linewidth = 4;
+    path.opacity = 0.5;
+    path.fillOpacity = 0.75;
+    path.fill = '#f00';
+    text.size = 20;
+    text.strokeOpacity = 0.75;
+    text.stroke = '#000';
+    points.size = 3;
+    two.update();
+
+    const observer = new MutationObserver(function () {});
+    observer.observe(two.renderer.domElement, {
+      attributes: true,
+      subtree: true,
+    });
+
+    for (let i = 0; i < 3; i++) {
+      path.linewidth = 4;
+      path.opacity = 0.5;
+      path.fillOpacity = 0.75;
+      path.radius = 10;
+      path.closed = 1;
+      path.rotation = 0;
+      path.scale = 1;
+      path.fill = '#f00';
+      path.ending = 1;
+      text.size = 20;
+      text.strokeOpacity = 0.75;
+      text.stroke = '#000';
+      points.size = 3;
+      two.update();
+    }
+
+    assert.strictEqual(
+      observer.takeRecords().length,
+      0,
+      'No attributes were rewritten'
+    );
+
+    path.linewidth = 6;
+    path.linewidth = 6;
+    path.opacity = 0.25;
+    path.opacity = 0.25;
+    two.update();
+
+    assert.deepEqual(
+      observer
+        .takeRecords()
+        .map(function (record) {
+          return record.attributeName;
+        })
+        .sort(),
+      ['fill-opacity', 'stroke-opacity', 'stroke-width'],
+      'A repeated assignment preserves the pending changes'
+    );
+    assert.strictEqual(path.renderer.elem.getAttribute('stroke-width'), '6');
+    assert.strictEqual(path.renderer.elem.getAttribute('stroke-opacity'), '0.25');
+    observer.disconnect();
+  });
+
+  QUnit.test('Screen-space strokes update when their parent is scaled', function (assert) {
+    const two = new Two({ width: 100, height: 100 });
+    const path = two.makeCircle(25, 25, 10);
+    const group = two.makeGroup(path);
+    path.strokeAttenuation = false;
+    path.linewidth = 4;
+    two.update();
+
+    const element = path.renderer.elem;
+    assert.strictEqual(element.getAttribute('stroke-width'), '4');
+    group.scale = 2;
+    two.update();
+    assert.strictEqual(element.getAttribute('stroke-width'), '2');
+
+    const observer = new MutationObserver(function () {});
+    observer.observe(element, { attributes: true });
+    group.scale = 2;
+    path.linewidth = 4;
+    two.update();
+    assert.strictEqual(observer.takeRecords().length, 0);
+    observer.disconnect();
+  });
+
+  QUnit.test('Hidden groups defer child updates until shown', function (assert) {
+    const two = new Two({ type: Two.Types.svg, width: 100, height: 100 });
+    const path = two.makeCircle(25, 25, 10);
+    const group = two.makeGroup(path);
+    two.update();
+
+    group.visible = false;
+    two.update();
+    const element = group.renderer.elem;
+    const child = path.renderer.elem;
+    assert.strictEqual(element.getAttribute('display'), 'none');
+    assert.strictEqual(group._flagVisible, false);
+
+    const observer = new MutationObserver(function () {});
+    observer.observe(element, { attributes: true, childList: true, subtree: true });
+    const added = new Two.Circle(50, 50, 10);
+    group.add(added);
+    const originalTransform = child.getAttribute('transform');
+    for (let i = 0; i < 3; i++) {
+      group.visible = false;
+      path.linewidth = i + 2;
+      path.translation.x += 5;
+      two.update();
+    }
+    assert.strictEqual(observer.takeRecords().length, 0, 'The hidden subtree is untouched');
+    observer.disconnect();
+
+    group.visible = true;
+    two.update();
+    assert.strictEqual(element.getAttribute('display'), 'inline');
+    assert.strictEqual(child.getAttribute('stroke-width'), '4');
+    assert.notStrictEqual(child.getAttribute('transform'), originalTransform);
+    assert.strictEqual(added.renderer.elem.parentNode, element);
+  });
+
+  QUnit.test('Gradient setters skip repeats and keep paint bindings', function (assert) {
+    const two = new Two({ width: 100, height: 100 });
+    const stop = new Two.Stop(0, '#f00', 0.5);
+    const gradient = two.makeLinearGradient(0, 0, 100, 0, stop);
+    const path = two.makeCircle(25, 25, 10);
+    path.fill = gradient;
+    two.update();
+
+    const observer = new MutationObserver(function () {});
+    observer.observe(two.renderer.domElement, {
+      attributes: true,
+      subtree: true,
+    });
+    stop.opacity = 0.5;
+    gradient.spread = 'pad';
+    two.update();
+    assert.strictEqual(observer.takeRecords().length, 0);
+
+    path.fill = gradient;
+    two.update();
+    assert.ok(observer.takeRecords().some(function (record) {
+      return record.target === path.renderer.elem && record.attributeName === 'fill';
+    }), 'Reassigning the same gradient still refreshes the fill');
+
+    stop.opacity = 0.25;
+    two.update();
+    assert.strictEqual(
+      gradient.renderer.elem.querySelector('stop').getAttribute('stop-opacity'),
+      '0.25'
+    );
+    observer.disconnect();
+  });
+
+  QUnit.test('A radial gradient renders an initial radius of zero', function (assert) {
+    const two = new Two({ width: 100, height: 100 });
+    const gradient = two.makeRadialGradient(0, 0, 0, new Two.Stop(0, '#f00'));
+    two.makeCircle(25, 25, 10).fill = gradient;
+    two.update();
+    assert.strictEqual(gradient.renderer.elem.getAttribute('r'), '0');
+  });
+
+  QUnit.test('A paused image sequence waits for its selected texture', function (assert) {
+    const two = new Two({ width: 100, height: 100 });
+    const first = new Two.Texture(document.createElement('canvas'));
+    const second = new Two.Texture();
+    const sequence = two.makeImageSequence([first, second]);
+    two.update();
+
+    sequence.index = 1;
+    two.update();
+    assert.strictEqual(sequence.fill, second);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 24;
+    canvas.height = 12;
+    second.image = canvas;
+    two.update();
+    two.update();
+    assert.strictEqual(sequence.width, 24);
+    assert.strictEqual(sequence.height, 12);
+
+    const observer = new MutationObserver(function () {});
+    observer.observe(sequence.renderer.elem, { attributeFilter: ['fill'] });
+    sequence.index = 1;
+    two.update();
+    assert.strictEqual(observer.takeRecords().length, 0);
+    observer.disconnect();
+  });
+
   QUnit.test('Two.makeLine', function (assert) {
     assert.expect(1);
 

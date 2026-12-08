@@ -3,6 +3,7 @@ import { TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
+import { scalarProperty } from '../utils/scalar-property.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -270,34 +271,7 @@ export class Star extends Path {
 }
 
 const proto = {
-  innerRadius: {
-    enumerable: true,
-    get: function () {
-      return this._innerRadius;
-    },
-    set: function (v) {
-      this._innerRadius = v;
-      this._flagInnerRadius = true;
-    },
-  },
-  outerRadius: {
-    enumerable: true,
-    get: function () {
-      return this._outerRadius;
-    },
-    set: function (v) {
-      this._outerRadius = v;
-      this._flagOuterRadius = true;
-    },
-  },
-  sides: {
-    enumerable: true,
-    get: function () {
-      return this._sides;
-    },
-    set: function (v) {
-      this._sides = v;
-      this._flagSides = true;
-    },
-  },
+  innerRadius: scalarProperty('innerRadius'),
+  outerRadius: scalarProperty('outerRadius'),
+  sides: scalarProperty('sides'),
 };
