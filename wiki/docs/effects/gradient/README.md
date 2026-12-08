@@ -18,7 +18,7 @@ This is the base class for constructing different types of gradients with Two.js
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js" />
 </div>
 
 
@@ -66,7 +66,7 @@ See: [Two.Stop](/docs/effects/stop/)
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L58">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L58">
     gradient.js:58
   </a>
 
@@ -113,7 +113,7 @@ A list of properties that are on every [Two.Gradient](/docs/effects/gradient/).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L64">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L64">
     gradient.js:64
   </a>
 
@@ -173,7 +173,7 @@ Create a new [Two.Gradient](/docs/effects/gradient/) from an object notation of 
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L70">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L70">
     gradient.js:70
   </a>
 
@@ -236,7 +236,7 @@ See: [https://www.w3.org/TR/SVG11/pservers.html#LinearGradientElementSpreadMetho
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L35">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L35">
     gradient.js:35
   </a>
 
@@ -289,7 +289,7 @@ See: [https://www.w3.org/TR/SVG11/pservers.html#RadialGradientElementGradientUni
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L42">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L42">
     gradient.js:42
   </a>
 
@@ -336,7 +336,7 @@ An ordered list of [Two.Stop](/docs/effects/stop/)s for rendering the gradient.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L49">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L49">
     gradient.js:49
   </a>
 
@@ -396,7 +396,7 @@ Create a new instance of [Two.Gradient](/docs/effects/gradient/) with the same p
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L92">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L92">
     gradient.js:92
   </a>
 
@@ -448,7 +448,7 @@ Copy the properties of one [Two.Gradient](/docs/effects/gradient/) onto another.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L121">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L121">
     gradient.js:121
   </a>
 
@@ -501,7 +501,7 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L140">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L140">
     gradient.js:140
   </a>
 
@@ -557,7 +557,7 @@ The gradient's values and internal change tracking remain available for reuse.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/gradient.js#L194">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/gradient.js#L194">
     gradient.js:194
   </a>
 

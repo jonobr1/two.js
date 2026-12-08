@@ -18,7 +18,7 @@ Extends: [Two.Path](/docs/path/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js" />
 </div>
 
 
@@ -73,7 +73,7 @@ A list of properties that are on every [Two.RoundedRectangle](/docs/shapes/round
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L124">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L124">
     rounded-rectangle.js:124
   </a>
 
@@ -133,7 +133,7 @@ Create a new [Two.RoundedRectangle](/docs/shapes/rounded-rectangle/) from an obj
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L130">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L130">
     rounded-rectangle.js:130
   </a>
 
@@ -190,7 +190,7 @@ The width of the rounded rectangle.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L90">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L90">
     rounded-rectangle.js:90
   </a>
 
@@ -237,7 +237,7 @@ The height of the rounded rectangle.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L98">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L98">
     rounded-rectangle.js:98
   </a>
 
@@ -284,7 +284,7 @@ The size of the radius of the rounded rectangle.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L106">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L106">
     rounded-rectangle.js:106
   </a>
 
@@ -336,7 +336,7 @@ Copy the properties of one [Two.RoundedRectangle](/docs/shapes/rounded-rectangle
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L148">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L148">
     rounded-rectangle.js:148
   </a>
 
@@ -396,7 +396,7 @@ Create a new instance of [Two.RoundedRectangle](/docs/shapes/rounded-rectangle/)
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L293">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L293">
     rounded-rectangle.js:293
   </a>
 
@@ -449,7 +449,7 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/rounded-rectangle.js#L329">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/rounded-rectangle.js#L329">
     rounded-rectangle.js:329
   </a>
 

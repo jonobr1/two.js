@@ -18,7 +18,7 @@ This class is used by [Two]() when constructing with `type` of `Two.Types.webgl`
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js" />
 </div>
 
 
@@ -71,7 +71,7 @@ This class is used by [Two]() when constructing with `type` of `Two.Types.webgl`
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L84">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L84">
     webgl.js:84
   </a>
 
@@ -118,7 +118,7 @@ A massive object filled with utility functions and properties to render Two.js o
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1859">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1859">
     webgl.js:1859
   </a>
 
@@ -165,7 +165,7 @@ The `<canvas />` associated with the Two.js scene.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1739">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1739">
     webgl.js:1739
   </a>
 
@@ -212,7 +212,7 @@ The root group of the scenegraph.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1750">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1750">
     webgl.js:1750
   </a>
 
@@ -259,7 +259,7 @@ Determines whether the canvas clears the background each draw call.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1776">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1776">
     webgl.js:1776
   </a>
 
@@ -306,7 +306,7 @@ Associated two dimensional context to render on the `<canvas />`.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1783">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1783">
     webgl.js:1783
   </a>
 
@@ -353,7 +353,7 @@ Associated WebGL programs to render all elements from the scenegraph.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1801">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1801">
     webgl.js:1801
   </a>
 
@@ -408,7 +408,7 @@ Release scene textures, buffers, programs, shaders, and event listeners while pr
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1865">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1865">
     webgl.js:1865
   </a>
 
@@ -470,7 +470,7 @@ Change the size of the renderer.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1907">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1907">
     webgl.js:1907
   </a>
 
@@ -515,7 +515,7 @@ Render the current scene to the `<canvas />`.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/renderers/webgl.js#L1959">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/renderers/webgl.js#L1959">
     webgl.js:1959
   </a>
 

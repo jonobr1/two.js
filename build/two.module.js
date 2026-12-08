@@ -1347,12 +1347,12 @@ var Constants = {
    * @name Two.Version
    * @property {String} - The current working version of the library.
    */
-  Version: "v0.8.25",
+  Version: "v0.8.26",
   /**
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-08T08:42:29.538Z",
+  PublishDate: "2026-12-08T20:36:18.939Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -11135,7 +11135,7 @@ function copyDrawing(source, document2, form, options, baseURL) {
   for (const attr of source.attributes) {
     if (attr.namespaceURI !== null || !attributes.has(attr.localName)) continue;
     const value = attr.value.trim();
-    if (attr.localName === "id" && (value in root.document || value in form)) continue;
+    if (attr.localName === "id" && (value in document2 || value in form)) continue;
     node.setAttribute(attr.localName, value);
   }
   for (const property of presentation) {
