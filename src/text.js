@@ -4,7 +4,7 @@ import { _ } from './utils/underscore.js';
 import { Shape } from './shape.js';
 
 import { root } from './utils/root.js';
-import { getEffectFromObject } from './utils/shape.js';
+import { getEffectFromObject, paintOpacityProperty } from './utils/shape.js';
 
 let canvas;
 const min = Math.min,
@@ -241,6 +241,8 @@ export class Text extends Shape {
    * @nota-bene Can be used in conjunction with CSS Colors that have an alpha value.
    */
   _opacity = 1;
+  _fillOpacity = 1;
+  _strokeOpacity = 1;
 
   /**
    * @name Two.Text#visible
@@ -346,6 +348,8 @@ export class Text extends Shape {
     'direction',
     'baseline',
     'opacity',
+    'fillOpacity',
+    'strokeOpacity',
     'visible',
     'fill',
     'stroke',
@@ -361,8 +365,8 @@ export class Text extends Shape {
    * @returns {Object} - The width and height of the {@link Two.Text} instance.
    */
   static Measure(text) {
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
+    const ctx = canvas && canvas.getContext('2d');
+    if (ctx) {
       ctx.font = [
         text._style,
         text._weight,
@@ -377,8 +381,8 @@ export class Text extends Shape {
         height,
       };
     } else {
-      const width = this.value.length * this.size * Text.Ratio;
-      const height = this.leading;
+      const width = text.value.length * text.size * Text.Ratio;
+      const height = text.leading;
       console.warn(
         'Two.Text: unable to accurately measure text, so using an approximation.',
       );
@@ -732,6 +736,8 @@ const proto = {
       this._flagBaseline = true;
     },
   },
+  fillOpacity: paintOpacityProperty('_fillOpacity'),
+  strokeOpacity: paintOpacityProperty('_strokeOpacity'),
   opacity: {
     enumerable: true,
     get: function () {

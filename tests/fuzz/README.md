@@ -70,10 +70,10 @@ Triage the property and its preconditions before changing production code. Repro
 
 ```sh
 npm run build
-npm run test:browser
-BROWSER=firefox npm run test:browser
+npm run test:qunit
+BROWSER=firefox npm run test:qunit
 ```
 
 The runner uses the original interactive test page, replaces CDN references with locked local QUnit/resemblejs/underscore assets, waits for QUnit completion, reports assertions/page errors, and exits nonzero on failures. Reports are saved under `.fuzz-artifacts/browser-suite-...`. The interactive HTML remains usable as before.
 
-Validation on current `dev` passed 189 of 193 QUnit tests and exposed four image-fit snapshot assertions: `two.makeImage (Mode: fit)` and `two.makeImage (Mode switching)` in both CanvasRenderer and WebGLRenderer. They are existing baseline discrepancies on unchanged production source, independent of the new fuzz targets. The full QUnit CI job is explicitly advisory while those visual references/environment are investigated; the fuzz smoke and corpus jobs fail on regressions. Remove `continue-on-error` from the advisory job after the full suite is verified on the pinned CI browser. Its failures remain visible and no assertions or image tolerances are weakened here.
+CI runs this suite in Chromium and uploads the QUnit report. Fit-mode image comparisons use references with transparent letterboxing, and rotated text bounds use font metrics from the current browser.

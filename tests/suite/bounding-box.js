@@ -205,17 +205,27 @@
         height: 400,
       });
 
-      var answer = {
-        top: 182.752229,
-        left: 167.233141,
-        right: 232.766858,
-        bottom: 217.24777,
-        width: 65.533717,
-        height: 34.495541,
-      };
       var shape = two.makeText('Hello World', 200, 200);
-      shape.rotation = Math.PI / 8;
+      var angle = Math.PI / 8;
+      shape.rotation = angle;
       shape.noStroke().fill = 'rgb(60, 209, 201)';
+
+      // Font metrics vary by platform. Rotate the browser's measured box.
+      var ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = shape.size + 'px ' + shape.family;
+      var metrics = ctx.measureText(shape.value);
+      var width = metrics.width;
+      var height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+      var rotatedWidth = width * Math.cos(angle) + height * Math.sin(angle);
+      var rotatedHeight = width * Math.sin(angle) + height * Math.cos(angle);
+      var answer = {
+        top: 200 - rotatedHeight / 2,
+        left: 200 - rotatedWidth / 2,
+        right: 200 + rotatedWidth / 2,
+        bottom: 200 + rotatedHeight / 2,
+        width: rotatedWidth,
+        height: rotatedHeight,
+      };
 
       var box = two.makeRectangle(
         answer.left + answer.width / 2,
@@ -228,22 +238,62 @@
       two.update();
 
       var rect = shape.getBoundingClientRect();
-      for (let prop in rect) {
-        var value = rect[prop];
-        rect[prop] = Two.Utils.toFixed(value);
-      }
-      var a1 = JSON.stringify(answer);
-      var a2 = JSON.stringify(rect);
-
-      assert.equal(
-        a1,
-        a2,
-        true,
-        'Two.Text.getBoundingClientRect properly calculates rotated shapes.'
+      assert.ok(
+        QUnit.Utils.shapeEquals(answer, rect),
+        'Two.Text.getBoundingClientRect properly calculates rotated text bounds.'
       );
 
       QUnit.Utils.addElemToTest(assert.test, [two.renderer.domElement]);
     })();
+  });
+
+  QUnit.test('Two.Text.getBoundingClientRect without a 2d context', function (assert) {
+    assert.expect(3);
+
+    // Like jsdom without the canvas package, where getContext returns null.
+    var two = new Two({
+      type: Two.Types.canvas,
+      width: 400,
+      height: 400,
+    });
+    var getContext = HTMLCanvasElement.prototype.getContext;
+    var warn = console.warn;
+    var warnings = 0;
+
+    HTMLCanvasElement.prototype.getContext = function () {
+      return null;
+    };
+    console.warn = function () {
+      warnings++;
+    };
+
+    try {
+      var text = two.makeText('Hello', 200, 200, { size: 20, leading: 24 });
+      text.noStroke();
+
+      var rect = text.getBoundingClientRect(true);
+      assert.deepEqual(
+        [rect.width, rect.height],
+        [5 * 20 * Two.Text.Ratio, 24],
+        'Two.Text.getBoundingClientRect approximates the size of the text.'
+      );
+      assert.ok(warnings > 0, 'Two.Text warns that it is approximating.');
+
+      text.fill = new Two.LinearGradient(0, -0.5, 0, 0.5, [
+        new Two.Stop(0, 'red'),
+        new Two.Stop(1, 'blue'),
+      ]);
+      two.update();
+      assert.ok(
+        text.fill._renderer.effect,
+        'Two.Text renders gradients with objectBoundingBox units.'
+      );
+    } finally {
+      HTMLCanvasElement.prototype.getContext = getContext;
+      console.warn = warn;
+    }
+
+    QUnit.Utils.addElemToTest(assert.test, [two.renderer.domElement]);
   });
 
   QUnit.test('Two.getComputedMatrix', function (assert) {

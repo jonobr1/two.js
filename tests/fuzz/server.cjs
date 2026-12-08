@@ -3,14 +3,15 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.cjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.cjs': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
 async function startServer() {
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
       if (!/^\/(src|build|tests|\.fuzz-artifacts)\//.test(pathname) &&
-          !/^\/node_modules\/(qunit|resemblejs|underscore)\//.test(pathname)) {
+          !/^\/node_modules\/(qunit|resemblejs|underscore)\//.test(pathname) &&
+          pathname !== '/node_modules/dompurify/dist/purify.es.mjs') {
         response.writeHead(404).end();
         return;
       }

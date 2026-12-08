@@ -22,6 +22,7 @@ function compare(a, b, property) {
 
 function snapshot(group) {
   const paths = [];
+  const ctx = document.createElement('canvas').getContext('2d');
   function visit(shape) {
     if (shape.children) return shape.children.forEach(visit);
     if (!shape.vertices) return;
@@ -31,7 +32,13 @@ function snapshot(group) {
       assert(values.every(Number.isFinite), 'svg-finite-vertices');
       return [v.command, ...values, v.largeArcFlag, v.sweepFlag];
     });
-    paths.push({ vertices, matrix: Array.from(shape.worldMatrix.elements), closed: shape.closed, fill: typeof shape.fill === 'string' ? shape.fill : shape.fill._renderer.type });
+    let fill = typeof shape.fill === 'string' ? shape.fill : shape.fill._renderer.type;
+    // Live DOM styles and Two.load can serialize the same CSS color differently.
+    if (CSS.supports('color', fill)) {
+      ctx.fillStyle = fill;
+      fill = ctx.fillStyle;
+    }
+    paths.push({ vertices, matrix: Array.from(shape.worldMatrix.elements), closed: shape.closed, fill });
   }
   visit(group);
   return paths;
@@ -42,7 +49,7 @@ function svgComparison(Two, left, right, expectedPaths) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   try {
-    // Both routes use HTML's SVG parsing context; interpret receives a live DOM node.
+    // interpret reads the live DOM, while load parses the equivalent SVG text.
     host.innerHTML = left;
     const first = new Two({ width: 256, height: 256, autostart: false });
     instances.push(first);

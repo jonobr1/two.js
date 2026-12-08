@@ -68,11 +68,7 @@ jobs:
           retention-days: 14
 
   browser-baseline:
-    name: Existing QUnit suite (advisory)
-    # The newly automated legacy image-fit snapshots already fail on current dev.
-    # Keep the full report visible without weakening assertions or gating fuzzing
-    # on an unresolved visual baseline. See tests/fuzz/README.md.
-    continue-on-error: true
+    name: Existing QUnit suite
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -84,7 +80,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run test:browser
+      - run: npm run test:qunit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

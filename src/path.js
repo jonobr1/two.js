@@ -12,6 +12,7 @@ import {
   getIdByLength,
   getCurveLength,
   getSubdivisions,
+  paintOpacityProperty,
   getEffectFromObject,
 } from './utils/shape.js';
 import { _ } from './utils/underscore.js';
@@ -201,6 +202,8 @@ export class Path extends Shape {
    * @see {@link Two.Path#opacity}
    */
   _opacity = 1.0;
+  _fillOpacity = 1;
+  _strokeOpacity = 1;
 
   /**
    * @name Two.Path#_visible
@@ -440,6 +443,8 @@ export class Path extends Shape {
     'stroke',
     'linewidth',
     'opacity',
+    'fillOpacity',
+    'strokeOpacity',
     'visible',
     'cap',
     'join',
@@ -1657,6 +1662,8 @@ const proto = {
       this._flagLinewidth = true;
     },
   },
+  fillOpacity: paintOpacityProperty('_fillOpacity'),
+  strokeOpacity: paintOpacityProperty('_strokeOpacity'),
   opacity: {
     enumerable: true,
     get: function () {

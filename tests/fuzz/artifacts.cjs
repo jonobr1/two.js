@@ -25,6 +25,9 @@ async function artifacts(label = 'campaign') {
 <meta charset="utf-8"><title>Two.js fuzz reproducer</title>
 <p>Open from the repository's local HTTP server. Results appear below and in the console.</p>
 <pre id="result"></pre><script type="application/json" id="input">${data}</script>
+<script type="importmap">
+  {"imports":{"dompurify":"/node_modules/dompurify/dist/purify.es.mjs"}}
+</script>
 <script type="module">
 import { execute } from '/tests/fuzz/targets.js';
 const build = ${JSON.stringify(result.metadata?.build || 'source')};
