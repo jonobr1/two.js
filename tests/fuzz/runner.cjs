@@ -3,7 +3,7 @@ const path = require('node:path');
 const fc = require('fast-check');
 const { startServer, root } = require('./server.cjs');
 const { Session } = require('./session.cjs');
-const { generators, commandSeeds } = require('./generators.cjs');
+const { generators, commandSeeds } = require('./generators.js');
 const { artifacts } = require('./artifacts.cjs');
 
 function options(args) {
