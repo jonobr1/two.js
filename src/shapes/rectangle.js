@@ -191,6 +191,7 @@ export class Rectangle extends Path {
   clone(parent) {
     const clone = new Rectangle(0, 0, this.width, this.height);
 
+    clone.origin.copy(this.origin);
     clone.translation.copy(this.translation);
     clone.rotation = this.rotation;
     clone.scale = this.scale;

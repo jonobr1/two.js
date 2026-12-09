@@ -1519,7 +1519,56 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
   };
   var names = Object.keys(shapes);
 
-  assert.expect(names.length * 2 + 5);
+  assert.expect(names.length * 3 + 5);
+
+  var styles = {
+    stroke: '#123456',
+    linewidth: 7,
+    cap: 'round',
+    join: 'bevel',
+    miter: 9,
+    fillOpacity: 0.3,
+    strokeOpacity: 0.4,
+    beginning: 0.1,
+    ending: 0.9,
+    closed: false,
+    curved: true,
+    automatic: false,
+    family: 'serif',
+    alignment: 'left',
+    weight: 700,
+    mode: 'fit',
+    loop: false,
+  };
+
+  var strip = function (value) {
+    if (Array.isArray(value)) {
+      return value.map(strip);
+    }
+    if (value && typeof value === 'object') {
+      var result = {};
+      Object.keys(value).forEach(function (k) {
+        if (k !== 'id' && k !== 'renderer') {
+          result[k] = strip(value[k]);
+        }
+      });
+      return result;
+    }
+    return value;
+  };
+
+  var surface = function (shape) {
+    shape._update();
+    var result = strip(shape.toObject());
+    if (shape instanceof Two.Group) {
+      Two.Group.Properties.concat(['beginning', 'ending']).forEach(
+        function (k) {
+          result['group.' + k] = shape[k];
+        }
+      );
+    }
+    return result;
+  };
 
   var state = function (shape) {
     shape._update();
@@ -1573,6 +1622,29 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
       state(shape),
       'Two.' + name + '.clone keeps a manual matrix'
     );
+
+    shape = shapes[name]();
+    Object.keys(styles).forEach(function (k) {
+      if (k in shape) {
+        shape[k] = styles[k];
+      }
+    });
+    if (shape.dashes) {
+      shape.dashes = [2, 3];
+      shape.dashes.offset = 4;
+    }
+    if (shape.origin) {
+      shape.origin.set(1, 2);
+    }
+    if ('index' in shape) {
+      shape.index = 1;
+    }
+
+    assert.deepEqual(
+      surface(shape.clone()),
+      surface(shape),
+      'Two.' + name + '.clone keeps every property toObject reports'
+    );
   });
 
   var image = new Two.Image(new Two.Texture(), 0, 0, 10, 10, 'fit');
@@ -1581,6 +1653,7 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
   var frames = function (shape) {
     return {
       playing: shape._playing,
+      startTime: shape._startTime,
       firstFrame: shape.firstFrame,
       lastFrame: shape.lastFrame,
       index: shape.index,

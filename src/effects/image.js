@@ -158,6 +158,7 @@ export class Image extends Rectangle {
       this.mode
     );
 
+    clone.origin.copy(this.origin);
     clone.rotation = this.rotation;
     clone.scale = this.scale;
     clone.skewX = this.skewX;

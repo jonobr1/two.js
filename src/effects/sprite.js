@@ -338,6 +338,7 @@ export class Sprite extends Rectangle {
       this.frameRate
     );
 
+    clone.origin.copy(this.origin);
     clone.rotation = this.rotation;
     clone.scale = this.scale;
     clone.skewX = this.skewX;
@@ -357,6 +358,7 @@ export class Sprite extends Rectangle {
 
     if (this._playing) {
       clone.play(this._firstFrame, this._lastFrame);
+      clone._startTime = this._startTime;
     }
 
     clone.loop = this.loop;
