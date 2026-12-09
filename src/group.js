@@ -548,6 +548,7 @@ export class Group extends Shape {
     clone.add(children);
 
     clone.opacity = this.opacity;
+    clone.visible = this.visible;
 
     if (this.mask) {
       clone.mask = this.mask;
@@ -556,6 +557,8 @@ export class Group extends Shape {
     clone.translation.copy(this.translation);
     clone.rotation = this.rotation;
     clone.scale = this.scale;
+    clone.skewX = this.skewX;
+    clone.skewY = this.skewY;
     clone.className = this.className;
 
     if (this.matrix.manual) {

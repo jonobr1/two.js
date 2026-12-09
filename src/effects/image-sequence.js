@@ -5,6 +5,7 @@ import { lerp } from '../utils/math.js';
 import { _ } from '../utils/underscore.js';
 
 import { Vector } from '../vector.js';
+import { Path } from '../path.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
 import { scalarProperty } from '../utils/scalar-property.js';
@@ -322,10 +323,28 @@ export class ImageSequence extends Rectangle {
       this.frameRate
     );
 
+    clone.rotation = this.rotation;
+    clone.scale = this.scale;
+    clone.skewX = this.skewX;
+    clone.skewY = this.skewY;
+    clone.className = this.className;
+
+    if (this.matrix.manual) {
+      clone.matrix.copy(this.matrix);
+    }
+
+    for (let i = 0; i < Path.Properties.length; i++) {
+      const k = Path.Properties[i];
+      clone[k] = this[k];
+    }
+
     clone._loop = this._loop;
+    clone.firstFrame = this.firstFrame;
+    clone.lastFrame = this.lastFrame;
+    clone.index = this.index;
 
     if (this._playing) {
-      clone.play();
+      clone.play(this._firstFrame, this._lastFrame);
     }
 
     if (parent) {

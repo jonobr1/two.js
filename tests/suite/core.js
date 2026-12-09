@@ -1461,6 +1461,161 @@ QUnit.test('Two.Shape transforms survive Object Conversion', function (assert) {
   );
 });
 
+QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
+  var shapes = {
+    Shape: function () {
+      return new Two.Shape();
+    },
+    Path: function () {
+      return new Two.Path([new Two.Anchor(0, 0), new Two.Anchor(10, 10)]);
+    },
+    Line: function () {
+      return new Two.Line(0, 0, 10, 10);
+    },
+    Text: function () {
+      return new Two.Text('Hello', 0, 0);
+    },
+    Points: function () {
+      return new Two.Points([new Two.Vector(0, 0), new Two.Vector(10, 10)]);
+    },
+    Circle: function () {
+      return new Two.Circle(0, 0, 5);
+    },
+    Ellipse: function () {
+      return new Two.Ellipse(0, 0, 5, 3);
+    },
+    Polygon: function () {
+      return new Two.Polygon(0, 0, 5, 6);
+    },
+    Rectangle: function () {
+      return new Two.Rectangle(0, 0, 10, 10);
+    },
+    RoundedRectangle: function () {
+      return new Two.RoundedRectangle(0, 0, 10, 10, 2);
+    },
+    Star: function () {
+      return new Two.Star(0, 0, 5, 10, 5);
+    },
+    ArcSegment: function () {
+      return new Two.ArcSegment(0, 0, 2, 5, 0, Math.PI);
+    },
+    Group: function () {
+      return new Two.Group([new Two.Rectangle(0, 0, 10, 10)]);
+    },
+    Image: function () {
+      return new Two.Image(new Two.Texture(), 0, 0, 10, 10);
+    },
+    Sprite: function () {
+      return new Two.Sprite(new Two.Texture(), 0, 0, 4, 1, 10);
+    },
+    ImageSequence: function () {
+      return new Two.ImageSequence(
+        [new Two.Texture(), new Two.Texture(), new Two.Texture()],
+        0,
+        0,
+        10
+      );
+    },
+  };
+  var names = Object.keys(shapes);
+
+  assert.expect(names.length * 2 + 5);
+
+  var state = function (shape) {
+    shape._update();
+    var result = {
+      translation: { x: shape.translation.x, y: shape.translation.y },
+      rotation: shape.rotation,
+      scale:
+        shape.scale instanceof Two.Vector
+          ? { x: shape.scale.x, y: shape.scale.y }
+          : shape.scale,
+      skewX: shape.skewX,
+      skewY: shape.skewY,
+      className: shape.className,
+      matrix: shape.matrix.toArray(true),
+      manual: !!shape.matrix.manual,
+    };
+    if ('opacity' in shape) {
+      result.opacity = shape.opacity;
+      result.visible = shape.visible;
+    }
+    return result;
+  };
+
+  names.forEach(function (name) {
+    var shape = shapes[name]();
+    shape.translation.set(12, 34);
+    shape.rotation = 0.75;
+    shape.scale = new Two.Vector(2, 3);
+    shape.skewX = 0.1;
+    shape.skewY = 0.2;
+    shape.className = 'cloned';
+    if ('opacity' in shape) {
+      shape.opacity = 0.5;
+      shape.visible = false;
+    }
+
+    assert.deepEqual(
+      state(shape.clone()),
+      state(shape),
+      'Two.' +
+        name +
+        '.clone keeps translation, rotation, scale, skew, className, opacity and visibility'
+    );
+
+    shape = shapes[name]();
+    shape.matrix.manual = true;
+    shape.matrix.set(1, 2, 3, 4, 5, 6, 0, 0, 1);
+
+    assert.deepEqual(
+      state(shape.clone()),
+      state(shape),
+      'Two.' + name + '.clone keeps a manual matrix'
+    );
+  });
+
+  var image = new Two.Image(new Two.Texture(), 0, 0, 10, 10, 'fit');
+  assert.equal(image.clone().mode, 'fit', 'Two.Image.clone keeps the mode');
+
+  var frames = function (shape) {
+    return {
+      playing: shape._playing,
+      firstFrame: shape.firstFrame,
+      lastFrame: shape.lastFrame,
+      index: shape.index,
+    };
+  };
+
+  var sprite = shapes.Sprite();
+  sprite.index = 2;
+  assert.deepEqual(
+    frames(sprite.clone()),
+    frames(sprite),
+    'Two.Sprite.clone keeps the current frame'
+  );
+  sprite.play(1, 3);
+  assert.deepEqual(
+    frames(sprite.clone()),
+    frames(sprite),
+    'Two.Sprite.clone keeps playing over the same frames'
+  );
+
+  var sequence = shapes.ImageSequence();
+  sequence.index = 2;
+  assert.deepEqual(
+    frames(sequence.clone()),
+    frames(sequence),
+    'Two.ImageSequence.clone keeps the current frame'
+  );
+  sequence.play(1, 2);
+  assert.deepEqual(
+    frames(sequence.clone()),
+    frames(sequence),
+    'Two.ImageSequence.clone keeps playing over the same frames'
+  );
+});
+
 QUnit.test('Two.Group strokeAttenuation', function (assert) {
   assert.expect(4);
 

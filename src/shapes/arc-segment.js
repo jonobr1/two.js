@@ -356,6 +356,7 @@ export class ArcSegment extends Path {
     clone.scale = this.scale;
     clone.skewX = this.skewX;
     clone.skewY = this.skewY;
+    clone.className = this.className;
 
     if (this.matrix.manual) {
       clone.matrix.copy(this.matrix);

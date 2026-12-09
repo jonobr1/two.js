@@ -230,6 +230,7 @@ export class Polygon extends Path {
     clone.scale = this.scale;
     clone.skewX = this.skewX;
     clone.skewY = this.skewY;
+    clone.className = this.className;
     clone.width = this.width;
     clone.height = this.height;
 

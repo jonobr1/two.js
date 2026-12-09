@@ -449,6 +449,9 @@ export class Text extends Shape {
     clone.translation.copy(this.translation);
     clone.rotation = this.rotation;
     clone.scale = this.scale;
+    clone.skewX = this.skewX;
+    clone.skewY = this.skewY;
+    clone.className = this.className;
 
     for (let i = 0; i < Text.Properties.length; i++) {
       const prop = Text.Properties[i];

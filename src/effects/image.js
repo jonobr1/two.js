@@ -1,5 +1,6 @@
 import { bindEffects } from '../utils/effects.js';
 import { Vector } from '../vector.js';
+import { Path } from '../path.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
 import { scalarProperty } from '../utils/scalar-property.js';
@@ -153,8 +154,24 @@ export class Image extends Rectangle {
       this.translation.x,
       this.translation.y,
       this.width,
-      this.height
+      this.height,
+      this.mode
     );
+
+    clone.rotation = this.rotation;
+    clone.scale = this.scale;
+    clone.skewX = this.skewX;
+    clone.skewY = this.skewY;
+    clone.className = this.className;
+
+    if (this.matrix.manual) {
+      clone.matrix.copy(this.matrix);
+    }
+
+    for (let i = 0; i < Path.Properties.length; i++) {
+      const k = Path.Properties[i];
+      clone[k] = this[k];
+    }
 
     if (parent) {
       parent.add(clone);
