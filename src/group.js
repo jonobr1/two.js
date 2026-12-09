@@ -555,6 +555,7 @@ export class Group extends Shape {
       const k = Group.Properties[i];
       clone[`_${k}`] = this[`_${k}`];
     }
+    clone._strokeAttenuation = this._strokeAttenuation;
     clone._beginning = this._beginning;
     clone._ending = this._ending;
     clone._flagBeginning = this._flagBeginning;

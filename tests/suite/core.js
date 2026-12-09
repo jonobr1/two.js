@@ -1534,6 +1534,7 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
     closed: false,
     curved: true,
     automatic: false,
+    strokeAttenuation: false,
     family: 'serif',
     alignment: 'left',
     weight: 700,
@@ -1561,7 +1562,11 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
     shape._update();
     var result = strip(shape.toObject());
     if (shape instanceof Two.Group) {
-      Two.Group.Properties.concat(['beginning', 'ending']).forEach(
+      Two.Group.Properties.concat([
+        'beginning',
+        'ending',
+        'strokeAttenuation',
+      ]).forEach(
         function (k) {
           result['group.' + k] = shape[k];
         }
