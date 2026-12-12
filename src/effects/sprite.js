@@ -3,7 +3,6 @@ import { lerp } from '../utils/math.js';
 import { _ } from '../utils/underscore.js';
 
 import { Vector } from '../vector.js';
-import { Path } from '../path.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
 import { scalarProperty } from '../utils/scalar-property.js';
@@ -329,41 +328,12 @@ export class Sprite extends Rectangle {
    * @description Create a new instance of {@link Two.Sprite} with the same properties of the current sprite.
    */
   clone(parent) {
-    const clone = new Sprite(
-      this.texture,
-      this.translation.x,
-      this.translation.y,
-      this.columns,
-      this.rows,
-      this.frameRate
-    );
-
-    clone.origin.copy(this.origin);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-    clone.className = this.className;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
-
-    for (let i = 0; i < Path.Properties.length; i++) {
-      const k = Path.Properties[i];
-      clone[k] = this[k];
-    }
-
-    clone.index = this.index;
+    const clone = new Sprite()._copyForClone(this);
 
     if (this._playing) {
       clone.play(this._firstFrame, this._lastFrame);
       clone._startTime = this._startTime;
     }
-
-    clone.loop = this.loop;
-    clone.firstFrame = this.firstFrame;
-    clone.lastFrame = this.lastFrame;
 
     if (parent) {
       parent.add(clone);

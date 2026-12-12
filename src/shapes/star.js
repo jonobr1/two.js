@@ -222,27 +222,7 @@ export class Star extends Path {
    * @description Create a new instance of {@link Two.Star} with the same properties of the current path.
    */
   clone(parent) {
-    const ir = this.innerRadius;
-    const or = this.outerRadius;
-    const sides = this.sides;
-
-    const clone = new Star(0, 0, ir, or, sides);
-
-    clone.translation.copy(this.translation);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-    clone.className = this.className;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
-
-    for (let i = 0; i < Path.Properties.length; i++) {
-      const k = Path.Properties[i];
-      clone[k] = this[k];
-    }
+    const clone = new Star()._copyForClone(this);
 
     if (parent) {
       parent.add(clone);

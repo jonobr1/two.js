@@ -540,7 +540,7 @@ export class Group extends Shape {
     //  * be rethought and fixed.
     //  */
 
-    const clone = new Group();
+    const clone = new Group()._copyForClone(this, super.copy);
     const children = this.children.map(function (child) {
       return child.clone();
     });
@@ -563,17 +563,6 @@ export class Group extends Shape {
 
     if (this.mask) {
       clone.mask = this.mask;
-    }
-
-    clone.translation.copy(this.translation);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-    clone.className = this.className;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
     }
 
     if (parent) {

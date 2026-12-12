@@ -1519,7 +1519,7 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
   };
   var names = Object.keys(shapes);
 
-  assert.expect(names.length * 3 + 5);
+  assert.expect(names.length * 5 + 5);
 
   var styles = {
     stroke: '#123456',
@@ -1610,12 +1610,26 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
       shape.visible = false;
     }
 
+    var clone = shape.clone();
     assert.deepEqual(
-      state(shape.clone()),
+      state(clone),
       state(shape),
       'Two.' +
         name +
         '.clone keeps translation, rotation, scale, skew, className, opacity and visibility'
+    );
+
+    clone.position.set(56, 78);
+    clone.scale.set(4, 5);
+    assert.deepEqual(
+      [shape.position.x, shape.position.y],
+      [12, 34],
+      'Two.' + name + '.clone has an independent position vector'
+    );
+    assert.deepEqual(
+      [shape.scale.x, shape.scale.y],
+      [2, 3],
+      'Two.' + name + '.clone has an independent scale vector'
     );
 
     shape = shapes[name]();
