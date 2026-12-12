@@ -202,6 +202,37 @@ QUnit.test('Two.ArcSegment', function (assert) {
   );
 });
 
+QUnit.test('Two.ArcSegment closes a full turn from any start angle', function (assert) {
+  var startAngles = [Math.PI / 6, 0.1, (5 * Math.PI) / 180, -Math.PI / 3];
+  assert.expect(startAngles.length * 2);
+
+  function commands(innerRadius, startAngle) {
+    var arc = new Two.ArcSegment(
+      0,
+      0,
+      innerRadius,
+      10,
+      startAngle,
+      startAngle + Math.PI * 2
+    );
+    arc._update();
+    return arc.vertices.map(function (v) {
+      return v.command;
+    }).join('');
+  }
+
+  // A full turn from 0 is drawn as a closed circle or ring,
+  // without a line to the center or a seam between the two radii.
+  var circle = commands(0, 0);
+  var ring = commands(5, 0);
+
+  for (var i = 0; i < startAngles.length; i++) {
+    var sa = startAngles[i];
+    assert.equal(commands(0, sa), circle, 'circle from ' + sa);
+    assert.equal(commands(5, sa), ring, 'ring from ' + sa);
+  }
+});
+
 QUnit.test('Two.Path.smooth assigns handles', function (assert) {
   assert.expect(5);
 
