@@ -1,12 +1,48 @@
 const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
+const { promisify } = require('node:util');
 const fc = require('fast-check');
 const { startServer } = require('./server.cjs');
 const { Session } = require('./session.cjs');
 const { artifacts } = require('./artifacts.cjs');
 const { discover } = require('./runner.cjs');
+
+async function checkCampaignFinalization() {
+  // A child process exercises the real watchdog without risking the self-test process.
+  const script = `
+    const { Session } = require('./session.cjs');
+    const { setTimeout: delay } = require('node:timers/promises');
+    const artifacts = require('./artifacts.cjs');
+    const createArtifacts = artifacts.artifacts;
+    artifacts.artifacts = () => createArtifacts('self-test-campaign-deadline');
+    let attempts = 0;
+    Session.prototype.run = async (input) => {
+      if (input.target !== 'svg-polyline') return { ok: true };
+      if (++attempts > 1) await delay(2500);
+      return { ok: false, category: 'assertion', property: 'injected-failure' };
+    };
+    require('./runner.cjs').main(['--target', 'svg-polyline', '--budget', '2000']).catch((error) => {
+      console.error(error);
+      process.exitCode = 1;
+    });
+  `;
+  const run = promisify(execFile)(process.execPath, ['-e', script], { cwd: __dirname, timeout: 10000 });
+  const result = await run.catch((error) => error);
+  assert.equal(result.code, 1, result.stderr);
+  assert.match(result.stderr, /svg-polyline failed; seed=/);
+  const directory = result.stdout.match(/^Fuzz artifacts: (.+)$/m)[1];
+  const original = JSON.parse(await fs.readFile(path.join(directory, 'original.json'), 'utf8'));
+  const failure = JSON.parse(await fs.readFile(path.join(directory, 'failure.json'), 'utf8'));
+  const summary = JSON.parse(await fs.readFile(path.join(directory, 'summary.json'), 'utf8'));
+  assert.deepEqual(failure.input, original.input);
+  assert.equal(failure.replay.interrupted, true);
+  assert.equal(summary.status, 'failed');
+  assert.ok(summary.durationMs > 2000, 'Finalization finished after the discovery deadline');
+  await fs.access(path.join(directory, 'reproduce.html'));
+}
 
 async function checkInterruptedDiscovery(duringShrink) {
   const output = await artifacts(duringShrink ? 'self-test-interrupted-shrink' : 'self-test-interrupted-case');
@@ -36,6 +72,7 @@ async function checkInterruptedDiscovery(duringShrink) {
 async function main() {
   await checkInterruptedDiscovery(false);
   await checkInterruptedDiscovery(true);
+  await checkCampaignFinalization();
   const server = await startServer();
   const session = new Session(server.url, { timeout: 250 });
   const output = await artifacts('self-test');
@@ -73,7 +110,7 @@ async function main() {
       throw new Error('Injected infrastructure failure');
     }, output, { seed: 1, numRuns: 10 }), /Injected infrastructure failure/);
     assert.equal(setupAttempts, 1, 'Infrastructure failure is not re-executed during shrinking');
-    console.log('Harness self-tests passed: hang recovery, unhandled errors, failure-preserving shrinking, interrupted discovery, infrastructure isolation, artifacts, replay.');
+    console.log('Harness self-tests passed: hang recovery, unhandled errors, failure-preserving shrinking, campaign finalization, interrupted discovery, infrastructure isolation, artifacts, replay.');
   } finally {
     await session.close();
     await server.close();

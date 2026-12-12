@@ -71,15 +71,21 @@ async function discover(arbitrary, evaluate, output, parameters) {
     // fast-check can stop waiting at its deadline while the candidate still runs.
     await inFlight;
   });
+  if (original) {
+    const [input] = details.counterexample || [];
+    const result = failures.get(input);
+    const failure = result ? { input, result } : original;
+    await output.failure(failure.input, failure.result, {
+      seed: details.seed,
+      path: result ? details.counterexamplePath : null,
+      numRuns: details.numRuns,
+      numShrinks: details.numShrinks,
+      interrupted: details.interrupted,
+    });
+  }
   if (infrastructureError) {
     await output.save('infrastructure-error.json', { message: infrastructureError.stack });
     throw infrastructureError;
-  }
-  if (original) {
-    const failure = details.counterexample
-      ? { input: details.counterexample[0], result: failures.get(details.counterexample[0]) }
-      : original;
-    await output.failure(failure.input, failure.result, { seed: details.seed, path: details.counterexamplePath, numRuns: details.numRuns, numShrinks: details.numShrinks, interrupted: details.interrupted });
   }
   return {
     details,
@@ -94,16 +100,17 @@ async function main(args = process.argv.slice(2)) {
   const server = await startServer();
   const session = new Session(server.url, config);
   const started = Date.now(), counts = {};
+  const remainingBudget = () => config.budget - (Date.now() - started);
   let watchdog, cleanupError, status = 'failed';
+  const stopCampaign = () => {
+    console.error('Campaign watchdog expired; active.json retains the last recorded case.');
+    setTimeout(() => process.exit(1), 6000).unref();
+    session.close().finally(() => process.exit(1));
+  };
   try {
     await output.save('config.json', config);
     console.log('Fuzz artifacts: ' + output.directory);
-    // Outer wall-clock bound includes corpus, shrinking, setup, and teardown.
-    watchdog = setTimeout(() => {
-      console.error('Campaign deadline exceeded; active.json retains the in-flight case.');
-      setTimeout(() => process.exit(1), 6000).unref();
-      session.close().finally(() => process.exit(1));
-    }, config.budget);
+    watchdog = setTimeout(stopCampaign, remainingBudget());
     const run = async (input) => {
       await output.save('active.json', { schemaVersion: 1, input });
       const result = await session.run(input);
@@ -124,12 +131,18 @@ async function main(args = process.argv.slice(2)) {
         if (!result.ok) { await output.failure(input, result); throw new Error(JSON.stringify(result)); }
       }
       if (!config.corpusOnly) {
+        // fast-check stops discovery at the campaign deadline. Give its in-flight
+        // case bounded time for browser setup, execution, teardown, and artifacts.
+        const finalizationGrace = config.timeout + 90000;
+        clearTimeout(watchdog);
+        watchdog = setTimeout(stopCampaign, remainingBudget() + finalizationGrace);
         for (const [target, arbitrary] of Object.entries(generators)) {
           if (config.target && target !== config.target) continue;
+          const remaining = remainingBudget();
+          if (remaining <= 0) throw new Error(`Campaign deadline exceeded before ${target} discovery`);
           console.log(`${target}: seed=${config.seed}, runs=${config.runs}`);
-          const remainingBudget = config.budget - (Date.now() - started) - 1000;
           // A single-target campaign does not need to reserve time for later targets.
-          const targetBudget = config.target ? remainingBudget : Math.min(30000 + config.runs * 500, remainingBudget);
+          const targetBudget = config.target ? remaining : Math.min(30000 + config.runs * 500, remaining);
           const { details, failed, budgetExhausted } = await discover(arbitrary, run, output, {
             seed: config.seed, numRuns: config.runs, path: config.path,
             interruptAfterTimeLimit: targetBudget,
@@ -153,8 +166,11 @@ async function main(args = process.argv.slice(2)) {
       status = 'failed';
       cleanupError = error;
     } finally {
-      clearTimeout(watchdog);
-      await output.save('summary.json', { status, counts, durationMs: Date.now() - started, metadata: session.metadata });
+      try {
+        await output.save('summary.json', { status, counts, durationMs: Date.now() - started, metadata: session.metadata });
+      } finally {
+        clearTimeout(watchdog);
+      }
     }
   }
   if (cleanupError) throw cleanupError;
