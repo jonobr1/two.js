@@ -28,7 +28,7 @@ npm run fuzz:smoke -- --corpus-only --build min
 
 Options: `--browser chromium|firefox|webkit`, `--build source|umd|esm|min`, `--runs N`, `--seed N`, `--target TARGET`, `--path SHRINK_PATH`, `--budget MILLISECONDS`, `--timeout MILLISECONDS`, and `--corpus-only`. `--path` requires a target. Replay paths depend on the generator/dependency versions; concrete cases remain the preferred regression format. `PLAYWRIGHT_BROWSERS_PATH` may select a local browser cache.
 
-Nightly mode uses a rotating recorded seed, 1,000 cases per target, and a 25-minute ceiling. Budget exhaustion fails visibly; counts are not a throughput guarantee. Specify options after `--nightly` to override its defaults. CI runs a Chromium smoke gate and shipped-build corpus replay on PRs; scheduled/manual jobs also explore all three browsers independently. Failure artifacts are retained for 14 days.
+Nightly mode uses a rotating recorded seed, 1,000 cases per target, and a 25-minute campaign ceiling. Set `--target` to give one target the remaining campaign time after corpus replay. Specify options after `--nightly` to override its defaults. CI runs Chromium smoke and shipped-build corpus replay on PRs. Scheduled and manual runs add one discovery job each for Chromium and WebKit and one job per target for Firefox. Each Firefox artifact includes the target name. Failure artifacts are retained for 14 days.
 
 ## Targets and contracts
 

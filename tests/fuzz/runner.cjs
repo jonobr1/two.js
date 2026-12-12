@@ -81,7 +81,11 @@ async function discover(arbitrary, evaluate, output, parameters) {
       : original;
     await output.failure(failure.input, failure.result, { seed: details.seed, path: details.counterexamplePath, numRuns: details.numRuns, numShrinks: details.numShrinks, interrupted: details.interrupted });
   }
-  return { details, failed: Boolean(original) || details.failed || details.interrupted };
+  return {
+    details,
+    failed: Boolean(original) || details.failed || details.interrupted,
+    budgetExhausted: details.interrupted && !original,
+  };
 }
 
 async function main(args = process.argv.slice(2)) {
@@ -123,11 +127,15 @@ async function main(args = process.argv.slice(2)) {
         for (const [target, arbitrary] of Object.entries(generators)) {
           if (config.target && target !== config.target) continue;
           console.log(`${target}: seed=${config.seed}, runs=${config.runs}`);
-          const { details, failed } = await discover(arbitrary, run, output, {
+          const remainingBudget = config.budget - (Date.now() - started) - 1000;
+          // A single-target campaign does not need to reserve time for later targets.
+          const targetBudget = config.target ? remainingBudget : Math.min(30000 + config.runs * 500, remainingBudget);
+          const { details, failed, budgetExhausted } = await discover(arbitrary, run, output, {
             seed: config.seed, numRuns: config.runs, path: config.path,
-            interruptAfterTimeLimit: Math.min(30000 + config.runs * 500, config.budget - (Date.now() - started) - 1000),
+            interruptAfterTimeLimit: targetBudget,
             markInterruptAsFailure: true,
           });
+          if (budgetExhausted) throw new Error(`${target} ran out of discovery time after ${details.numRuns} of ${config.runs} cases; seed=${details.seed}. See ${output.directory}`);
           if (failed) throw new Error(`${target} failed; seed=${details.seed}, path=${details.counterexamplePath}. See ${output.directory}`);
         }
       }

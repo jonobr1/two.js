@@ -42,14 +42,24 @@ jobs:
           retention-days: 14
 
   nightly:
-    name: Discovery (${{ matrix.browser }})
+    name: Discovery (${{ matrix.browser }}${{ matrix.target && format(', {0}', matrix.target) }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: [chromium, webkit]
+        # Firefox needs a separate campaign budget for each target.
+        include:
+          - browser: firefox
+            target: svg-path
+          - browser: firefox
+            target: svg-polyline
+          - browser: firefox
+            target: geometry
+          - browser: firefox
+            target: transforms
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -58,11 +68,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run fuzz:nightly -- --browser ${{ matrix.browser }}
+      - run: npm run fuzz:nightly -- --browser ${{ matrix.browser }} ${{ matrix.target && format('--target {0}', matrix.target) }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: fuzz-${{ matrix.browser }}
+          name: fuzz-${{ matrix.browser }}${{ matrix.target && format('-{0}', matrix.target) }}
           path: .fuzz-artifacts/
           include-hidden-files: true
           retention-days: 14
