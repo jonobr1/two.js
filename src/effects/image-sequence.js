@@ -315,17 +315,11 @@ export class ImageSequence extends Rectangle {
    * @description Create a new instance of {@link Two.ImageSequence} with the same properties of the current image sequence.
    */
   clone(parent) {
-    const clone = new ImageSequence(
-      this.textures,
-      this.translation.x,
-      this.translation.y,
-      this.frameRate
-    );
-
-    clone._loop = this._loop;
+    const clone = new ImageSequence()._copyForClone(this);
 
     if (this._playing) {
-      clone.play();
+      clone.play(this._firstFrame, this._lastFrame);
+      clone._startTime = this._startTime;
     }
 
     if (parent) {

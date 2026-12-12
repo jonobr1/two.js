@@ -445,19 +445,7 @@ export class Text extends Shape {
    * @description Create a new instance of {@link Two.Text} with the same properties of the current text object.
    */
   clone(parent) {
-    const clone = new Text(this.value);
-    clone.translation.copy(this.translation);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-
-    for (let i = 0; i < Text.Properties.length; i++) {
-      const prop = Text.Properties[i];
-      clone[prop] = this[prop];
-    }
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
+    const clone = new Text()._copyForClone(this);
 
     if (parent) {
       parent.add(clone);
