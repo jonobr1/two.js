@@ -1,5 +1,5 @@
 import { Commands } from '../utils/path-commands.js';
-import { mod, HALF_PI, TWO_PI } from '../utils/math.js';
+import { HALF_PI, TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
@@ -191,7 +191,13 @@ export class ArcSegment extends Path {
       const ir = this._innerRadius;
       const or = this._outerRadius;
 
-      const connected = mod(sa, TWO_PI) === mod(ea, TWO_PI);
+      // A sweep of whole turns closes the shape. Comparing mod(sa, TWO_PI) and
+      // mod(ea, TWO_PI) exactly misses most full turns: for sa = PI / 6 and
+      // ea = sa + TWO_PI they differ in the last bit.
+      const sweep = ea - sa;
+      const connected =
+        Math.abs(sweep - Math.round(sweep / TWO_PI) * TWO_PI) <=
+        8 * Number.EPSILON * Math.max(Math.abs(sa), Math.abs(ea), 1);
       const punctured = ir > 0;
 
       const vertices = this.vertices;
