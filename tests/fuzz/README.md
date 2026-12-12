@@ -13,7 +13,7 @@ npm run fuzz:self-test
 npm run fuzz:smoke
 ```
 
-`fuzz:smoke` replays the corpus first, then runs 100 cases for each of four targets with seed `424242`. The campaign has a three-minute wall-clock ceiling, including corpus, setup, discovery, shrinking, and teardown. The per-case execution deadline is two seconds after harness readiness. Browser startup/readiness has its own 15-second deadlines. A required browser that cannot start is an infrastructure failure.
+`fuzz:smoke` replays the corpus first, then runs 100 cases for each of four targets with seed `424242`. The campaign has a three-minute deadline for corpus replay, discovery, and shrinking. An interrupted discovery gets bounded time to finish the active case, clean up, and write artifacts. The per-case execution deadline is two seconds after harness readiness. Browser startup/readiness has its own 15-second deadlines. A required browser that cannot start is an infrastructure failure.
 
 ```sh
 npm run fuzz:smoke -- --target geometry --runs 500 --seed 123
@@ -28,7 +28,7 @@ npm run fuzz:smoke -- --corpus-only --build min
 
 Options: `--browser chromium|firefox|webkit`, `--build source|umd|esm|min`, `--runs N`, `--seed N`, `--target TARGET`, `--path SHRINK_PATH`, `--budget MILLISECONDS`, `--timeout MILLISECONDS`, and `--corpus-only`. `--path` requires a target. Replay paths depend on the generator/dependency versions; concrete cases remain the preferred regression format. `PLAYWRIGHT_BROWSERS_PATH` may select a local browser cache.
 
-Nightly mode uses a rotating recorded seed, 1,000 cases per target, and a 25-minute ceiling. Budget exhaustion fails visibly; counts are not a throughput guarantee. Specify options after `--nightly` to override its defaults. CI runs a Chromium smoke gate and shipped-build corpus replay on PRs; scheduled/manual jobs also explore all three browsers independently. Failure artifacts are retained for 14 days.
+Nightly mode uses a rotating recorded seed, 1,000 cases per target, and a 25-minute campaign deadline. Set `--target` to give one target the remaining campaign time after corpus replay. Specify options after `--nightly` to override its defaults. CI runs Chromium smoke and shipped-build corpus replay on PRs. Scheduled and manual runs add one discovery job each for Chromium and WebKit and one job per target for Firefox. Each Firefox artifact includes the target name. Failure artifacts are retained for 14 days.
 
 ## Targets and contracts
 
@@ -60,7 +60,7 @@ npm run fuzz:replay -- tests/fuzz/regressions/closed-polyline.json --browser web
 
 Replay uses source/Chromium by default; pass the saved `--browser` and `--build` to match the discovery environment. To open the HTML reproducer, serve the repository root over local HTTP and navigate to its artifact path. It imports the target assertions and Two.js from the checkout; it is independent of the generator, not a self-contained copy of the library. Use CLI replay for hangs so recovery stays supervised.
 
-The supervisor lives outside the page. On an execution deadline or browser crash it kills the actual browser process tree via Playwright's browser server and creates a replacement for the next attempt. Killing is bounded separately. Shrinking preserves the first failure's category and property. If fast-check interrupts discovery or shrinking, the runner waits for the active candidate to finish before saving the reproducer and closing the browser. It uses the counterexample fast-check confirmed, or the first failure if the interruption came before fast-check recorded it. Infrastructure errors are saved separately. The outer campaign deadline exits unsuccessfully and leaves the last candidate on disk.
+The supervisor lives outside the page. On an execution deadline or browser crash it kills the actual browser process tree via Playwright's browser server and creates a replacement for the next attempt. Killing is bounded separately. Shrinking preserves the first failure's category and property. If fast-check interrupts discovery or shrinking, the runner waits for the active candidate to finish before saving the reproducer and closing the browser. It uses the counterexample fast-check confirmed, or the first failure if the interruption came before fast-check recorded it. Infrastructure errors are saved separately. If finalization stalls, the watchdog exits unsuccessfully and leaves the last recorded candidate on disk.
 
 Triage the property and its preconditions before changing production code. Reproduce in a fresh browser and verify the relevant build. Once confirmed, add a small versioned JSON input under `regressions/` and, where practical, an ordinary QUnit assertion. Retain precise assertions and tolerance limits. Generated campaign artifacts are not automatically added to Git.
 
