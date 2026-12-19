@@ -2203,6 +2203,70 @@ QUnit.test('Two.Path closed beginning / ending trims', function (assert) {
   );
 });
 
+QUnit.test('Two.Path.compound projects independent subpaths', function (assert) {
+  var circle = new Two.Circle(5, 6, 5);
+  var line = new Two.Line(2, 3, 5, 7);
+  var inner = new Two.Group();
+  var outer = new Two.Group();
+  outer.add(inner);
+  inner.add(line);
+  outer.position.set(4, 3);
+  inner.position.set(5, -1);
+  line.scale = 2;
+
+  var result = Two.Path.compound(circle, new Two.Path(), line);
+  result._update();
+  assert.notOk(result.automatic);
+  assert.notOk(result.closed);
+  assert.equal(
+    result._renderer.vertices
+      .map(function (v) {
+        return v.command;
+      })
+      .join(''),
+    'MCCCCZML',
+    'Close the circle with its fourth Bezier, then move to the open line.'
+  );
+  assert.ok(
+    Math.abs(result.length - circle.length - 10) < 1e-6,
+    'No segment between the two shapes and no double-counted closing edge.'
+  );
+  assert.equal(result.vertices[6].x, 13);
+  assert.equal(result.vertices[6].y, 8);
+  assert.equal(result.vertices[7].x, 19);
+  assert.equal(result.vertices[7].y, 16);
+  result.vertices[0].controls.right.clear();
+  result.vertices[6].x = 100;
+  assert.notEqual(circle.vertices[0].controls.right.y, 0);
+  assert.equal(line.vertices[0].x, 2);
+  assert.equal(Two.Path.compound().vertices.length, 0);
+});
+
+QUnit.test('Two.Path.compound projects handles and arcs', function (assert) {
+  var move = new Two.Anchor(1, 2, 0, 0, 3, 4, Two.Commands.move);
+  var curve = new Two.Anchor(5, 6, 7, 8, 0, 0, Two.Commands.curve);
+  curve.relative = false;
+  var arc = new Two.Anchor(9, 10, 0, 0, 0, 0, Two.Commands.arc);
+  arc.rx = 4;
+  arc.ry = 2;
+  arc.sweepFlag = 1;
+  var close = new Two.Anchor(9, 10, 0, 0, 0, 0, Two.Commands.close);
+  var source = new Two.Path([move, curve, arc, close], true, false, true);
+  source.position.set(10, 20);
+  source.scale = new Two.Vector(-2, 3);
+
+  var result = Two.Path.compound(source);
+  assert.equal(result.vertices.length, 4, 'Keep an explicit close only once.');
+  assert.equal(result.vertices[0].controls.right.x, -6);
+  assert.equal(result.vertices[0].controls.right.y, 12);
+  assert.equal(result.vertices[1].controls.left.x, -4);
+  assert.equal(result.vertices[1].controls.left.y, 44);
+  assert.equal(result.vertices[2].rx, 8);
+  assert.equal(result.vertices[2].ry, 6);
+  assert.equal(result.vertices[2].sweepFlag, 0, 'Reflection reverses the arc.');
+  assert.equal(arc.sweepFlag, 1);
+});
+
 QUnit.test('Two.Path compound explicit close length', function (assert) {
   assert.expect(7);
 

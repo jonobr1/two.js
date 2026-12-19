@@ -24,6 +24,8 @@ declare module 'two.js/src/path' {
         limit: number
       ) => number;
     };
+    /** Combine full path geometry in world coordinates, without styles or trims. */
+    static compound(...paths: Path[]): Path;
     /**
      * @name Two.Path.fromObject
      * @function
