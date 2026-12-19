@@ -26,19 +26,9 @@ function svgAngle(ux, uy, vx, vy) {
   return ang;
 }
 
-function appendArcPoints(prev, anchor, precision, appendPoint) {
-  if (!prev) {
-    appendPoint(createPoint(anchor.x, anchor.y));
-    return;
-  }
-
+function getArcParameters(prev, anchor) {
   let rx = anchor.rx;
   let ry = anchor.ry;
-
-  if (!(rx && ry)) {
-    appendPoint(createPoint(anchor.x, anchor.y));
-    return;
-  }
 
   const xAxisRotation = ((anchor.xAxisRotation || 0) * Math.PI) / 180;
   const largeArcFlag = anchor.largeArcFlag ? 1 : 0;
@@ -113,6 +103,16 @@ function appendArcPoints(prev, anchor, precision, appendPoint) {
     angleDelta = angleDelta === TWO_PI ? -TWO_PI : angleDelta - TWO_PI;
   }
 
+  return { cx, cy, rx, ry, xAxisRotation, startAngle, angleDelta };
+}
+
+function appendArcPoints(prev, anchor, precision, appendPoint) {
+  if (!prev || !anchor.rx || !anchor.ry) {
+    appendPoint(createPoint(anchor.x, anchor.y));
+    return;
+  }
+  const { cx, cy, rx, ry, xAxisRotation, startAngle, angleDelta } =
+    getArcParameters(prev, anchor);
   const steps = Math.max(Constants.Resolution, Math.max(precision * 2, 1));
 
   for (let i = 1; i <= steps; i++) {
@@ -411,6 +411,7 @@ function boundsContains(rect, x, y, tolerance = 0) {
 }
 
 export {
+  getArcParameters,
   buildPathHitParts,
   pointInPolygons,
   distanceToSegments,

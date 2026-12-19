@@ -2203,6 +2203,53 @@ QUnit.test('Two.Path closed beginning / ending trims', function (assert) {
   );
 });
 
+QUnit.test('Two.Path.compound preserves a flattened semicircle', function (assert) {
+  var start = new Two.Anchor(-10, 0, 0, 0, 0, 0, 'M');
+  var end = new Two.Anchor(10, 0, 0, 0, 0, 0, 'A');
+  end.rx = end.ry = 10;
+  end.xAxisRotation = end.largeArcFlag = 0;
+  end.sweepFlag = 1;
+  var path = new Two.Path([start, end], false, false, true);
+  path.scale = new Two.Vector(0, 1);
+  var result = Two.Path.compound(path);
+  assert.equal(result.length, 20);
+  assert.deepEqual(
+    result.vertices.map(function (v) {
+      return [v.command, v.x, v.y];
+    }),
+    [
+      ['M', 0, 0],
+      ['L', 0, -10],
+      ['L', 0, 0]
+    ]
+  );
+
+  end.set(0, -10);
+  result = Two.Path.compound(path);
+  assert.equal(result.vertices[1].command, 'L', 'Avoid a zero-radius arc.');
+  assert.equal(result.length, 10);
+
+  end.set(start.x, start.y);
+  end.sweepFlag = 0;
+  result = Two.Path.compound(path);
+  assert.equal(result.length, 0, 'Coincident source endpoints omit the arc.');
+
+  end.set(start.x + 1e-7, start.y);
+  end.largeArcFlag = 1;
+  result = Two.Path.compound(path);
+  assert.ok(
+    Math.abs(result.length - 40) < 1e-6,
+    'Distinct endpoints can trace a nearly complete circle.'
+  );
+
+  path.scale = 1;
+  end.set(10, 0);
+  end.ry = 0;
+  result = Two.Path.compound(path);
+  assert.equal(result.vertices[1].command, 'L', 'A zero radius gives a line.');
+  assert.equal(result.length, 20);
+});
+
 QUnit.test('Two.Path.compound projects independent subpaths', function (assert) {
   var circle = new Two.Circle(5, 6, 5);
   var line = new Two.Line(2, 3, 5, 7);

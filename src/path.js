@@ -24,6 +24,7 @@ import { Anchor } from './anchor.js';
 import { Matrix } from './matrix.js';
 
 import {
+  getArcParameters,
   buildPathHitParts,
   pointInPolygons,
   distanceToSegments,
@@ -61,6 +62,41 @@ function scaleControl(anchor, side, amount) {
     control.multiplyScalar(amount);
   } else {
     control.lerp(anchor, 1 - amount);
+  }
+}
+
+function appendArcTurns(vertices, previous, vertex, matrix) {
+  // Coincident source endpoints omit the arc. Distinct endpoints can
+  // project onto the same point while the arc between them still turns.
+  if (previous.x === vertex.x && previous.y === vertex.y) {
+    return;
+  }
+
+  const { cx, cy, rx, ry, xAxisRotation, startAngle, angleDelta } =
+    getArcParameters(previous, vertex);
+  const cos = Math.cos(xAxisRotation);
+  const sin = Math.sin(xAxisRotation);
+  const [a, b] = matrix.multiply(rx * cos, rx * sin, 0);
+  const [c, d] = matrix.multiply(-ry * sin, ry * cos, 0);
+  if (!(a || b || c || d)) {
+    return;
+  }
+
+  // In a rank-one projection either nonconstant coordinate gives the
+  // turning points of both coordinates, spaced half a turn apart.
+  const [x, y] = matrix.multiply(cx, cy);
+  const turn = a || c ? Math.atan2(c, a) : Math.atan2(d, b);
+  // For a nearly complete arc the angle between its endpoint vectors
+  // can round to zero. Its large-arc flag still requires a full turn.
+  const span = Math.abs(angleDelta) || (vertex.largeArcFlag ? 2 * Math.PI : 0);
+  const sign = vertex.sweepFlag ? 1 : -1;
+  const offset = mod(sign * (turn - startAngle), Math.PI);
+  for (let t = offset; t < span; t += Math.PI) {
+    if (t === 0) continue;
+    const theta = startAngle + sign * t;
+    const px = x + a * Math.cos(theta) + c * Math.sin(theta);
+    const py = y + b * Math.cos(theta) + d * Math.sin(theta);
+    vertices.push(new Anchor(px, py, 0, 0, 0, 0, Commands.line));
   }
 }
 
@@ -482,14 +518,24 @@ export class Path extends Shape {
       }
       path._update();
       const matrix = path.worldMatrix;
-      let start, last;
+      let start, last, previous, first;
 
       for (const vertex of path.vertices) {
         last = projectAnchor(vertex, matrix);
         if (!start || last.command === Commands.move) {
           last.command = Commands.move;
           start = last;
+          first = vertex;
+        } else if (last.command === Commands.arc) {
+          const e = matrix.elements;
+          if (!vertex.rx || !vertex.ry) {
+            last.command = Commands.line;
+          } else if (e[0] * e[4] === e[1] * e[3]) {
+            appendArcTurns(vertices, previous, vertex, matrix);
+            last.command = Commands.line;
+          }
         }
+        previous = last.command === Commands.close ? first : vertex;
         vertices.push(last);
       }
 
