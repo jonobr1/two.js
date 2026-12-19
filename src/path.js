@@ -31,6 +31,7 @@ import {
   hasVisibleStroke,
 } from './utils/hit-test.js';
 import {
+  projectAnchor,
   clearHandleComponent,
   setHandleComponent,
   inheritRelative,
@@ -462,6 +463,52 @@ export class Path extends Shape {
   static Utils = {
     getCurveLength,
   };
+
+  /**
+   * @name Two.Path.compound
+   * @function
+   * @param {...Two.Path} paths - Paths to combine in drawing order.
+   * @returns {Two.Path} A new manual path with independent subpaths.
+   * @description Copy the full geometry of each path into world coordinates.
+   * Styles and beginning / ending trims are not copied.
+   */
+  static compound(...paths) {
+    const vertices = [];
+
+    for (const path of paths) {
+      // Refresh ancestors even for primitives that don't forward _update(true).
+      for (let p = path.parent; p && p._matrix; p = p.parent) {
+        Shape.prototype._update.call(p);
+      }
+      path._update();
+      const matrix = path.worldMatrix;
+      let start, last;
+
+      for (const vertex of path.vertices) {
+        last = projectAnchor(vertex, matrix);
+        if (!start || last.command === Commands.move) {
+          last.command = Commands.move;
+          start = last;
+        }
+        vertices.push(last);
+      }
+
+      if (path.closed && last && last.command !== Commands.close) {
+        // A global closed flag can only close the final subpath. Materialize
+        // each implicit closing curve before Z, just as the renderers do.
+        if (last.command === Commands.curve) {
+          last = start.clone();
+          last.command = Commands.curve;
+          clearHandleComponent(last, 'right');
+          clearHandleComponent(start, 'left');
+          vertices.push(last);
+        }
+        vertices.push(new Anchor(last.x, last.y, 0, 0, 0, 0, Commands.close));
+      }
+    }
+
+    return new Path(vertices, false, false, true);
+  }
 
   /**
    * @name Two.Path.fromObject
