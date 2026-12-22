@@ -233,6 +233,32 @@ QUnit.test('Two.ArcSegment closes a full turn from any start angle', function (a
   }
 });
 
+QUnit.test('Two.ArcSegment only draws radial lines on partial turns', function (assert) {
+  assert.expect(6);
+
+  function commands(arc) {
+    arc._update();
+    return arc.vertices.map(function (v) {
+      return v.command;
+    }).join('');
+  }
+
+  var start = 0.1;
+  var end = start + 2 * Math.PI;
+  var circle = new Two.ArcSegment(0, 0, 0, 10, start, end);
+  var ring = new Two.ArcSegment(0, 0, 5, 10, start, end);
+  assert.ok(/^MC+Z$/.test(commands(circle)), 'Circle closes without a radius');
+  assert.ok(/^MC+ZMC+Z$/.test(commands(ring)), 'Ring closes each contour separately');
+
+  circle.endAngle = ring.endAngle = end - 1e-9;
+  assert.ok(/^MC+LL$/.test(commands(circle)), 'Partial pie connects through the center');
+  assert.ok(/^MC+LC+L$/.test(commands(ring)), 'Partial ring connects both ends');
+
+  circle.endAngle = ring.endAngle = start - 2 * Math.PI;
+  assert.ok(/^MC+Z$/.test(commands(circle)), 'Circle clears the previous radial lines');
+  assert.ok(/^MC+ZMC+Z$/.test(commands(ring)), 'Reverse full turn clears both seams');
+});
+
 QUnit.test('Two.Path.smooth assigns handles', function (assert) {
   assert.expect(5);
 

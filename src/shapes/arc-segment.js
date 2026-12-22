@@ -255,10 +255,13 @@ export class ArcSegment extends Path {
         id++;
       }
 
+      let subpathStart = vertices[0];
       if (punctured) {
         if (connected) {
+          vertices[id].copy(subpathStart);
           vertices[id].command = Commands.close;
           id++;
+          subpathStart = vertices[id];
         } else {
           length--;
           last = length - 1;
@@ -302,20 +305,16 @@ export class ArcSegment extends Path {
 
           id++;
         }
-
-        // Final Point
-        vertices[id].copy(vertices[0]);
-        vertices[id].command = Commands.line;
       } else if (!connected) {
         vertices[id].command = Commands.line;
         vertices[id].x = 0;
         vertices[id].y = 0;
         id++;
-
-        // Final Point
-        vertices[id].copy(vertices[0]);
-        vertices[id].command = Commands.line;
       }
+
+      // Close full turns at their own start so a ring has no radial seam.
+      vertices[id].copy(subpathStart);
+      vertices[id].command = connected ? Commands.close : Commands.line;
     }
 
     super._update.call(this);
