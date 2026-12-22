@@ -943,6 +943,7 @@ export class Path extends Shape {
    */
   getPointAt(t, obj) {
     let ia, ib, result;
+    let linear = false;
     let x, x1, x2, x3, x4, y, y1, y2, y3, y4, left, right;
     let target = this.length * Math.min(Math.max(t, 0), 1);
     const length = this.vertices.length;
@@ -965,6 +966,7 @@ export class Path extends Shape {
           // matching real drawing order.
           ia = closingEdgeSubpathStart;
           ib = last;
+          linear = this.vertices[last].command !== Commands.curve;
         } else if (
           this.vertices[i].command === Commands.close &&
           this._closeSubpathStarts
@@ -974,9 +976,11 @@ export class Path extends Shape {
           // is for intermediate Z commands emitted by interpret-svg).
           ia = this._closeSubpathStarts[i];
           ib = Math.max(i - 1, 0);
+          linear = true;
         } else {
           ia = i;
           ib = Math.min(Math.max(i - 1, 0), last);
+          linear = this.vertices[i].command === Commands.line;
         }
 
         a = this.vertices[ia];
@@ -1026,8 +1030,18 @@ export class Path extends Shape {
       y3 += a.y;
     }
 
-    x = getComponentOnCubicBezier(t, x1, x2, x3, x4);
-    y = getComponentOnCubicBezier(t, y1, y2, y3, y4);
+    if (linear) {
+      // Use the actual line instead of easing between coincident handles.
+      x2 = lerp(x1, x4, 1 / 3);
+      y2 = lerp(y1, y4, 1 / 3);
+      x3 = lerp(x1, x4, 2 / 3);
+      y3 = lerp(y1, y4, 2 / 3);
+      x = lerp(x1, x4, t);
+      y = lerp(y1, y4, t);
+    } else {
+      x = getComponentOnCubicBezier(t, x1, x2, x3, x4);
+      y = getComponentOnCubicBezier(t, y1, y2, y3, y4);
+    }
 
     // Higher order points for control calculation.
     const t1x = lerp(x1, x2, t);
@@ -1375,14 +1389,15 @@ export class Path extends Shape {
 
         if (a.command === Commands.close) {
           this._closeSubpathStarts[i] = subpathStart;
-          this._lengths[i] = getCurveLength(
+          this._lengths[i] = Vector.distanceBetween(
             this.vertices[subpathStart],
-            b,
-            limit
+            b
           );
           b = this.vertices[subpathStart];
         } else {
-          this._lengths[i] = getCurveLength(a, b, limit);
+          this._lengths[i] = a.command === Commands.line
+            ? Vector.distanceBetween(a, b)
+            : getCurveLength(a, b, limit);
           b = a;
         }
         sum += this._lengths[i];
@@ -1398,11 +1413,11 @@ export class Path extends Shape {
       // every real segment -- matching true drawing order -- instead
       // of overwriting index 0, which would make it scanned first and
       // corrupt getPointAt's traversal order (see #835 discussion).
-      this._lengths[length] = getCurveLength(
-        this.vertices[subpathStart],
-        this.vertices[last],
-        limit
-      );
+      const start = this.vertices[subpathStart];
+      const end = this.vertices[last];
+      this._lengths[length] = end.command === Commands.curve
+        ? getCurveLength(start, end, limit)
+        : Vector.distanceBetween(start, end);
       sum += this._lengths[length];
     }
 
