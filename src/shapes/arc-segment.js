@@ -1,5 +1,5 @@
 import { Commands } from '../utils/path-commands.js';
-import { mod, HALF_PI, TWO_PI } from '../utils/math.js';
+import { HALF_PI, TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
@@ -191,7 +191,13 @@ export class ArcSegment extends Path {
       const ir = this._innerRadius;
       const or = this._outerRadius;
 
-      const connected = mod(sa, TWO_PI) === mod(ea, TWO_PI);
+      // A sweep of whole turns closes the shape. Comparing mod(sa, TWO_PI) and
+      // mod(ea, TWO_PI) exactly misses most full turns: for sa = PI / 6 and
+      // ea = sa + TWO_PI they differ in the last bit.
+      const sweep = ea - sa;
+      const connected =
+        Math.abs(sweep - Math.round(sweep / TWO_PI) * TWO_PI) <=
+        8 * Number.EPSILON * Math.max(Math.abs(sa), Math.abs(ea), 1);
       const punctured = ir > 0;
 
       const vertices = this.vertices;
@@ -249,10 +255,13 @@ export class ArcSegment extends Path {
         id++;
       }
 
+      let subpathStart = vertices[0];
       if (punctured) {
         if (connected) {
+          vertices[id].copy(subpathStart);
           vertices[id].command = Commands.close;
           id++;
+          subpathStart = vertices[id];
         } else {
           length--;
           last = length - 1;
@@ -296,20 +305,16 @@ export class ArcSegment extends Path {
 
           id++;
         }
-
-        // Final Point
-        vertices[id].copy(vertices[0]);
-        vertices[id].command = Commands.line;
       } else if (!connected) {
         vertices[id].command = Commands.line;
         vertices[id].x = 0;
         vertices[id].y = 0;
         id++;
-
-        // Final Point
-        vertices[id].copy(vertices[0]);
-        vertices[id].command = Commands.line;
       }
+
+      // Close full turns at their own start so a ring has no radial seam.
+      vertices[id].copy(subpathStart);
+      vertices[id].command = connected ? Commands.close : Commands.line;
     }
 
     super._update.call(this);
