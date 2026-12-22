@@ -1121,70 +1121,57 @@ QUnit.test('Two.Registry', function (assert) {
   );
 });
 
-QUnit.test('Two.Texture', function (assert) {
+QUnit.test('Two.Texture', async function (assert) {
   assert.expect(7);
-  assert.done = assert.async(2);
 
-  // Test Image Loading to Texture
-  var root = '/tests/images/sequence/';
-  var path = [root, '00000.png'].join('');
-
-  var ta = new Two.Texture(path, function () {
-    assert.ok(true, 'Two.Texture callback on load triggered properly.');
-    tc._update();
-    assert.equal(
-      ta.image,
-      tc.image,
-      'Two.Texture applies image properties properly after undefined.'
-    );
-    assert.ok(
-      tc.loaded,
-      'Two.Texture applies loaded property correctly on undefined source images.'
-    );
-    assert.done();
+  var path = '/tests/images/sequence/00000.png';
+  var original;
+  var textureLoaded = new window.Promise(function (resolve) {
+    original = new Two.Texture(path, resolve);
   });
-  ta.image.id = 'first-original-image';
 
   var image = document.createElement('img');
-  var onload = function () {
-    var tb = new Two.Texture(image);
-    var absolutePath = [
-      window.location.protocol,
-      '//',
-      window.location.host,
-      path,
-    ].join('');
+  var imageLoaded = new window.Promise(function (resolve, reject) {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = path;
+  });
 
-    assert.equal(
-      tb.src,
-      absolutePath,
-      'Two.Texture takes in image and applies path properly.'
-    );
-    assert.equal(
-      tb.image,
-      ta.image,
-      'Two.Texture takes in image and applies registered image tag properly.'
-    );
-    assert.equal(
-      tb.loaded,
-      true,
-      'Two.Texture takes in image and applies loaded property properly.'
-    );
-    assert.done();
+  var deferred = new Two.Texture();
+  assert.strictEqual(deferred.loaded, false, 'An empty texture is unloaded.');
+  deferred.src = path;
 
-    image.onload = null;
-  };
-  image.onload = onload;
-  image.src = path;
-  image.id = 'second-same-image-as-first';
-
-  var tc = new Two.Texture();
-  assert.ok(
+  // The two images can load in either order. The registry reuses the original.
+  await window.Promise.all([textureLoaded, imageLoaded]);
+  assert.strictEqual(original.loaded, true, 'The original texture has loaded.');
+  deferred._update();
+  assert.strictEqual(
+    deferred.image,
+    original.image,
+    'Setting src reuses the registered image.'
+  );
+  assert.strictEqual(
+    deferred.loaded,
     true,
-    'Two.Texture able to be constructed without any parameters properly.'
+    'Setting src loads the cached image on update.'
   );
 
-  tc.src = path;
+  var fromImage = new Two.Texture(image);
+  assert.strictEqual(
+    fromImage.src,
+    image.src,
+    'The texture uses the absolute image URL.'
+  );
+  assert.strictEqual(
+    fromImage.image,
+    original.image,
+    'Passing a different image with the same URL reuses the registered image.'
+  );
+  assert.strictEqual(
+    fromImage.loaded,
+    true,
+    'A texture created from the cached image is immediately loaded.'
+  );
 });
 
 QUnit.test('Two', function (assert) {
