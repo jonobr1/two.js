@@ -18,7 +18,7 @@ Extends: [Two.Path](/docs/path/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js" />
 </div>
 
 
@@ -72,7 +72,7 @@ A list of properties that are on every [Two.Ellipse](/docs/shapes/ellipse/).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L94">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L94">
     ellipse.js:94
   </a>
 
@@ -132,7 +132,7 @@ Create a new [Two.Ellipse](/docs/shapes/ellipse/) from an object notation of a [
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L100">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L100">
     ellipse.js:100
   </a>
 
@@ -189,7 +189,7 @@ The width of the ellipse.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L68">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L68">
     ellipse.js:68
   </a>
 
@@ -236,7 +236,7 @@ The height of the ellipse.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L76">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L76">
     ellipse.js:76
   </a>
 
@@ -288,7 +288,7 @@ Copy the properties of one [Two.Ellipse](/docs/shapes/ellipse/) onto another.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L118">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L118">
     ellipse.js:118
   </a>
 
@@ -348,7 +348,7 @@ Create a new instance of [Two.Ellipse](/docs/shapes/ellipse/) with the same prop
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L197">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L197">
     ellipse.js:197
   </a>
 
@@ -401,7 +401,7 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/ellipse.js#L232">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/ellipse.js#L232">
     ellipse.js:232
   </a>
 

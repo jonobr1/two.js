@@ -18,7 +18,7 @@ A convenient package to display still or animated images organized as a series o
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js" />
 </div>
 
 
@@ -71,7 +71,7 @@ A list of properties that are on every [Two.ImageSequence](/docs/effects/image-s
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L173">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L173">
     image-sequence.js:173
   </a>
 
@@ -118,7 +118,7 @@ default frame rate that [Two.ImageSequence.frameRate](/docs/effects/image-sequen
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L186">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L186">
     image-sequence.js:186
   </a>
 
@@ -178,7 +178,7 @@ Create a new [Two.ImageSequence](/docs/effects/image-sequence/) from an object n
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L192">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L192">
     image-sequence.js:192
   </a>
 
@@ -235,7 +235,7 @@ A list of textures to be used as frames for animating the [Two.ImageSequence](/d
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L141">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L141">
     image-sequence.js:141
   </a>
 
@@ -282,7 +282,7 @@ The number of frames to animate against per second.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L156">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L156">
     image-sequence.js:156
   </a>
 
@@ -329,7 +329,7 @@ The index of the current tile of the sprite to display. Defaults to `0`.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L166">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L166">
     image-sequence.js:166
   </a>
 
@@ -381,7 +381,7 @@ Copy the properties of one [Two.ImageSequence](/docs/effects/image-sequence/) on
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L234">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L234">
     image-sequence.js:234
   </a>
 
@@ -435,7 +435,7 @@ Initiate animation playback of a [Two.ImageSequence](/docs/effects/image-sequenc
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L253">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L253">
     image-sequence.js:253
   </a>
 
@@ -480,7 +480,7 @@ Halt animation playback of a [Two.ImageSequence](/docs/effects/image-sequence/).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L287">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L287">
     image-sequence.js:287
   </a>
 
@@ -525,7 +525,7 @@ Halt animation playback of a [Two.ImageSequence](/docs/effects/image-sequence/) 
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L297">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L297">
     image-sequence.js:297
   </a>
 
@@ -585,7 +585,7 @@ Create a new instance of [Two.ImageSequence](/docs/effects/image-sequence/) with
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L310">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L310">
     image-sequence.js:310
   </a>
 
@@ -638,7 +638,7 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L338">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L338">
     image-sequence.js:338
   </a>
 
@@ -695,7 +695,7 @@ the renderer type for potential re-attachment to a new renderer.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/effects/image-sequence.js#L358">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/effects/image-sequence.js#L358">
     image-sequence.js:358
   </a>
 

@@ -10,8 +10,7 @@ async function startServer() {
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
       if (!/^\/(src|build|tests|\.fuzz-artifacts)\//.test(pathname) &&
-          !/^\/node_modules\/(qunit|resemblejs|underscore)\//.test(pathname) &&
-          pathname !== '/node_modules/dompurify/dist/purify.es.mjs') {
+          !/^\/node_modules\/(qunit|resemblejs|underscore)\//.test(pathname)) {
         response.writeHead(404).end();
         return;
       }

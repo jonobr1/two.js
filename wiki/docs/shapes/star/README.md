@@ -18,7 +18,7 @@ Extends: [Two.Path](/docs/path/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js" />
 </div>
 
 
@@ -72,7 +72,7 @@ A list of properties that are on every [Two.Star](/docs/shapes/star/).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L115">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L115">
     star.js:115
   </a>
 
@@ -132,7 +132,7 @@ Create a new [Two.Star](/docs/shapes/star/) from an object notation of a [Two.St
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L121">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L121">
     star.js:121
   </a>
 
@@ -189,7 +189,7 @@ The size of the inner radius of the star.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L81">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L81">
     star.js:81
   </a>
 
@@ -236,7 +236,7 @@ The size of the outer radius of the star.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L89">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L89">
     star.js:89
   </a>
 
@@ -283,7 +283,7 @@ The amount of sides the star has.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L97">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L97">
     star.js:97
   </a>
 
@@ -335,7 +335,7 @@ Copy the properties of one [Two.Star](/docs/shapes/star/) onto another.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L139">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L139">
     star.js:139
   </a>
 
@@ -395,7 +395,7 @@ Create a new instance of [Two.Star](/docs/shapes/star/) with the same properties
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L217">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L217">
     star.js:217
   </a>
 
@@ -448,7 +448,7 @@ Return a JSON compatible plain object that represents the path.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/src/shapes/star.js#L253">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/src/shapes/star.js#L253">
     star.js:253
   </a>
 

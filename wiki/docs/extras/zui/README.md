@@ -12,7 +12,7 @@ lang: en-US
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js" />
 </div>
 
 
@@ -63,7 +63,7 @@ lang: en-US
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L101">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L101">
     zui.js:101
   </a>
 
@@ -131,7 +131,7 @@ Convert an x, y coordinate in the user’s space to the object's projected space
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L129">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L129">
     zui.js:129
   </a>
 
@@ -207,7 +207,7 @@ Convert an x, y coordinate in the user’s space to the object's projected space
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L138">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L138">
     zui.js:138
   </a>
 
@@ -281,7 +281,7 @@ Convert an x, y coordinate in projected space to the user’s space. Optionally 
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L166">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L166">
     zui.js:166
   </a>
 
@@ -357,7 +357,7 @@ Convert an x, y coordinate in projected space to the user’s space. Optionally 
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L175">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L175">
     zui.js:175
   </a>
 
@@ -417,7 +417,7 @@ A function to zoom by an incremental amount and a position. Typically used for p
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L203">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L203">
     zui.js:203
   </a>
 
@@ -471,7 +471,7 @@ A function to set the zoom amount and the origin position. This is used internal
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L217">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L217">
     zui.js:217
   </a>
 
@@ -524,7 +524,7 @@ Set the position of the ZUI by an incremental translation amount.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L247">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L247">
     zui.js:247
   </a>
 
@@ -569,7 +569,7 @@ Reset the zoom and scale factors to their original instantiated state.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/zui.js#L282">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/zui.js#L282">
     zui.js:282
   </a>
 

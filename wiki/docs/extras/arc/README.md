@@ -18,7 +18,7 @@ Extends: [Two.Path](/docs/path/)
 
 
 <div class="meta">
-  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js" />
+  <custom-button text="Source" type="source" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js" />
 </div>
 
 
@@ -74,7 +74,7 @@ A list of properties that are on every [Two.Arc](/docs/extras/arc/).
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js#L94">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js#L94">
     arc.js:94
   </a>
 
@@ -121,7 +121,7 @@ The horizontal size of the arc.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js#L52">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js#L52">
     arc.js:52
   </a>
 
@@ -168,7 +168,7 @@ The vertical size of the arc.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js#L60">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js#L60">
     arc.js:60
   </a>
 
@@ -215,7 +215,7 @@ The starting angle of the arc in radians.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js#L68">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js#L68">
     arc.js:68
   </a>
 
@@ -262,7 +262,7 @@ The ending angle of the arc in radians.
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js#L76">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js#L76">
     arc.js:76
   </a>
 
@@ -322,7 +322,7 @@ Create a new instance of [Two.Arc](/docs/extras/arc/) with the same properties a
 
 <div class="meta">
 
-  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.25/extras/jsm/arc.js#L154">
+  <a class="lineno" target="_blank" rel="noopener noreferrer" href="https://github.com/jonobr1/two.js/blob/v0.8.26/extras/jsm/arc.js#L154">
     arc.js:154
   </a>
 
