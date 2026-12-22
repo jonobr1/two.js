@@ -1794,6 +1794,57 @@ QUnit.test('Two.Text strokeAttenuation', function (assert) {
   );
 });
 
+QUnit.test('Two.Path samples and trims line segments by distance', function (assert) {
+  var line = new Two.Line(0, 0, 100, 0);
+  var reversed = new Two.Line(100, 0, 0, 0);
+  var zero = new Two.Line(17, -6, 17, -6);
+  var split = new Two.Path([
+    new Two.Anchor(0, 0),
+    new Two.Anchor(50, 0),
+    new Two.Anchor(100, 0),
+  ]);
+
+  assert.equal(line.getPointAt(0.25).x, 25, 'Quarter of the line is x=25.');
+  assert.equal(line.getPointAt(0.75).x, 75, 'Three quarters of the line is x=75.');
+  assert.equal(split.getPointAt(0.25).x, 25, 'A collinear anchor does not change the point.');
+  assert.equal(reversed.getPointAt(0.25).x, 75, 'Distance is measured from the reversed start.');
+  assert.equal(zero.getPointAt(0.25).x, 17, 'A zero-length line still returns its anchor.');
+
+  line.beginning = 0.25;
+  line.ending = 0.75;
+  line._update();
+  assert.equal(line._renderer.vertices[0].x, 25, 'Rendered trim starts a quarter into the line.');
+  assert.equal(line._renderer.vertices[1].x, 75, 'Rendered trim ends three quarters into the line.');
+});
+
+QUnit.test('Two.Path measures line and close commands without curve handles', function (assert) {
+  var commands = Two.Commands;
+  var move = new Two.Anchor(0, 0, 0, 0, 20, 50, commands.move);
+  var curveEnd = new Two.Anchor(100, 0, 0, 0, 0, -100, commands.curve);
+  var lineEnd = new Two.Anchor(200, 0, 0, 0, 0, 0, commands.line);
+  var curve = new Two.Path([move, curveEnd], false, false, true);
+  var mixed = new Two.Path([move.clone(), curveEnd.clone(), lineEnd], false, false, true);
+  var expectedLength = curve.length + 100;
+  var mixedPoint = mixed.getPointAt((curve.length + 25) / mixed.length);
+  var curveOnlyPoint = curve.getPointAt(0.5);
+  var mixedCurvePoint = mixed.getPointAt(curve.length * 0.5 / mixed.length);
+
+  assert.ok(Math.abs(mixed.length - expectedLength) < 1e-8, 'The line contributes exactly its endpoint distance.');
+  assert.ok(Math.abs(mixedPoint.x - 125) < 1e-8 && mixedPoint.y === 0, 'A curve handle cannot pull a line off its axis.');
+  assert.ok(Math.abs(mixedCurvePoint.x - curveOnlyPoint.x) < 1e-8 &&
+    Math.abs(mixedCurvePoint.y - curveOnlyPoint.y) < 1e-8, 'The adjacent curve is sampled as before.');
+
+  var start = new Two.Anchor(0, 0, 0, 50, 0, 0, commands.move);
+  var end = new Two.Anchor(100, 0, 0, 0, 0, 50, commands.line);
+  var implicit = new Two.Path([start, end], true, false, true);
+  var explicit = new Two.Path([start.clone(), end.clone(),
+    new Two.Anchor(100, 0, 0, 0, 0, 0, commands.close)], false, false, true);
+  assert.equal(implicit.length, 200, 'A straight implicit close does not use curve controls.');
+  assert.equal(explicit.length, 200, 'An explicit close does not use curve controls.');
+  assert.equal(implicit.getPointAt(0.625).x, 75, 'Straight implicit close is sampled by distance.');
+  assert.equal(explicit.getPointAt(0.625).x, 75, 'Explicit close is sampled by distance.');
+});
+
 QUnit.test('Two.Path closed length / getPointAt', function (assert) {
   assert.expect(19);
 
