@@ -150,6 +150,38 @@ QUnit.test('Shape.contains evaluates fill and stroke geometry', function (assert
   );
 });
 
+QUnit.test('Path.contains uses nonzero winding for nested contours', function (assert) {
+  function square(min, max, direction) {
+    var clockwise = direction === 'clockwise';
+    var x = clockwise ? max : min;
+    var y = clockwise ? min : max;
+    return [
+      new Two.Anchor(min, min, 0, 0, 0, 0, 'M'),
+      new Two.Anchor(x, y, 0, 0, 0, 0, 'L'),
+      new Two.Anchor(max, max, 0, 0, 0, 0, 'L'),
+      new Two.Anchor(y, x, 0, 0, 0, 0, 'L'),
+      new Two.Anchor(min, min, 0, 0, 0, 0, 'Z'),
+    ];
+  }
+
+  function check(outer, inner, filled) {
+    var label = outer + ' outer, ' + inner + ' inner';
+    var vertices = square(0, 100, outer).concat(square(25, 75, inner));
+    var path = new Two.Path(vertices, false, false, true);
+    path.fill = 'blue';
+    path.noStroke();
+
+    assert.strictEqual(path.contains(50, 50), filled, label + ' at center');
+    assert.ok(path.contains(10, 10), label + ' in ring');
+    assert.notOk(path.contains(110, 50), label + ' outside');
+  }
+
+  check('clockwise', 'clockwise', true);
+  check('counterclockwise', 'counterclockwise', true);
+  check('clockwise', 'counterclockwise', false);
+  check('counterclockwise', 'clockwise', false);
+});
+
 QUnit.test('Two#getShapesAtPoint respects options', function (assert) {
   assert.expect(6);
 
