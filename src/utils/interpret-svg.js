@@ -91,19 +91,21 @@ function getTagName(tag) {
   return tag.replace(/svg:/gi, '').toLowerCase();
 }
 
-function applyTransformsToVector(transforms, vector) {
-  vector.x += transforms.translateX;
-  vector.y += transforms.translateY;
+function applyMatrixToVector(m, vector) {
+  const x = vector.x;
+  const y = vector.y;
 
-  vector.x *= transforms.scaleX;
-  vector.y *= transforms.scaleY;
+  vector.x = m.a * x + m.c * y + m.e;
+  vector.y = m.b * x + m.d * y + m.f;
+}
 
-  if (transforms.rotation !== 0) {
-    // TODO: Test further
-    const l = vector.length();
-    vector.x = l * Math.cos(transforms.rotation);
-    vector.y = l * Math.sin(transforms.rotation);
+// Combine every step of a transform attribute without changing the element.
+function getTransformListMatrix(list) {
+  let matrix = list.getItem(0).matrix;
+  for (let i = 1; i < list.numberOfItems; i++) {
+    matrix = matrix.multiply(list.getItem(i).matrix);
   }
+  return matrix;
 }
 
 /**
@@ -255,11 +257,7 @@ function getManualTransform(node, computedTransform) {
 
   const list = node.transform && node.transform.baseVal;
   if (!list || !list.numberOfItems) return null;
-  let matrix = list.getItem(0).matrix;
-  for (let i = 1; i < list.numberOfItems; i++) {
-    matrix = matrix.multiply(list.getItem(i).matrix);
-  }
-  return matrix;
+  return getTransformListMatrix(list);
 }
 
 function getImportOpacity(value) {
@@ -365,9 +363,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
           node.gradientTransform &&
           node.gradientTransform.baseVal &&
           node.gradientTransform.baseVal.length > 0
-            ? (isSvgImport(node)
-              ? node.gradientTransform.baseVal.consolidate().matrix
-              : node.gradientTransform.baseVal[0].matrix)
+            ? getTransformListMatrix(node.gradientTransform.baseVal)
             : node.getCTM
             ? node.getCTM()
             : null;
@@ -378,15 +374,12 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
 
         switch (elem._renderer.type) {
           case 'linear-gradient':
-            applyTransformsToVector(transforms, elem.left);
-            applyTransformsToVector(transforms, elem.right);
+            applyMatrixToVector(m, elem.left);
+            applyMatrixToVector(m, elem.right);
             break;
           case 'radial-gradient':
-            elem.center.x += transforms.translateX;
-            elem.center.y += transforms.translateY;
-
-            elem.focal.x += transforms.translateX;
-            elem.focal.y += transforms.translateY;
+            applyMatrixToVector(m, elem.center);
+            applyMatrixToVector(m, elem.focal);
 
             elem.radius *= Math.max(transforms.scaleX, transforms.scaleY);
             break;
@@ -408,9 +401,7 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
           node.transform &&
           node.transform.baseVal &&
           node.transform.baseVal.length > 0
-            ? (isSvgImport(node)
-              ? node.transform.baseVal.consolidate().matrix
-              : node.transform.baseVal[0].matrix)
+            ? getTransformListMatrix(node.transform.baseVal)
             : node.getCTM
             ? node.getCTM()
             : null;
@@ -423,7 +414,12 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
 
         elem.translation.set(transforms.translateX, transforms.translateY);
         elem.rotation = Math.PI * (transforms.rotation / 180);
-        elem.scale = new Vector(transforms.scaleX, transforms.scaleY);
+        // A mirrored matrix has a negative determinant, the scale factors of a
+        // decomposed matrix are always positive.
+        elem.scale = new Vector(
+          transforms.scaleX,
+          m.a * m.d - m.b * m.c < 0 ? -transforms.scaleY : transforms.scaleY
+        );
 
         x = parseFloat((styles.x + '').replace('px'));
         y = parseFloat((styles.y + '').replace('px'));

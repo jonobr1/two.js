@@ -1786,6 +1786,94 @@
     );
   });
 
+  QUnit.test('Two.interpret transform lists', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var round = function (n) {
+      return Math.round(n * 1000) / 1000 + 0;
+    };
+
+    var interpret = function (markup) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg">' + markup + '</svg>'
+      )[0];
+      return two.interpret(svg, false, false);
+    };
+
+    // The transform attribute, and the matrix(a, b, c, d, e, f) it stands for
+    [
+      ['rotate(90)', [0, 1, -1, 0, 0, 0]],
+      ['translate(50 60) rotate(90)', [0, 1, -1, 0, 50, 60]],
+      ['translate(50 60) scale(2)', [2, 0, 0, 2, 50, 60]],
+      ['scale(2) translate(10 20)', [2, 0, 0, 2, 20, 40]],
+      ['translate(10 20) rotate(90) scale(2 3)', [0, 2, -3, 0, 10, 20]],
+      ['scale(-1 1)', [-1, 0, 0, 1, 0, 0]],
+      ['scale(1 -1)', [1, 0, 0, -1, 0, 0]],
+      ['translate(100 0) scale(-1 1)', [-1, 0, 0, 1, 100, 0]],
+    ].forEach(function (c) {
+      var group = interpret(
+        '<g transform="' + c[0] + '"><path d="M0 0L10 0L10 10" /></g>'
+      ).children[0];
+      group._update();
+      assert.deepEqual(
+        group._matrix.toTransformArray().map(round),
+        c[1],
+        'transform="' + c[0] + '" applies every step.'
+      );
+    });
+
+    var fill = function (gradient) {
+      return interpret(
+        '<defs>' + gradient + '</defs>' +
+          '<rect width="10" height="10" fill="url(#gradient)" />'
+      ).children[0].fill;
+    };
+
+    // Where a linear gradient from (0, 0) to (1, 0) ends up
+    [
+      ['rotate(90)', [0, 0, 0, 1]],
+      ['rotate(90 0.5 0.5)', [1, 0, 1, 1]],
+      ['translate(0.1 0.2) scale(2)', [0.1, 0.2, 2.1, 0.2]],
+      ['scale(2) rotate(90)', [0, 0, 0, 2]],
+    ].forEach(function (c) {
+      var gradient = fill(
+        '<linearGradient id="gradient" x1="0" y1="0" x2="1" y2="0" gradientTransform="' +
+          c[0] +
+          '"><stop offset="0" stop-color="red" /></linearGradient>'
+      );
+      assert.deepEqual(
+        [
+          gradient.left.x,
+          gradient.left.y,
+          gradient.right.x,
+          gradient.right.y,
+        ].map(round),
+        c[1],
+        'gradientTransform="' + c[0] + '" moves both ends of the gradient.'
+      );
+    });
+
+    var radial = fill(
+      '<radialGradient id="gradient" cx="0.2" cy="0.1" r="0.3" fx="0.2" fy="0.2" ' +
+        'gradientTransform="translate(1 0) rotate(90) scale(2)">' +
+        '<stop offset="0" stop-color="red" /></radialGradient>'
+    );
+    assert.deepEqual(
+      [
+        radial.center.x,
+        radial.center.y,
+        radial.focal.x,
+        radial.focal.y,
+        radial.radius,
+      ].map(round),
+      [0.8, 0.4, 0.6, 0.4, 0.6],
+      'gradientTransform moves, turns and scales a radial gradient.'
+    );
+  });
+
   QUnit.test('Two.subdivide', function (assert) {
     assert.expect(3);
     assert.done = assert.async(3);
