@@ -284,7 +284,7 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
 }
 
 function pointInPolygons(polygons, x, y) {
-  let inside = false;
+  let winding = 0;
 
   for (let i = 0; i < polygons.length; i++) {
     const polygon = polygons[i];
@@ -298,19 +298,24 @@ function pointInPolygons(polygons, x, y) {
       const v0 = polygon[lastIndex];
       const v1 = polygon[j];
 
-      const intersects =
-        v1.y > y !== v0.y > y &&
-        x < ((v0.x - v1.x) * (y - v1.y)) / (v0.y - v1.y || 1e-12) + v1.x;
+      lastIndex = j;
 
-      if (intersects) {
-        inside = !inside;
+      // Half-open y intervals skip horizontal edges and count shared vertices once.
+      if ((v0.y > y) === (v1.y > y)) {
+        continue;
       }
 
-      lastIndex = j;
+      // The cross product selects crossings to the right of the point.
+      const cross = (v1.x - v0.x) * (y - v0.y) - (v1.y - v0.y) * (x - v0.x);
+      if (v1.y > y && cross > 0) {
+        winding++;
+      } else if (v0.y > y && cross < 0) {
+        winding--;
+      }
     }
   }
 
-  return inside;
+  return winding !== 0;
 }
 
 function distanceToSegmentSquared(x, y, a, b) {
