@@ -6,6 +6,28 @@ import {
 
 QUnit.module('Hit Geometry');
 
+QUnit.test('A single polygon can wind around a point twice', function (assert) {
+  var square = [
+    { x: 0, y: 0 }, { x: 100, y: 0 },
+    { x: 100, y: 100 }, { x: 0, y: 100 }, { x: 0, y: 0 },
+  ];
+  assert.ok(pointInPolygons([square.concat(square)], 50, 50),
+    'Tracing the square twice keeps its center filled.');
+  assert.notOk(pointInPolygons([square.concat(square.slice().reverse())], 50, 50),
+    'Retracing the square in reverse cancels its winding.');
+  assert.notOk(pointInPolygons([square], -10, 0),
+    'A ray along a horizontal edge stays outside the square.');
+});
+
+QUnit.test('A ray through a polygon vertex counts each crossing once', function (assert) {
+  var triangle = [
+    { x: 0, y: 0 }, { x: 100, y: 50 }, { x: 0, y: 100 },
+  ];
+  assert.ok(pointInPolygons([triangle], 50, 50), 'The ray crosses the tip.');
+  assert.notOk(pointInPolygons([triangle], -10, 50), 'The two crossings cancel.');
+  assert.notOk(pointInPolygons([triangle], -10, 0), 'A tangent leaves the winding unchanged.');
+});
+
 QUnit.test('Cubic hit geometry supports absolute and relative controls', function (assert) {
   [true, false].forEach(function (relative) {
     var path = {
