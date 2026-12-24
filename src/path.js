@@ -25,12 +25,11 @@ import { Matrix } from './matrix.js';
 
 import {
   buildPathHitParts,
-  pointInPolygons,
+  fillContains,
   distanceToSegments,
   hasVisibleFill,
   hasVisibleStroke,
-  getBoundsPadding,
-  ROUNDING,
+  MAX_ROUNDING,
 } from './utils/hit-test.js';
 import {
   clearHandleComponent,
@@ -877,18 +876,13 @@ export class Path extends Shape {
 
     const rect = this.getBoundingClientRect();
 
-    if (!rect) {
-      return false;
-    }
-
-    const padding = getBoundsPadding(rect, tolerance);
-
-    if (
+    const isOutside = (padding) =>
       x < rect.left - padding ||
       x > rect.right + padding ||
       y < rect.top - padding ||
-      y > rect.bottom + padding
-    ) {
+      y > rect.bottom + padding;
+
+    if (!rect || isOutside(tolerance + MAX_ROUNDING)) {
       return false;
     }
 
@@ -914,19 +908,13 @@ export class Path extends Shape {
     const { polygons, segments } = buildPathHitParts(this, precision);
 
     if (fillTest && polygons.length > 0) {
-      const rounding =
-        ROUNDING *
-        (1 +
-          Math.abs(localX) +
-          Math.abs(localY) +
-          Math.abs(e[2]) +
-          Math.abs(e[5]));
-      if (pointInPolygons(polygons, localX, localY, rounding)) {
+      if (fillContains(polygons, matrix, px, py)) {
         return true;
       }
     }
 
-    if (strokeTest && segments.length > 0) {
+    // Only the fill allows for rounding.
+    if (strokeTest && segments.length > 0 && !isOutside(tolerance)) {
       const linewidth = typeof this.linewidth === 'number' ? this.linewidth : 0;
       if (linewidth > 0) {
         const distance = distanceToSegments(segments, localX, localY);

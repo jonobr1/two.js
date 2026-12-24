@@ -254,6 +254,65 @@ QUnit.test('Path.contains accepts transformed fill boundaries', function (assert
     var s = Math.sin(0.6) * 0.7;
     return [(x * c - y * s + 33.3) * 1.3 + 2100.4, (x * s + y * c + 12.1) * 1.3 + 957.7];
   });
+
+  path.rotation = 0;
+  path.scale = new Two.Vector(0.05, 20);
+  check('Stretched', function (x, y) {
+    return [(x * 0.05 + 33.3) * 1.3 + 2100.4, (y * 20 + 12.1) * 1.3 + 957.7];
+  });
+});
+
+QUnit.test('Path.contains rejects points off the fill at any coordinate size', function (assert) {
+  // Moves a triangle from its own coordinates to a right triangle with 100px
+  // legs and its corner at (corner, corner).
+  function check(label, offset, scale, corner) {
+    var leg = 100 / scale;
+    var path = createFilledPath([
+      ['M', offset, offset], ['L', offset + leg, offset], ['L', offset, offset + leg],
+    ]);
+    var group = new Two.Group(path);
+    path.scale = scale;
+    path.position.set(corner - offset * scale, corner - offset * scale);
+
+    [
+      [20, 20, true], [50, 50, true], [100, 0, true],
+      [50.1, 50.1, false], [90, 90, false], [100.1, 0, false],
+    ].forEach(function (point) {
+      var x = corner + point[0];
+      var y = corner + point[1];
+      var message = label + ' at ' + point[0] + ',' + point[1];
+      assert.strictEqual(path.contains(x, y), point[2], message);
+      assert.strictEqual(group.getShapesAtPoint(x, y).length, point[2] ? 1 : 0, message + ' (query)');
+    });
+  }
+
+  check('Recentered from 1e8', 1e8, 1, 0);
+  check('Recentered from 1e6', 1e6, 1, 0);
+  check('Recentered from 1e8 and scaled', 1e8, 1.5, 160);
+  check('Recentered from 2e4 and scaled', 2e4, 0.7, 0);
+  check('Scaled up from 1e-6', 0, 1e8, 0);
+  check('Placed at 1e6', 0, 1, 1e6);
+});
+
+QUnit.test('Path.contains measures strokes around a scaled fill', function (assert) {
+  var path = createFilledPath([
+    ['M', 0, 0], ['L', 100, 0], ['L', 100, 100], ['L', 0, 100], ['Z', 0, 0],
+  ]);
+  path.stroke = 'red';
+  path.linewidth = 10;
+  path.scale = 2;
+
+  assert.ok(path.contains(209, 100), 'On the stroke, outside the fill');
+  assert.notOk(path.contains(211, 100), 'Outside the stroke');
+  assert.ok(path.contains(215, 100, { tolerance: 5 }), 'Within the tolerance');
+  assert.notOk(path.contains(215.005, 100, { tolerance: 5 }), 'Just past the tolerance');
+
+  var thin = createFilledPath([['M', 0, 0], ['L', 1e8, 0], ['L', 1e8, 1e8], ['L', 0, 1e8]]);
+  thin.stroke = 'red';
+  thin.linewidth = 1;
+  thin.scale = 1e-6;
+  thin.position.set(33.3, 12.1);
+  assert.ok(thin.contains(133.3, 62.1), 'Fill edge under a very thin stroke');
 });
 
 QUnit.test('Path.contains fills open subpaths', function (assert) {

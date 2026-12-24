@@ -6,9 +6,11 @@ import { mod, TWO_PI } from './math.js';
 const TRANSPARENT_REGEX = /^(?:none|transparent)$/i;
 const DEFAULT_PRECISION = 8;
 const EPSILON = Number.EPSILON;
-// World matrices store 32-bit floats, so a point on an edge can land a few
-// rounding steps off it. Multiply by the size of the coordinates involved.
-const ROUNDING = Math.pow(2, -21);
+// World matrices store 32-bit floats, so a point on an edge can land slightly
+// off it. Allow for 32 rounding steps of 2^-24, relative to the coordinates,
+// but never for more than a hundredth of a pixel.
+const ROUNDING = Math.pow(2, -19);
+const MAX_ROUNDING = 0.01;
 
 function createPoint(x, y) {
   return { x, y };
@@ -320,6 +322,24 @@ function pointInPolygons(polygons, x, y, tolerance = 0) {
   return winding !== 0;
 }
 
+// Compares in world pixels, the unit of the rounding allowance.
+function fillContains(polygons, matrix, x, y) {
+  const e = matrix.elements;
+  const size = 1 + Math.abs(x) + Math.abs(y) + Math.abs(e[2]) + Math.abs(e[5]);
+  const rounding = Math.min(size * ROUNDING, MAX_ROUNDING);
+  // Stroke segments share these points and stay local, so project copies.
+  const projected = polygons.map((polygon) =>
+    polygon.map((pt) =>
+      createPoint(
+        e[0] * pt.x + e[1] * pt.y + e[2],
+        e[3] * pt.x + e[4] * pt.y + e[5]
+      )
+    )
+  );
+
+  return pointInPolygons(projected, x, y, rounding);
+}
+
 function distanceToSegmentSquared(x, y, a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -404,22 +424,13 @@ function hasVisibleStroke(shape, override) {
   return true;
 }
 
-function getBoundsPadding(rect, tolerance) {
-  const size = Math.max(
-    Math.abs(rect.left),
-    Math.abs(rect.right),
-    Math.abs(rect.top),
-    Math.abs(rect.bottom)
-  );
-  return tolerance + size * ROUNDING;
-}
-
 function boundsContains(rect, x, y, tolerance = 0) {
   if (!rect) {
     return false;
   }
 
-  const padding = getBoundsPadding(rect, tolerance);
+  // Only a first pass, so let through every point Shape#contains may accept.
+  const padding = tolerance + MAX_ROUNDING;
   const left = rect.left - padding;
   const right = rect.right + padding;
   const top = rect.top - padding;
@@ -431,10 +442,10 @@ function boundsContains(rect, x, y, tolerance = 0) {
 export {
   buildPathHitParts,
   pointInPolygons,
+  fillContains,
   distanceToSegments,
   hasVisibleFill,
   hasVisibleStroke,
   boundsContains,
-  getBoundsPadding,
-  ROUNDING,
+  MAX_ROUNDING,
 };
