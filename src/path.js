@@ -29,6 +29,8 @@ import {
   distanceToSegments,
   hasVisibleFill,
   hasVisibleStroke,
+  getBoundsPadding,
+  ROUNDING,
 } from './utils/hit-test.js';
 import {
   clearHandleComponent,
@@ -875,12 +877,17 @@ export class Path extends Shape {
 
     const rect = this.getBoundingClientRect();
 
+    if (!rect) {
+      return false;
+    }
+
+    const padding = getBoundsPadding(rect, tolerance);
+
     if (
-      !rect ||
-      x < rect.left - tolerance ||
-      x > rect.right + tolerance ||
-      y < rect.top - tolerance ||
-      y > rect.bottom + tolerance
+      x < rect.left - padding ||
+      x > rect.right + padding ||
+      y < rect.top - padding ||
+      y > rect.bottom + padding
     ) {
       return false;
     }
@@ -907,7 +914,14 @@ export class Path extends Shape {
     const { polygons, segments } = buildPathHitParts(this, precision);
 
     if (fillTest && polygons.length > 0) {
-      if (pointInPolygons(polygons, localX, localY)) {
+      const rounding =
+        ROUNDING *
+        (1 +
+          Math.abs(localX) +
+          Math.abs(localY) +
+          Math.abs(e[2]) +
+          Math.abs(e[5]));
+      if (pointInPolygons(polygons, localX, localY, rounding)) {
         return true;
       }
     }

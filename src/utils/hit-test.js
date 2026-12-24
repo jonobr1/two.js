@@ -6,6 +6,9 @@ import { mod, TWO_PI } from './math.js';
 const TRANSPARENT_REGEX = /^(?:none|transparent)$/i;
 const DEFAULT_PRECISION = 8;
 const EPSILON = Number.EPSILON;
+// World matrices store 32-bit floats, so a point on an edge can land a few
+// rounding steps off it. Multiply by the size of the coordinates involved.
+const ROUNDING = Math.pow(2, -21);
 
 function createPoint(x, y) {
   return { x, y };
@@ -157,29 +160,21 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
   let lastPoint = null;
   let prevVertex = null;
 
-  const closePolygon = (forceClose = false) => {
+  const closePolygon = (forceClose) => {
     if (!currentPolygon) {
       return;
     }
 
-    if (
-      forceClose &&
-      firstPoint &&
-      lastPoint &&
-      !pointsEqual(firstPoint, lastPoint)
-    ) {
-      const closingPoint = createPoint(firstPoint.x, firstPoint.y);
-      segments.push({ a: lastPoint, b: closingPoint });
-      currentPolygon.push(closingPoint);
-      lastPoint = closingPoint;
+    if (forceClose && !pointsEqual(firstPoint, lastPoint)) {
+      segments.push({
+        a: lastPoint,
+        b: createPoint(firstPoint.x, firstPoint.y),
+      });
     }
 
-    if (
-      currentPolygon.length >= 3 &&
-      firstPoint &&
-      lastPoint &&
-      pointsEqual(firstPoint, lastPoint)
-    ) {
+    // Fills close open subpaths too. pointInPolygons joins the last point to
+    // the first, so the gap never becomes a stroke segment.
+    if (currentPolygon.length > 1) {
       polygons.push(currentPolygon);
     }
 
@@ -272,18 +267,13 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
     prevVertex = vertex;
   }
 
-  if (currentPolygon) {
-    const shouldForceClose =
-      !!path._closed ||
-      !!path.closed ||
-      (firstPoint && lastPoint && !pointsEqual(firstPoint, lastPoint));
-    closePolygon(shouldForceClose);
-  }
+  closePolygon(!!path._closed || !!path.closed);
 
   return { polygons, segments };
 }
 
-function pointInPolygons(polygons, x, y) {
+function pointInPolygons(polygons, x, y, tolerance = 0) {
+  const toleranceSquared = tolerance * tolerance;
   let winding = 0;
 
   for (let i = 0; i < polygons.length; i++) {
@@ -299,6 +289,18 @@ function pointInPolygons(polygons, x, y) {
       const v1 = polygon[j];
 
       lastIndex = j;
+
+      if (
+        y < Math.min(v0.y, v1.y) - tolerance ||
+        y > Math.max(v0.y, v1.y) + tolerance
+      ) {
+        continue;
+      }
+
+      // The outline belongs to the fill, whatever the winding beside it.
+      if (distanceToSegmentSquared(x, y, v0, v1) <= toleranceSquared) {
+        return true;
+      }
 
       // Half-open y intervals skip horizontal edges and count shared vertices once.
       if ((v0.y > y) === (v1.y > y)) {
@@ -402,15 +404,26 @@ function hasVisibleStroke(shape, override) {
   return true;
 }
 
+function getBoundsPadding(rect, tolerance) {
+  const size = Math.max(
+    Math.abs(rect.left),
+    Math.abs(rect.right),
+    Math.abs(rect.top),
+    Math.abs(rect.bottom)
+  );
+  return tolerance + size * ROUNDING;
+}
+
 function boundsContains(rect, x, y, tolerance = 0) {
   if (!rect) {
     return false;
   }
 
-  const left = rect.left - tolerance;
-  const right = rect.right + tolerance;
-  const top = rect.top - tolerance;
-  const bottom = rect.bottom + tolerance;
+  const padding = getBoundsPadding(rect, tolerance);
+  const left = rect.left - padding;
+  const right = rect.right + padding;
+  const top = rect.top - padding;
+  const bottom = rect.bottom + padding;
 
   return x >= left && x <= right && y >= top && y <= bottom;
 }
@@ -422,4 +435,6 @@ export {
   hasVisibleFill,
   hasVisibleStroke,
   boundsContains,
+  getBoundsPadding,
+  ROUNDING,
 };

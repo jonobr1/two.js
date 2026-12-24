@@ -1,5 +1,14 @@
 QUnit.module('Hit Testing');
 
+function createFilledPath(commands) {
+  var path = new Two.Path(commands.map(function (command) {
+    return new Two.Anchor(command[1], command[2], 0, 0, 0, 0, command[0]);
+  }), false, false, true);
+  path.fill = 'blue';
+  path.noStroke();
+  return path;
+}
+
 QUnit.test('Hit query results belong to the caller', function (assert) {
   var group = new Two.Group();
   var a = new Two.Rectangle(10, 10, 10, 10);
@@ -180,6 +189,102 @@ QUnit.test('Path.contains uses nonzero winding for nested contours', function (a
   check('counterclockwise', 'counterclockwise', true);
   check('clockwise', 'counterclockwise', false);
   check('counterclockwise', 'clockwise', false);
+});
+
+QUnit.test('Path.contains accepts points on the fill boundary', function (assert) {
+  var path = createFilledPath([
+    ['M', 0, 0], ['L', 100, 0], ['L', 100, 100], ['L', 0, 100], ['Z', 0, 0],
+    ['M', 25, 25], ['L', 25, 75], ['L', 75, 75], ['L', 75, 25], ['Z', 25, 25],
+  ]);
+
+  [
+    [0, 50], [100, 50], [50, 0], [50, 100], [0, 0], [100, 0], [100, 100], [0, 100],
+  ].forEach(function (point) {
+    assert.ok(path.contains(point[0], point[1]), 'Outer edge at ' + point);
+  });
+  [[25, 50], [75, 50], [50, 25], [50, 75], [25, 25], [75, 75]].forEach(function (point) {
+    assert.ok(path.contains(point[0], point[1]), 'Hole edge at ' + point);
+  });
+  [[-0.01, 50], [100.01, 50], [50, -0.01], [50, 100.01], [25.01, 50], [50, 74.99]].forEach(
+    function (point) {
+      assert.notOk(path.contains(point[0], point[1]), 'Just off the fill at ' + point);
+    }
+  );
+
+  assert.notOk(path.contains(103, 50, { tolerance: 5 }), 'Tolerance does not grow the fill.');
+
+  var triangle = createFilledPath([['M', -70, -30], ['L', 70 / 3, 10], ['L', -50, 80]]);
+  assert.ok(triangle.contains(0, 0), 'Diagonal edge through the origin');
+});
+
+QUnit.test('Path.contains accepts transformed fill boundaries', function (assert) {
+  var path = createFilledPath([
+    ['M', -50, -50], ['L', 50, -50], ['L', 50, 50], ['L', -50, 50], ['Z', -50, -50],
+  ]);
+  var group = new Two.Group();
+  var root = new Two.Group();
+  group.add(path);
+  root.add(group);
+
+  function check(label, project) {
+    [[-50, 10], [50, 10], [10, -50], [10, 50]].forEach(function (point) {
+      var on = project(point[0], point[1]);
+      var off = project(point[0] * 1.01, point[1] * 1.01);
+      assert.ok(path.contains(on[0], on[1]), label + ' edge at ' + point);
+      assert.strictEqual(root.getShapesAtPoint(on[0], on[1]).length, 1, label + ' query at ' + point);
+      assert.notOk(path.contains(off[0], off[1]), label + ' outside of ' + point);
+    });
+  }
+
+  path.position.set(33.3, 12.1);
+  check('Moved', function (x, y) {
+    return [x + 33.3, y + 12.1];
+  });
+
+  path.scale = 0.7;
+  check('Scaled', function (x, y) {
+    return [x * 0.7 + 33.3, y * 0.7 + 12.1];
+  });
+
+  path.rotation = 0.6;
+  group.position.set(2100.4, 957.7);
+  group.scale = 1.3;
+  check('Nested and rotated', function (x, y) {
+    var c = Math.cos(0.6) * 0.7;
+    var s = Math.sin(0.6) * 0.7;
+    return [(x * c - y * s + 33.3) * 1.3 + 2100.4, (x * s + y * c + 12.1) * 1.3 + 957.7];
+  });
+});
+
+QUnit.test('Path.contains fills open subpaths', function (assert) {
+  var ring = createFilledPath([
+    ['M', 0, 0], ['L', 100, 0], ['L', 100, 100], ['L', 0, 100],
+    ['M', 25, 25], ['L', 25, 75], ['L', 75, 75], ['L', 75, 25],
+  ]);
+  assert.ok(ring.contains(10, 10), 'The ring is filled.');
+  assert.notOk(ring.contains(50, 50), 'The hole is empty.');
+  assert.ok(ring.contains(0, 50), 'The implicit outer edge is inside.');
+  assert.ok(ring.contains(50, 25), 'The implicit hole edge is inside.');
+
+  var square = createFilledPath([
+    ['M', 0, 0], ['L', 100, 0], ['L', 100, 100], ['L', 0, 100], ['M', 200, 200],
+  ]);
+  assert.ok(square.contains(50, 50), 'A trailing move keeps the square filled.');
+  assert.notOk(square.contains(150, 150), 'A trailing move does not fill the bounds.');
+
+  var line = createFilledPath([['M', 0, 0], ['L', 100, 100], ['M', 200, 200]]);
+  assert.notOk(line.contains(20, 80), 'A two-point subpath does not fill the bounds.');
+
+  ring.noFill();
+  ring.stroke = 'red';
+  ring.linewidth = 2;
+  assert.ok(ring.contains(100, 50), 'The outer stroke is hit.');
+  assert.ok(ring.contains(50, 75), 'The inner stroke is hit.');
+  assert.notOk(ring.contains(0, 50), 'The gap of the first subpath has no stroke.');
+  assert.notOk(ring.contains(50, 25), 'The gap of the last subpath has no stroke.');
+  ring.closed = true;
+  assert.ok(ring.contains(50, 25), 'Closing the path strokes the last gap.');
+  assert.notOk(ring.contains(0, 50), 'Closing the path leaves the first gap open.');
 });
 
 QUnit.test('Two#getShapesAtPoint respects options', function (assert) {
