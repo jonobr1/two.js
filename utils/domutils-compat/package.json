@@ -1,0 +1,10 @@
+{
+  "name": "@two.js/domutils-compat",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "dependencies": {
+    "domhandler": "^5.0.3",
+    "domutils-v4": "npm:domutils@^4.1.2"
+  }
+}

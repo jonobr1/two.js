@@ -22,9 +22,7 @@ jobs:
           node-version-file: '.nvmrc'
           registry-url: 'https://registry.npmjs.org'
 
-      # Ensure npm 11.5.1 or later is installed
-      - name: Update npm
-        run: npm install -g npm@11.5.1
+      # The Node release pinned in .nvmrc includes npm with trusted publishing support.
       - run: npm ci
       - run: npm run build
 
