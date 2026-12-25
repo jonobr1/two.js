@@ -2241,6 +2241,153 @@ QUnit.test('Two.Path closed beginning / ending trims', function (assert) {
   );
 });
 
+QUnit.test('Two.Path.compound preserves a flattened semicircle', function (assert) {
+  var start = new Two.Anchor(-10, 0, 0, 0, 0, 0, 'M');
+  var end = new Two.Anchor(10, 0, 0, 0, 0, 0, 'A');
+  end.rx = end.ry = 10;
+  end.xAxisRotation = end.largeArcFlag = 0;
+  end.sweepFlag = 1;
+  var path = new Two.Path([start, end], false, false, true);
+  path.scale = new Two.Vector(0, 1);
+  var result = Two.Path.compound(path);
+  assert.equal(result.length, 20);
+  assert.deepEqual(
+    result.vertices.map(function (v) {
+      return [v.command, v.x, v.y];
+    }),
+    [
+      ['M', 0, 0],
+      ['L', 0, -10],
+      ['L', 0, 0]
+    ]
+  );
+
+  end.set(0, -10);
+  result = Two.Path.compound(path);
+  assert.equal(result.vertices[1].command, 'L', 'Avoid a zero-radius arc.');
+  assert.equal(result.length, 10);
+
+  end.set(start.x, start.y);
+  end.sweepFlag = 0;
+  result = Two.Path.compound(path);
+  assert.equal(result.length, 0, 'Coincident source endpoints omit the arc.');
+
+  end.set(start.x + 1e-7, start.y);
+  end.largeArcFlag = 1;
+  result = Two.Path.compound(path);
+  assert.ok(
+    Math.abs(result.length - 40) < 1e-6,
+    'Distinct endpoints can trace a nearly complete circle.'
+  );
+
+  path.scale = 1;
+  end.set(10, 0);
+  end.ry = 0;
+  result = Two.Path.compound(path);
+  assert.equal(result.vertices[1].command, 'L', 'A zero radius gives a line.');
+  assert.equal(result.length, 20);
+});
+
+QUnit.test('Two.Path.compound preserves turns after nested rotations', function (assert) {
+  var start = new Two.Anchor(-100, 0);
+  var end = new Two.Anchor(100, 0);
+  end.command = 'A';
+  end.rx = end.ry = 100;
+  end.sweepFlag = 1;
+  var arc = new Two.Path([start, end], false, false, true);
+  var group = new Two.Group();
+  group.add(arc);
+  group.scale = new Two.Vector(0, 1);
+  group.rotation = arc.rotation = Math.PI / 6;
+  var result = Two.Path.compound(arc);
+  assert.deepEqual(
+    result.vertices.map(function (v) {
+      return v.command;
+    }),
+    ['M', 'L', 'L']
+  );
+  assert.ok(Math.abs(result.length - 200) < 0.001);
+});
+
+QUnit.test('Two.Path.compound ignores the signs of arc radii', function (assert) {
+  var start = new Two.Anchor(-100, 0);
+  var end = new Two.Anchor(100, 0);
+  end.command = 'A';
+  end.rx = end.ry = 100;
+  end.sweepFlag = 1;
+  var arc = new Two.Path([start, end], false, false, true);
+  arc.scale = 2;
+  var positive = Two.Path.compound(arc).vertices[1];
+  end.rx = -100;
+  var negative = Two.Path.compound(arc).vertices[1];
+  assert.equal(negative.sweepFlag, 1);
+  assert.deepEqual(negative.toObject(), positive.toObject());
+});
+
+QUnit.test('Two.Path.compound projects independent subpaths', function (assert) {
+  var circle = new Two.Circle(5, 6, 5);
+  var line = new Two.Line(2, 3, 5, 7);
+  var inner = new Two.Group();
+  var outer = new Two.Group();
+  outer.add(inner);
+  inner.add(line);
+  outer.position.set(4, 3);
+  inner.position.set(5, -1);
+  line.scale = 2;
+
+  var result = Two.Path.compound(circle, new Two.Path(), line);
+  result._update();
+  assert.notOk(result.automatic);
+  assert.notOk(result.closed);
+  assert.equal(
+    result._renderer.vertices
+      .map(function (v) {
+        return v.command;
+      })
+      .join(''),
+    'MCCCCZML',
+    'Close the circle with its fourth Bezier, then move to the open line.'
+  );
+  assert.ok(
+    Math.abs(result.length - circle.length - 10) < 1e-6,
+    'No segment between the two shapes and no double-counted closing edge.'
+  );
+  assert.equal(result.vertices[6].x, 13);
+  assert.equal(result.vertices[6].y, 8);
+  assert.equal(result.vertices[7].x, 19);
+  assert.equal(result.vertices[7].y, 16);
+  result.vertices[0].controls.right.clear();
+  result.vertices[6].x = 100;
+  assert.notEqual(circle.vertices[0].controls.right.y, 0);
+  assert.equal(line.vertices[0].x, 2);
+  assert.equal(Two.Path.compound().vertices.length, 0);
+});
+
+QUnit.test('Two.Path.compound projects handles and arcs', function (assert) {
+  var move = new Two.Anchor(1, 2, 0, 0, 3, 4, Two.Commands.move);
+  var curve = new Two.Anchor(5, 6, 7, 8, 0, 0, Two.Commands.curve);
+  curve.relative = false;
+  var arc = new Two.Anchor(9, 10, 0, 0, 0, 0, Two.Commands.arc);
+  arc.rx = 4;
+  arc.ry = 2;
+  arc.sweepFlag = 1;
+  var close = new Two.Anchor(9, 10, 0, 0, 0, 0, Two.Commands.close);
+  var source = new Two.Path([move, curve, arc, close], true, false, true);
+  source.position.set(10, 20);
+  source.scale = new Two.Vector(-2, 3);
+
+  var result = Two.Path.compound(source);
+  assert.equal(result.vertices.length, 4, 'Keep an explicit close only once.');
+  assert.equal(result.vertices[0].controls.right.x, -6);
+  assert.equal(result.vertices[0].controls.right.y, 12);
+  assert.equal(result.vertices[1].controls.left.x, -4);
+  assert.equal(result.vertices[1].controls.left.y, 44);
+  assert.equal(result.vertices[2].rx, 8);
+  assert.equal(result.vertices[2].ry, 6);
+  assert.equal(result.vertices[2].sweepFlag, 0, 'Reflection reverses the arc.');
+  assert.equal(arc.sweepFlag, 1);
+});
+
 QUnit.test('Two.Path compound explicit close length', function (assert) {
   assert.expect(7);
 

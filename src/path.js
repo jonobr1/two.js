@@ -24,6 +24,7 @@ import { Anchor } from './anchor.js';
 import { Matrix } from './matrix.js';
 
 import {
+  getArcParameters,
   buildPathHitParts,
   pointInPolygons,
   distanceToSegments,
@@ -31,6 +32,7 @@ import {
   hasVisibleStroke,
 } from './utils/hit-test.js';
 import {
+  projectAnchor,
   clearHandleComponent,
   setHandleComponent,
   inheritRelative,
@@ -60,6 +62,56 @@ function scaleControl(anchor, side, amount) {
     control.multiplyScalar(amount);
   } else {
     control.lerp(anchor, 1 - amount);
+  }
+}
+
+function isSingular(matrix) {
+  const e = matrix.elements;
+  return e[0] * e[4] === e[1] * e[3];
+}
+
+function flattensPath(shape) {
+  const { _matrix, _scale } = shape;
+  if (!_matrix.manual && _scale instanceof Vector) {
+    return _scale.x === 0 || _scale.y === 0;
+  }
+  return isSingular(_matrix);
+}
+
+function appendArcTurns(vertices, previous, vertex, matrix) {
+  // Coincident source endpoints omit the arc. Distinct endpoints can
+  // project onto the same point while the arc between them still turns.
+  if (previous.x === vertex.x && previous.y === vertex.y) {
+    return;
+  }
+
+  const { cx, cy, rx, ry, xAxisRotation, startAngle, angleDelta } =
+    getArcParameters(previous, vertex);
+  const cos = Math.cos(xAxisRotation);
+  const sin = Math.sin(xAxisRotation);
+  const [a, b] = matrix.multiply(rx * cos, rx * sin, 0);
+  const [c, d] = matrix.multiply(-ry * sin, ry * cos, 0);
+  if (!(a || b || c || d)) {
+    return;
+  }
+
+  // Both coordinates turn together in a rank-one projection. Use the
+  // larger amplitude so rounding near a constant axis has less effect.
+  const [x, y] = matrix.multiply(cx, cy);
+  const turn = a * a + c * c >= b * b + d * d
+    ? Math.atan2(c, a)
+    : Math.atan2(d, b);
+  // For a nearly complete arc the angle between its endpoint vectors
+  // can round to zero. Its large-arc flag still requires a full turn.
+  const span = Math.abs(angleDelta) || (vertex.largeArcFlag ? 2 * Math.PI : 0);
+  const sign = vertex.sweepFlag ? 1 : -1;
+  const offset = mod(sign * (turn - startAngle), Math.PI);
+  for (let t = offset; t < span; t += Math.PI) {
+    if (t === 0) continue;
+    const theta = startAngle + sign * t;
+    const px = x + a * Math.cos(theta) + c * Math.sin(theta);
+    const py = y + b * Math.cos(theta) + d * Math.sin(theta);
+    vertices.push(new Anchor(px, py, 0, 0, 0, 0, Commands.line));
   }
 }
 
@@ -462,6 +514,66 @@ export class Path extends Shape {
   static Utils = {
     getCurveLength,
   };
+
+  /**
+   * @name Two.Path.compound
+   * @function
+   * @param {...Two.Path} paths - Paths to combine in drawing order.
+   * @returns {Two.Path} A new manual path with independent subpaths.
+   * @description Copy the full geometry of each path into world coordinates.
+   * Styles and beginning / ending trims are not copied.
+   */
+  static compound(...paths) {
+    const vertices = [];
+
+    for (const path of paths) {
+      // Float32 composition can round a singular matrix to full rank.
+      // Check the factors too, so thin but invertible arcs stay arcs.
+      let flattened = false;
+      // Refresh ancestors even for primitives that don't forward _update(true).
+      for (let p = path.parent; p && p._matrix; p = p.parent) {
+        Shape.prototype._update.call(p);
+        flattened = flattened || flattensPath(p);
+      }
+      path._update();
+      const matrix = path.worldMatrix;
+      flattened = flattened || flattensPath(path) || isSingular(matrix);
+      let start, last, previous, first;
+
+      for (const vertex of path.vertices) {
+        last = projectAnchor(vertex, matrix);
+        if (!start || last.command === Commands.move) {
+          last.command = Commands.move;
+          start = last;
+          first = vertex;
+        } else if (last.command === Commands.arc) {
+          if (!vertex.rx || !vertex.ry) {
+            last.command = Commands.line;
+          } else if (flattened) {
+            appendArcTurns(vertices, previous, vertex, matrix);
+            last.command = Commands.line;
+          }
+        }
+        previous = last.command === Commands.close ? first : vertex;
+        vertices.push(last);
+      }
+
+      if (path.closed && last && last.command !== Commands.close) {
+        // A global closed flag can only close the final subpath. Materialize
+        // each implicit closing curve before Z, just as the renderers do.
+        if (last.command === Commands.curve) {
+          last = start.clone();
+          last.command = Commands.curve;
+          clearHandleComponent(last, 'right');
+          clearHandleComponent(start, 'left');
+          vertices.push(last);
+        }
+        vertices.push(new Anchor(last.x, last.y, 0, 0, 0, 0, Commands.close));
+      }
+    }
+
+    return new Path(vertices, false, false, true);
+  }
 
   /**
    * @name Two.Path.fromObject

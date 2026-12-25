@@ -114,6 +114,7 @@ path = new Two.Points([new Two.Anchor(-2, 0), new Two.Anchor(2, 0)]);
 group.add(path);
 
 path = new Two.Path([new Two.Anchor(-1, 0), new Two.Anchor(1, 0)]);
+group.add(Two.Path.compound(path, new Two.Circle(3, 3, 10)));
 path.closed = false;
 path.automatic = true;
 

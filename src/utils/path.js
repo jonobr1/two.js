@@ -6,6 +6,47 @@ import { Anchor } from '../anchor.js';
 
 const EPSILON = Number.EPSILON;
 
+function projectAnchor(vertex, matrix) {
+  const copy = new Anchor().copy(vertex);
+  const [x, y] = matrix.multiply(vertex.x, vertex.y);
+  copy.set(x, y);
+  for (const handle of [copy.controls.left, copy.controls.right]) {
+    // A relative handle is a direction, so translation must not affect it.
+    const [hx, hy] = matrix.multiply(handle.x, handle.y, copy.relative ? 0 : 1);
+    handle.set(hx, hy);
+  }
+
+  if (copy.command === Commands.arc) {
+    const e = matrix.elements;
+    copy.rx = Math.abs(vertex.rx);
+    copy.ry = Math.abs(vertex.ry);
+    if (e[0] === 1 && e[1] === 0 && e[3] === 0 && e[4] === 1) {
+      return copy;
+    }
+
+    // Transform the ellipse axes, then find the principal axes of their
+    // image. This also handles skew and non-uniform scale on rotated arcs.
+    const angle = (vertex.xAxisRotation * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const [a, b] = matrix.multiply(copy.rx * cos, copy.rx * sin, 0);
+    const [c, d] = matrix.multiply(-copy.ry * sin, copy.ry * cos, 0);
+    const xx = a * a + c * c;
+    const yy = b * b + d * d;
+    const xy = a * b + c * d;
+    const det = a * d - b * c;
+    const diff = Math.hypot(xx - yy, 2 * xy);
+    copy.rx = Math.sqrt((xx + yy + diff) / 2);
+    copy.ry = copy.rx ? Math.abs(det) / copy.rx : 0;
+    copy.xAxisRotation = (Math.atan2(2 * xy, xx - yy) * 90) / Math.PI;
+    if (det < 0) {
+      copy.sweepFlag = 1 - vertex.sweepFlag;
+    }
+  }
+
+  return copy;
+}
+
 function isRelativeAnchor(anchor) {
   return !(typeof anchor.relative === 'boolean') || !!anchor.relative;
 }
@@ -329,6 +370,7 @@ function applyLocalSmooth(vertices, from, to, closed, loop, options) {
 }
 
 export {
+  projectAnchor,
   isRelativeAnchor,
   setHandleComponent,
   clearHandleComponent,
