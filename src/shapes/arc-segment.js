@@ -201,10 +201,14 @@ export class ArcSegment extends Path {
       const punctured = ir > 0;
 
       const vertices = this.vertices;
-      let length = punctured ? vertices.length / 2 : vertices.length;
+      // A ring shares its vertices between both arcs. The outer one gets the
+      // extra vertex when their amount is odd.
+      let length = punctured
+        ? Math.ceil(vertices.length / 2)
+        : vertices.length;
       let command,
         id = 0;
-      let i, last, pct, v, theta, step, x, y, amp;
+      let i, last, pct, v, theta, x, y, amp;
 
       if (connected) {
         length--;
@@ -215,11 +219,13 @@ export class ArcSegment extends Path {
       /**
        * Outer Circle
        */
-      for (i = 0, last = length - 1; i < length; i++) {
-        pct = i / last;
+      last = length - 1;
+      amp = or * getHandleRatio(sweep, last);
+
+      for (i = 0; i < length; i++) {
+        pct = last > 0 ? i / last : 0;
         v = vertices[id];
-        theta = pct * (ea - sa) + sa;
-        step = (ea - sa) / length;
+        theta = pct * sweep + sa;
 
         x = or * Math.cos(theta);
         y = or * Math.sin(theta);
@@ -238,18 +244,13 @@ export class ArcSegment extends Path {
         v.controls.left.clear();
         v.controls.right.clear();
 
-        if (v.command === Commands.curve) {
-          amp = (or * step) / Math.PI;
+        if (i > 0) {
           v.controls.left.x = amp * Math.cos(theta - HALF_PI);
           v.controls.left.y = amp * Math.sin(theta - HALF_PI);
+        }
+        if (i < last) {
           v.controls.right.x = amp * Math.cos(theta + HALF_PI);
           v.controls.right.y = amp * Math.sin(theta + HALF_PI);
-          if (i === 1) {
-            v.controls.left.multiplyScalar(2);
-          }
-          if (i === last) {
-            v.controls.right.multiplyScalar(2);
-          }
         }
 
         id++;
@@ -260,21 +261,23 @@ export class ArcSegment extends Path {
         if (connected) {
           vertices[id].copy(subpathStart);
           vertices[id].command = Commands.close;
+          vertices[id].controls.left.clear();
+          vertices[id].controls.right.clear();
           id++;
           subpathStart = vertices[id];
-        } else {
-          length--;
-          last = length - 1;
         }
 
         /**
          * Inner Circle
          */
+        length = Math.floor(vertices.length / 2) - 1;
+        last = length - 1;
+        amp = ir * getHandleRatio(sweep, last);
+
         for (i = 0; i < length; i++) {
-          pct = i / last;
+          pct = last > 0 ? i / last : 0;
           v = vertices[id];
-          theta = (1 - pct) * (ea - sa) + sa;
-          step = (ea - sa) / length;
+          theta = (1 - pct) * sweep + sa;
 
           x = ir * Math.cos(theta);
           y = ir * Math.sin(theta);
@@ -289,18 +292,13 @@ export class ArcSegment extends Path {
           v.controls.left.clear();
           v.controls.right.clear();
 
-          if (v.command === Commands.curve) {
-            amp = (ir * step) / Math.PI;
+          if (i > 0) {
             v.controls.left.x = amp * Math.cos(theta + HALF_PI);
             v.controls.left.y = amp * Math.sin(theta + HALF_PI);
+          }
+          if (i < last) {
             v.controls.right.x = amp * Math.cos(theta - HALF_PI);
             v.controls.right.y = amp * Math.sin(theta - HALF_PI);
-            if (i === 1) {
-              v.controls.left.multiplyScalar(2);
-            }
-            if (i === last) {
-              v.controls.right.multiplyScalar(2);
-            }
           }
 
           id++;
@@ -309,12 +307,16 @@ export class ArcSegment extends Path {
         vertices[id].command = Commands.line;
         vertices[id].x = 0;
         vertices[id].y = 0;
+        vertices[id].controls.left.clear();
+        vertices[id].controls.right.clear();
         id++;
       }
 
       // Close full turns at their own start so a ring has no radial seam.
       vertices[id].copy(subpathStart);
       vertices[id].command = connected ? Commands.close : Commands.line;
+      vertices[id].controls.left.clear();
+      vertices[id].controls.right.clear();
     }
 
     super._update.call(this);
@@ -396,6 +398,21 @@ export class ArcSegment extends Path {
 
     return object;
   }
+}
+
+/**
+ * @private
+ * @param {Number} sweep - The angle of the whole arc.
+ * @param {Number} amount - The number of curves the arc is made of.
+ * @returns {Number} Length of the handles that make each curve follow the arc, relative to its radius.
+ * @description A single curve can't follow more than half a turn, so its handles don't grow beyond that.
+ */
+function getHandleRatio(sweep, amount) {
+  if (amount <= 0) {
+    return 0;
+  }
+  const angle = Math.max(Math.min(sweep / amount, Math.PI), -Math.PI);
+  return (4 / 3) * Math.tan(angle / 4);
 }
 
 const proto = {
