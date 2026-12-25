@@ -9,6 +9,45 @@ A two-dimensional drawing api meant for modern browsers. It is renderer agnostic
 
 [Home](http://two.js.org/) • [Releases](https://github.com/jonobr1/two.js/releases) • [Examples](http://two.js.org/examples/) • [Documentation](https://two.js.org/docs/two/) • [Changelog](https://github.com/jonobr1/two.js/tree/dev/wiki/changelog) • [Help](https://github.com/jonobr1/two.js/issues/new/choose)
 
+## Usage
+Download the latest [minified library](https://raw.github.com/jonobr1/two.js/dev/build/two.min.js) and include it in your html.
+
+```html
+<script src="js/two.min.js"></script>
+```
+
+It can also be installed via [npm](https://www.npmjs.com/package/two.js), Node Package Manager:
+
+```js
+npm install --save two.js
+```
+Alternatively see [how to build the library yourself](https://github.com/jonobr1/two.js#custom-build).
+
+
+Here is boilerplate html in order to draw a spinning rectangle in two.js:
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <script src="js/two.min.js"></script>
+  </head>
+  <body>
+    <script>
+      var two = new Two({
+        fullscreen: true,
+        autostart: true
+      }).appendTo(document.body);
+      var rect = two.makeRectangle(two.width / 2, two.height / 2, 50 ,50);
+      two.bind('update', function() {
+        rect.rotation += 0.001;
+      });
+    </script>
+  </body>
+</html>
+```
+
 ## Using two.js with AI agents
 
 Paste this prompt into your coding agent, then describe what you want to make:
@@ -52,45 +91,6 @@ This is a complete animation. Save it as an `.html` file and open it in a browse
 ```
 
 Read the [documentation](https://two.js.org/docs/two/) and the [examples](https://two.js.org/examples/) for more. To change two.js itself, point your agent at [AGENTS.md](./AGENTS.md).
-
-## Usage
-Download the latest [minified library](https://raw.github.com/jonobr1/two.js/dev/build/two.min.js) and include it in your html.
-
-```html
-<script src="js/two.min.js"></script>
-```
-
-It can also be installed via [npm](https://www.npmjs.com/package/two.js), Node Package Manager:
-
-```js
-npm install --save two.js
-```
-Alternatively see [how to build the library yourself](https://github.com/jonobr1/two.js#custom-build).
-
-
-Here is boilerplate html in order to draw a spinning rectangle in two.js:
-
-```html
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <script src="js/two.min.js"></script>
-  </head>
-  <body>
-    <script>
-      var two = new Two({
-        fullscreen: true,
-        autostart: true
-      }).appendTo(document.body);
-      var rect = two.makeRectangle(two.width / 2, two.height / 2, 50 ,50);
-      two.bind('update', function() {
-        rect.rotation += 0.001;
-      });
-    </script>
-  </body>
-</html>
-```
 
 ## Loading SVG
 
