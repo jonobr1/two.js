@@ -6,6 +6,11 @@ import { mod, TWO_PI } from './math.js';
 const TRANSPARENT_REGEX = /^(?:none|transparent)$/i;
 const DEFAULT_PRECISION = 8;
 const EPSILON = Number.EPSILON;
+// World matrices store 32-bit floats, so a point on an edge can land slightly
+// off it. Allow for 32 rounding steps of 2^-24, relative to the coordinates,
+// but never for more than a hundredth of a pixel.
+const ROUNDING = Math.pow(2, -19);
+const MAX_ROUNDING = 0.01;
 
 function createPoint(x, y) {
   return { x, y };
@@ -157,29 +162,21 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
   let lastPoint = null;
   let prevVertex = null;
 
-  const closePolygon = (forceClose = false) => {
+  const closePolygon = (forceClose) => {
     if (!currentPolygon) {
       return;
     }
 
-    if (
-      forceClose &&
-      firstPoint &&
-      lastPoint &&
-      !pointsEqual(firstPoint, lastPoint)
-    ) {
-      const closingPoint = createPoint(firstPoint.x, firstPoint.y);
-      segments.push({ a: lastPoint, b: closingPoint });
-      currentPolygon.push(closingPoint);
-      lastPoint = closingPoint;
+    if (forceClose && !pointsEqual(firstPoint, lastPoint)) {
+      segments.push({
+        a: lastPoint,
+        b: createPoint(firstPoint.x, firstPoint.y),
+      });
     }
 
-    if (
-      currentPolygon.length >= 3 &&
-      firstPoint &&
-      lastPoint &&
-      pointsEqual(firstPoint, lastPoint)
-    ) {
+    // Fills close open subpaths too. pointInPolygons joins the last point to
+    // the first, so the gap never becomes a stroke segment.
+    if (currentPolygon.length > 1) {
       polygons.push(currentPolygon);
     }
 
@@ -272,18 +269,13 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
     prevVertex = vertex;
   }
 
-  if (currentPolygon) {
-    const shouldForceClose =
-      !!path._closed ||
-      !!path.closed ||
-      (firstPoint && lastPoint && !pointsEqual(firstPoint, lastPoint));
-    closePolygon(shouldForceClose);
-  }
+  closePolygon(!!path._closed || !!path.closed);
 
   return { polygons, segments };
 }
 
-function pointInPolygons(polygons, x, y) {
+function pointInPolygons(polygons, x, y, tolerance = 0) {
+  const toleranceSquared = tolerance * tolerance;
   let winding = 0;
 
   for (let i = 0; i < polygons.length; i++) {
@@ -299,6 +291,18 @@ function pointInPolygons(polygons, x, y) {
       const v1 = polygon[j];
 
       lastIndex = j;
+
+      if (
+        y < Math.min(v0.y, v1.y) - tolerance ||
+        y > Math.max(v0.y, v1.y) + tolerance
+      ) {
+        continue;
+      }
+
+      // The outline belongs to the fill, whatever the winding beside it.
+      if (distanceToSegmentSquared(x, y, v0, v1) <= toleranceSquared) {
+        return true;
+      }
 
       // Half-open y intervals skip horizontal edges and count shared vertices once.
       if ((v0.y > y) === (v1.y > y)) {
@@ -316,6 +320,24 @@ function pointInPolygons(polygons, x, y) {
   }
 
   return winding !== 0;
+}
+
+// Compares in world pixels, the unit of the rounding allowance.
+function fillContains(polygons, matrix, x, y) {
+  const e = matrix.elements;
+  const size = 1 + Math.abs(x) + Math.abs(y) + Math.abs(e[2]) + Math.abs(e[5]);
+  const rounding = Math.min(size * ROUNDING, MAX_ROUNDING);
+  // Stroke segments share these points and stay local, so project copies.
+  const projected = polygons.map((polygon) =>
+    polygon.map((pt) =>
+      createPoint(
+        e[0] * pt.x + e[1] * pt.y + e[2],
+        e[3] * pt.x + e[4] * pt.y + e[5]
+      )
+    )
+  );
+
+  return pointInPolygons(projected, x, y, rounding);
 }
 
 function distanceToSegmentSquared(x, y, a, b) {
@@ -407,10 +429,12 @@ function boundsContains(rect, x, y, tolerance = 0) {
     return false;
   }
 
-  const left = rect.left - tolerance;
-  const right = rect.right + tolerance;
-  const top = rect.top - tolerance;
-  const bottom = rect.bottom + tolerance;
+  // Only a first pass, so let through every point Shape#contains may accept.
+  const padding = tolerance + MAX_ROUNDING;
+  const left = rect.left - padding;
+  const right = rect.right + padding;
+  const top = rect.top - padding;
+  const bottom = rect.bottom + padding;
 
   return x >= left && x <= right && y >= top && y <= bottom;
 }
@@ -418,8 +442,10 @@ function boundsContains(rect, x, y, tolerance = 0) {
 export {
   buildPathHitParts,
   pointInPolygons,
+  fillContains,
   distanceToSegments,
   hasVisibleFill,
   hasVisibleStroke,
   boundsContains,
+  MAX_ROUNDING,
 };
