@@ -127,7 +127,11 @@ for (let i = 0; i < 3; i++) {
 - Remove one shape for good: `shape.remove()`, then `two.release(shape)`.
 - Remove the whole drawing: `two.dispose()`. It stops the loop, removes the resize listener and the element two.js created, and can't be undone. An element you passed as `domElement` stays in the page.
 
-In React, create the instance in an effect and dispose of it in the cleanup, so Strict Mode's second mount works:
+## Use with React
+
+In React 19 or later, prefer the official [react-two.js](https://github.com/jonobr1/react-two.js) package, which provides two.js shapes as components. Read [its skill](https://github.com/jonobr1/react-two.js/blob/main/skills/react-two.js/SKILL.md) before using it.
+
+With an earlier React, or to manage the instance yourself, create it in an effect and dispose of it in the cleanup, so Strict Mode's second mount works:
 
 ```jsx
 useEffect(() => {
