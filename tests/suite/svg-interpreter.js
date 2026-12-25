@@ -1616,6 +1616,43 @@
     })();
   });
 
+  QUnit.test('Two.interpret compact arc flags', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var arcs = function (d) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '" /></svg>'
+      )[0];
+      var path = two.interpret(svg.firstElementChild, false, false);
+      return path.vertices.map(function (v) {
+        return [
+          v.command, v.x, v.y, v.rx, v.ry,
+          v.xAxisRotation, v.largeArcFlag, v.sweepFlag,
+        ];
+      });
+    };
+
+    // Each case draws the same arcs, with and without separators after the flags
+    var cases = [
+      ['M0 0a5 5 0 0 1 10 0', 'M0 0a5 5 0 0110 0', 2],
+      ['M0 0a5 5 0 1 0 .5 .5', 'M0 0a5 5 0 10.5.5', 2],
+      ['M0 0a5 5 0 1 1 -3 4', 'M0 0a5 5 0 11-3 4', 2],
+      ['M0 0A5 5 0 0 1 10 0', 'M0 0A5 5 0 0 110 0', 2],
+      ['M0 0A5 5 0 0 1 10 0', 'M0 0A5 5 0 01 10 0', 2],
+      ['M0 0a5 5 0 0 1 10 0 5 5 0 0 0 -10 0', 'M0 0a5 5 0 0110 0 5 5 0 00-10 0', 3],
+      ['M0 0a5 5 0 0 1 10 0', 'M0 0a5 5 0 0.0 1.0 10 0', 2],
+    ];
+
+    cases.forEach(function (c) {
+      var expected = arcs(c[0]);
+      assert.equal(expected.length, c[2], c[0] + ' has ' + c[2] + ' vertices.');
+      assert.deepEqual(arcs(c[1]), expected, c[1] + ' reads like ' + c[0]);
+    });
+  });
+
   QUnit.test('Two.interpret number lists', function (assert) {
     var two = new Two({
       width: 400,
