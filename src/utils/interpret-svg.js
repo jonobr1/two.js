@@ -830,7 +830,6 @@ export const read = {
       let coord = new Anchor();
       let control, coords;
       let commands = path.match(/[a-df-z][^a-df-z]*/gi);
-      const last = commands.length - 1;
 
       // Split up polybeziers
 
@@ -901,6 +900,8 @@ export const read = {
           commands.push(command);
         }
       });
+
+      const last = commands.length - 1;
 
       // Create the vertices for our Two.Path
 

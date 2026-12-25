@@ -1686,6 +1686,50 @@
     );
   });
 
+  QUnit.test('Two.interpret subpaths after repeated coordinates', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var vertices = function (d) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '" /></svg>'
+      )[0];
+      var path = two.interpret(svg.firstElementChild, false, false);
+      return path.vertices.map(function (v) {
+        return [v.command, v.x, v.y];
+      });
+    };
+
+    // Each case draws the same two closed subpaths, with one command for each
+    // point and with coordinates that share a command
+    var cases = [
+      [
+        'M8 4 L4 7 L0 4 z m-4 8 l4 -2 l4 2 z',
+        'M8 4 4 7 0 4zm-4 8 4-2 4 2z',
+      ],
+      [
+        'M0 0 h10 v10 z m20 0 h10 v10 z',
+        'M0 0 10 0 10 10zm20 0 10 0 0 10z',
+      ],
+      [
+        'M0 0 c0 5 5 5 5 0 c0 -5 5 -5 5 0 c0 5 5 5 5 0 z m20 0 l5 5 l5 -5 z',
+        'M0 0c0 5 5 5 5 0 0-5 5-5 5 0 0 5 5 5 5 0zm20 0 5 5 5-5z',
+      ],
+    ];
+
+    cases.forEach(function (c) {
+      var expected = vertices(c[0]);
+      assert.equal(
+        expected.filter(function (v) { return v[0] === Two.Commands.close; }).length,
+        1,
+        c[0] + ' closes its first subpath.'
+      );
+      assert.deepEqual(vertices(c[1]), expected, c[1] + ' reads like ' + c[0]);
+    });
+  });
+
   QUnit.test('Two.interpret display and visibility', function (assert) {
     var two = new Two({
       width: 400,
