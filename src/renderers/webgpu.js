@@ -592,7 +592,7 @@ export class Renderer extends Events {
     this._gradients.dispose();
     this._bindings = this._texturedBindings = null;
     this._text.clear();
-    this._masks.ranges.length = 0;
+    this._masks.dispose();
     this.stats.residentTextures = this.stats.residentTextureBytes = 0;
 
     if (!this._raster) {
