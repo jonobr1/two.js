@@ -9,6 +9,50 @@ A two-dimensional drawing api meant for modern browsers. It is renderer agnostic
 
 [Home](http://two.js.org/) • [Releases](https://github.com/jonobr1/two.js/releases) • [Examples](http://two.js.org/examples/) • [Documentation](https://two.js.org/docs/two/) • [Changelog](https://github.com/jonobr1/two.js/tree/dev/wiki/changelog) • [Help](https://github.com/jonobr1/two.js/issues/new/choose)
 
+## Using two.js with AI agents
+
+Paste this prompt into your coding agent, then describe what you want to make:
+
+```text
+Use two.js (npm package "two.js", v0.8) to draw and animate in the browser.
+- Read the API docs at https://two.js.org/docs/two/ or, once installed, the type definitions in node_modules/two.js/src/. Only use methods that exist there.
+- Create one Two instance, append it to the page, and build shapes with the two.make* methods.
+- Animate by changing translation, rotation, scale, or vertices in the "update" event. Do not redraw by hand or recreate shapes every frame.
+- Call two.dispose() when the drawing is removed from the page.
+Make this:
+```
+
+This is a complete animation. Save it as an `.html` file and open it in a browser:
+
+```html
+<!doctype html>
+<html>
+  <body>
+    <script src="https://cdn.jsdelivr.net/npm/two.js@0.8/build/two.min.js"></script>
+    <script>
+      const two = new Two({ fullscreen: true, autostart: true }).appendTo(document.body);
+
+      const planet = two.makeCircle(0, 0, 50);
+      planet.fill = '#ff8000';
+      const moon = two.makeCircle(120, 0, 15);
+      moon.fill = '#0080ff';
+
+      // Shapes in a group move together, around the group's center.
+      const system = two.makeGroup(planet, moon);
+      system.noStroke();
+      system.translation.set(two.width / 2, two.height / 2);
+
+      // timeDelta is the number of milliseconds since the last frame.
+      two.bind('update', (frameCount, timeDelta) => {
+        system.rotation += timeDelta * 0.001;
+      });
+    </script>
+  </body>
+</html>
+```
+
+Read the [documentation](https://two.js.org/docs/two/) and the [examples](https://two.js.org/examples/) for more. To change two.js itself, point your agent at [AGENTS.md](./AGENTS.md).
+
 ## Usage
 Download the latest [minified library](https://raw.github.com/jonobr1/two.js/dev/build/two.min.js) and include it in your html.
 
