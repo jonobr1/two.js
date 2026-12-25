@@ -1374,7 +1374,7 @@ var Constants = {
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-24T17:13:20.307Z",
+  PublishDate: "2026-12-25T21:33:02.669Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -4639,7 +4639,7 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
   return { polygons, segments };
 }
 function pointInPolygons(polygons, x, y) {
-  let inside = false;
+  let winding = 0;
   for (let i = 0; i < polygons.length; i++) {
     const polygon = polygons[i];
     if (!polygon || polygon.length < 3) {
@@ -4649,14 +4649,19 @@ function pointInPolygons(polygons, x, y) {
     for (let j = 0; j < polygon.length; j++) {
       const v0 = polygon[lastIndex];
       const v1 = polygon[j];
-      const intersects = v1.y > y !== v0.y > y && x < (v0.x - v1.x) * (y - v1.y) / (v0.y - v1.y || 1e-12) + v1.x;
-      if (intersects) {
-        inside = !inside;
-      }
       lastIndex = j;
+      if (v0.y > y === v1.y > y) {
+        continue;
+      }
+      const cross2 = (v1.x - v0.x) * (y - v0.y) - (v1.y - v0.y) * (x - v0.x);
+      if (v1.y > y && cross2 > 0) {
+        winding++;
+      } else if (v0.y > y && cross2 < 0) {
+        winding--;
+      }
     }
   }
-  return inside;
+  return winding !== 0;
 }
 function distanceToSegmentSquared(x, y, a, b) {
   const dx = b.x - a.x;
@@ -14977,10 +14982,9 @@ var Masks = class extends StorageBuffer {
     return index / 4 + 1;
   }
   append(node, parent, values, renderer) {
-    var _a, _b;
     if (!node.visible) return true;
     const r = node._renderer;
-    (_a = r.onBeforeRender) == null ? void 0 : _a.call(r);
+    renderer._hook(r, "onBeforeRender");
     node._update();
     const m = worldMatrix([], parent, node._matrix.elements);
     const ratio = renderer.ratio;
@@ -15012,7 +15016,7 @@ var Masks = class extends StorageBuffer {
       }
       values[start] = (values.length - start) / 4;
     }
-    (_b = r.onAfterRender) == null ? void 0 : _b.call(r);
+    renderer._hook(r, "onAfterRender");
     node.flagReset();
     return true;
   }
@@ -15101,6 +15105,17 @@ fn clipCoverage(position: vec2f, mask: f32) -> f32 {
 function pointRadius(node, world) {
   return node.size / (node.sizeAttenuation ? 2 : 2 * (maxScale(world) || 1));
 }
+function separate(cells, width, height) {
+  for (const { centers } of cells.values()) {
+    for (let i = 2; i < centers.length; i += 2) {
+      for (let j = 0; j < i; j += 2) {
+        if (Math.abs(centers[i] - centers[j]) < width && Math.abs(centers[i + 1] - centers[j + 1]) < height)
+          return false;
+      }
+    }
+  }
+  return true;
+}
 function collectPoints(renderer, node, cache3, alpha, half) {
   const m = cache3.world;
   const radius = pointRadius(node, m);
@@ -15110,27 +15125,6 @@ function collectPoints(renderer, node, cache3, alpha, half) {
   const dx = radius + half + (Math.abs(m[4]) + Math.abs(m[1])) / det;
   const dy = radius + half + (Math.abs(m[0]) + Math.abs(m[3])) / det;
   const points = node._renderer.collection;
-  if (!half && alpha === 1 && cache3.fill[3] === 1) {
-    for (const { x, y } of points) {
-      if (!renderer._quad(
-        cache3,
-        node,
-        alpha,
-        0,
-        x - dx,
-        y - dy,
-        x + dx,
-        y + dy,
-        x,
-        y,
-        -4,
-        radius,
-        0
-      ))
-        return false;
-    }
-    return true;
-  }
   const width = dx * 6, height = dy * 6;
   const cells = /* @__PURE__ */ new Map();
   for (const { x, y } of points) {
@@ -15150,6 +15144,28 @@ function collectPoints(renderer, node, cache3, alpha, half) {
         cell.centers.push(x, y);
       }
     }
+  }
+  if (!half && separate(cells, dx * 2, dy * 2)) {
+    for (const { x, y } of points) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (!renderer._quad(
+        cache3,
+        node,
+        alpha,
+        0,
+        x - dx,
+        y - dy,
+        x + dx,
+        y + dy,
+        x,
+        y,
+        -4,
+        radius,
+        0
+      ))
+        return false;
+    }
+    return true;
   }
   const geometry = renderer._geometry;
   for (const { row, col, centers } of cells.values()) {
@@ -16157,6 +16173,7 @@ var Renderer3 = class extends Events {
     this._colors.canvas.width = this._colors.canvas.height = 1;
     this._frame = 0;
     this._lastCount = -1;
+    this._hooks = [];
     this._start();
   }
   _start() {
@@ -16273,12 +16290,48 @@ var Renderer3 = class extends Events {
     this._paints.set(value, color);
     return color;
   }
+  _hook(target, name) {
+    if (typeof target[name] !== "function") return;
+    this._hooks.push(target, name);
+    target[name]();
+  }
+  // Canvas visits the scene again after a partial collection. Skip as many
+  // calls of each hook as this frame already made, then run the rest. A paint
+  // shared by several shapes has one call per use.
+  _renderRaster() {
+    const hooks = this._hooks, before = /* @__PURE__ */ new Map(), after = /* @__PURE__ */ new Map();
+    for (let i = 0; i < hooks.length; i += 2) {
+      const target = hooks[i], name = hooks[i + 1], entries = name === "onBeforeRender" ? before : after;
+      const previous = entries.get(target);
+      if (previous) {
+        previous.skip++;
+        continue;
+      }
+      const hook = target[name];
+      if (typeof hook !== "function") continue;
+      const entry = { hook, skip: 1 };
+      entry.wrapper = function() {
+        if (entry.skip > 0) entry.skip--;
+        else hook.call(this);
+      };
+      target[name] = entry.wrapper;
+      entries.set(target, entry);
+    }
+    try {
+      this._raster.render();
+    } finally {
+      for (const [target, { hook, wrapper }] of before)
+        if (target.onBeforeRender === wrapper) target.onBeforeRender = hook;
+      for (const [target, { hook, wrapper }] of after)
+        if (target.onAfterRender === wrapper) target.onAfterRender = hook;
+      hooks.length = 0;
+    }
+  }
   _collect(node, parent, opacity, parentDirty, mask = 0) {
-    var _a, _b, _c, _d, _e, _f;
     const r = node._renderer;
     if (!node._visible || node.clip || !node._opacity && !(node instanceof Group))
       return "";
-    (_a = r.onBeforeRender) == null ? void 0 : _a.call(r);
+    this._hook(r, "onBeforeRender");
     let cache3 = this._cache.get(node);
     if (!cache3) {
       cache3 = {
@@ -16321,9 +16374,9 @@ var Renderer3 = class extends Events {
     } else {
       const slot = this._count;
       const quad2 = isImageQuad(node);
-      if (quad2) (_c = (_b = node._fill._renderer).onBeforeRender) == null ? void 0 : _c.call(_b);
+      if (quad2) this._hook(node._fill._renderer, "onBeforeRender");
       if (quad2 && this._images.collect(this, node, cache3, fresh, alpha)) {
-        (_e = (_d = node._fill._renderer).onAfterRender) == null ? void 0 : _e.call(_d);
+        this._hook(node._fill._renderer, "onAfterRender");
       } else {
         const wasImage = !!cache3.image;
         cache3.image = null;
@@ -16390,23 +16443,22 @@ var Renderer3 = class extends Events {
         this._images.patternRun(this, cache3, slot, atlas);
       }
     }
-    (_f = r.onAfterRender) == null ? void 0 : _f.call(r);
+    this._hook(r, "onAfterRender");
     node.flagReset();
     return "";
   }
   _collectPaint(paint, node, cache3, key, started) {
-    var _a, _b;
     if (typeof paint === "string") return this._paint(paint);
     if (!paint) return clear;
     const r = paint._renderer;
-    if (!started) (_a = r.onBeforeRender) == null ? void 0 : _a.call(r);
+    if (!started) this._hook(r, "onBeforeRender");
     let value;
     if (paint instanceof Texture) {
       const entry = this._images.source(this, paint);
       cache3[key] = entry;
       value = entry ? this._gradients.pattern(this, paint, entry) : paint.loaded ? null : clear;
     } else value = this._gradients.collect(this, paint, node, cache3);
-    (_b = r.onAfterRender) == null ? void 0 : _b.call(r);
+    this._hook(r, "onAfterRender");
     return value;
   }
   // Share one instance layout across text, point cells and vector shapes.
@@ -16540,7 +16592,7 @@ var Renderer3 = class extends Events {
     this._gradients.dispose();
     this._bindings = this._texturedBindings = null;
     this._text.clear();
-    this._masks.ranges.length = 0;
+    this._masks.dispose();
     this.stats.residentTextures = this.stats.residentTextureBytes = 0;
     if (!this._raster) {
       this._raster = new Renderer({ smoothing: this.smoothing });
@@ -16553,8 +16605,8 @@ var Renderer3 = class extends Events {
       ctx.drawImage(this.domElement, 0, 0);
     }
     this._raster.overdraw = this.overdraw;
-    this._raster.smoothing = this.smoothing;
-    this._raster.render();
+    this._raster.ctx.imageSmoothingEnabled = this.smoothing;
+    this._renderRaster();
     const texture = this.ctx.getCurrentTexture();
     this._ensureTarget(texture);
     this._device.queue.copyExternalImageToTexture(
@@ -16590,6 +16642,7 @@ var Renderer3 = class extends Events {
     this._frame++;
     this._count = this._floats = 0;
     this._shared.clear();
+    this._hooks.length = 0;
     this._images.begin();
     this._gradients.begin();
     this._masks.begin();
