@@ -2250,6 +2250,42 @@ QUnit.test('Two.Path.compound preserves a flattened semicircle', function (asser
   assert.equal(result.length, 20);
 });
 
+QUnit.test('Two.Path.compound preserves turns after nested rotations', function (assert) {
+  var start = new Two.Anchor(-100, 0);
+  var end = new Two.Anchor(100, 0);
+  end.command = 'A';
+  end.rx = end.ry = 100;
+  end.sweepFlag = 1;
+  var arc = new Two.Path([start, end], false, false, true);
+  var group = new Two.Group();
+  group.add(arc);
+  group.scale = new Two.Vector(0, 1);
+  group.rotation = arc.rotation = Math.PI / 6;
+  var result = Two.Path.compound(arc);
+  assert.deepEqual(
+    result.vertices.map(function (v) {
+      return v.command;
+    }),
+    ['M', 'L', 'L']
+  );
+  assert.ok(Math.abs(result.length - 200) < 0.001);
+});
+
+QUnit.test('Two.Path.compound ignores the signs of arc radii', function (assert) {
+  var start = new Two.Anchor(-100, 0);
+  var end = new Two.Anchor(100, 0);
+  end.command = 'A';
+  end.rx = end.ry = 100;
+  end.sweepFlag = 1;
+  var arc = new Two.Path([start, end], false, false, true);
+  arc.scale = 2;
+  var positive = Two.Path.compound(arc).vertices[1];
+  end.rx = -100;
+  var negative = Two.Path.compound(arc).vertices[1];
+  assert.equal(negative.sweepFlag, 1);
+  assert.deepEqual(negative.toObject(), positive.toObject());
+});
+
 QUnit.test('Two.Path.compound projects independent subpaths', function (assert) {
   var circle = new Two.Circle(5, 6, 5);
   var line = new Two.Line(2, 3, 5, 7);

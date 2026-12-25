@@ -18,6 +18,8 @@ function projectAnchor(vertex, matrix) {
 
   if (copy.command === Commands.arc) {
     const e = matrix.elements;
+    copy.rx = Math.abs(vertex.rx);
+    copy.ry = Math.abs(vertex.ry);
     if (e[0] === 1 && e[1] === 0 && e[3] === 0 && e[4] === 1) {
       return copy;
     }
@@ -27,8 +29,8 @@ function projectAnchor(vertex, matrix) {
     const angle = (vertex.xAxisRotation * Math.PI) / 180;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const [a, b] = matrix.multiply(vertex.rx * cos, vertex.rx * sin, 0);
-    const [c, d] = matrix.multiply(-vertex.ry * sin, vertex.ry * cos, 0);
+    const [a, b] = matrix.multiply(copy.rx * cos, copy.rx * sin, 0);
+    const [c, d] = matrix.multiply(-copy.ry * sin, copy.ry * cos, 0);
     const xx = a * a + c * c;
     const yy = b * b + d * d;
     const xy = a * b + c * d;

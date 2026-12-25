@@ -65,6 +65,19 @@ function scaleControl(anchor, side, amount) {
   }
 }
 
+function isSingular(matrix) {
+  const e = matrix.elements;
+  return e[0] * e[4] === e[1] * e[3];
+}
+
+function flattensPath(shape) {
+  const { _matrix, _scale } = shape;
+  if (!_matrix.manual && _scale instanceof Vector) {
+    return _scale.x === 0 || _scale.y === 0;
+  }
+  return isSingular(_matrix);
+}
+
 function appendArcTurns(vertices, previous, vertex, matrix) {
   // Coincident source endpoints omit the arc. Distinct endpoints can
   // project onto the same point while the arc between them still turns.
@@ -82,10 +95,12 @@ function appendArcTurns(vertices, previous, vertex, matrix) {
     return;
   }
 
-  // In a rank-one projection either nonconstant coordinate gives the
-  // turning points of both coordinates, spaced half a turn apart.
+  // Both coordinates turn together in a rank-one projection. Use the
+  // larger amplitude so rounding near a constant axis has less effect.
   const [x, y] = matrix.multiply(cx, cy);
-  const turn = a || c ? Math.atan2(c, a) : Math.atan2(d, b);
+  const turn = a * a + c * c >= b * b + d * d
+    ? Math.atan2(c, a)
+    : Math.atan2(d, b);
   // For a nearly complete arc the angle between its endpoint vectors
   // can round to zero. Its large-arc flag still requires a full turn.
   const span = Math.abs(angleDelta) || (vertex.largeArcFlag ? 2 * Math.PI : 0);
@@ -512,12 +527,17 @@ export class Path extends Shape {
     const vertices = [];
 
     for (const path of paths) {
+      // Float32 composition can round a singular matrix to full rank.
+      // Check the factors too, so thin but invertible arcs stay arcs.
+      let flattened = false;
       // Refresh ancestors even for primitives that don't forward _update(true).
       for (let p = path.parent; p && p._matrix; p = p.parent) {
         Shape.prototype._update.call(p);
+        flattened = flattened || flattensPath(p);
       }
       path._update();
       const matrix = path.worldMatrix;
+      flattened = flattened || flattensPath(path) || isSingular(matrix);
       let start, last, previous, first;
 
       for (const vertex of path.vertices) {
@@ -527,10 +547,9 @@ export class Path extends Shape {
           start = last;
           first = vertex;
         } else if (last.command === Commands.arc) {
-          const e = matrix.elements;
           if (!vertex.rx || !vertex.ry) {
             last.command = Commands.line;
-          } else if (e[0] * e[4] === e[1] * e[3]) {
+          } else if (flattened) {
             appendArcTurns(vertices, previous, vertex, matrix);
             last.command = Commands.line;
           }
