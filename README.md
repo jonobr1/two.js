@@ -58,6 +58,7 @@ Use two.js (npm package "two.js", v0.8) to draw and animate in the browser.
 - Create one Two instance, append it to the page, and build shapes with the two.make* methods.
 - Animate by changing translation, rotation, scale, or vertices in the "update" event. Do not redraw by hand or recreate shapes every frame.
 - Call two.dispose() when the drawing is removed from the page.
+- In a React 19 or later app, use the official react-two.js package instead: https://github.com/jonobr1/react-two.js
 Make this:
 ```
 
@@ -113,6 +114,37 @@ node ./utils/build
 And the resulting `/build/two.js` and `/build/two.min.js` will be updated to your specification.
 
 ---
+
+### Using React
+
+[react-two.js](https://github.com/jonobr1/react-two.js) is the official way to use Two.js in React. It provides Two.js shapes as React components and needs React 19 or later:
+
+```
+npm install react-two.js react react-dom two.js
+```
+
+```jsx
+import { useRef } from "react";
+import { Canvas, Rectangle, useFrame } from "react-two.js";
+
+function Square() {
+  const ref = useRef(null);
+  useFrame((elapsed) => {
+    ref.current.rotation = elapsed;
+  });
+  return <Rectangle ref={ref} x={200} y={150} width={50} height={50} />;
+}
+
+export default function App() {
+  return (
+    <Canvas width={400} height={300} autostart>
+      <Square />
+    </Canvas>
+  );
+}
+```
+
+For earlier versions of React, or to manage the Two.js instance yourself, see the example in the next section.
 
 ### Using ES6 Imports
 
