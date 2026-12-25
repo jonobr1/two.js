@@ -54,7 +54,7 @@ export class Masks extends StorageBuffer {
   append(node, parent, values, renderer) {
     if (!node.visible) return true;
     const r = node._renderer;
-    r.onBeforeRender?.();
+    renderer._hook(r, 'onBeforeRender');
     node._update();
     const m = worldMatrix([], parent, node._matrix.elements);
     const ratio = renderer.ratio;
@@ -89,7 +89,7 @@ export class Masks extends StorageBuffer {
       }
       values[start] = (values.length - start) / 4;
     }
-    r.onAfterRender?.();
+    renderer._hook(r, 'onAfterRender');
     node.flagReset();
     return true;
   }

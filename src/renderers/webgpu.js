@@ -115,6 +115,8 @@ export class Renderer extends Events {
     this._colors.canvas.width = this._colors.canvas.height = 1;
     this._frame = 0;
     this._lastCount = -1;
+    // Hooks called while collecting the current frame, as target/name pairs.
+    this._hooks = [];
     this._start();
   }
 
@@ -238,6 +240,51 @@ export class Renderer extends Events {
     return color;
   }
 
+  _hook(target, name) {
+    if (typeof target[name] !== 'function') return;
+    this._hooks.push(target, name);
+    target[name]();
+  }
+
+  // Canvas visits the scene again after a partial collection. Skip as many
+  // calls of each hook as this frame already made, then run the rest. A paint
+  // shared by several shapes has one call per use.
+  _renderRaster() {
+    const hooks = this._hooks,
+      before = new Map(),
+      after = new Map();
+    for (let i = 0; i < hooks.length; i += 2) {
+      const target = hooks[i],
+        name = hooks[i + 1],
+        entries = name === 'onBeforeRender' ? before : after;
+      const previous = entries.get(target);
+      if (previous) {
+        previous.skip++;
+        continue;
+      }
+      const hook = target[name];
+      // A hook can remove itself.
+      if (typeof hook !== 'function') continue;
+      const entry = { hook, skip: 1 };
+      entry.wrapper = function () {
+        if (entry.skip > 0) entry.skip--;
+        else hook.call(this);
+      };
+      target[name] = entry.wrapper;
+      entries.set(target, entry);
+    }
+    try {
+      this._raster.render();
+    } finally {
+      // Keep a replacement that a later hook installed during this render.
+      for (const [target, { hook, wrapper }] of before)
+        if (target.onBeforeRender === wrapper) target.onBeforeRender = hook;
+      for (const [target, { hook, wrapper }] of after)
+        if (target.onAfterRender === wrapper) target.onAfterRender = hook;
+      hooks.length = 0;
+    }
+  }
+
   _collect(node, parent, opacity, parentDirty, mask = 0) {
     const r = node._renderer;
     if (
@@ -246,7 +293,7 @@ export class Renderer extends Events {
       (!node._opacity && !(node instanceof Group))
     )
       return '';
-    r.onBeforeRender?.();
+    this._hook(r, 'onBeforeRender');
     let cache = this._cache.get(node);
     if (!cache) {
       cache = {
@@ -294,9 +341,9 @@ export class Renderer extends Events {
     } else {
       const slot = this._count;
       const quad = isImageQuad(node);
-      if (quad) node._fill._renderer.onBeforeRender?.();
+      if (quad) this._hook(node._fill._renderer, 'onBeforeRender');
       if (quad && this._images.collect(this, node, cache, fresh, alpha)) {
-        node._fill._renderer.onAfterRender?.();
+        this._hook(node._fill._renderer, 'onAfterRender');
       } else {
         const wasImage = !!cache.image;
         cache.image = null;
@@ -377,7 +424,7 @@ export class Renderer extends Events {
         this._images.patternRun(this, cache, slot, atlas);
       }
     }
-    r.onAfterRender?.();
+    this._hook(r, 'onAfterRender');
     node.flagReset();
     return '';
   }
@@ -386,7 +433,7 @@ export class Renderer extends Events {
     if (typeof paint === 'string') return this._paint(paint);
     if (!paint) return clear;
     const r = paint._renderer;
-    if (!started) r.onBeforeRender?.();
+    if (!started) this._hook(r, 'onBeforeRender');
     let value;
     if (paint instanceof Texture) {
       const entry = this._images.source(this, paint);
@@ -397,7 +444,7 @@ export class Renderer extends Events {
           ? null
           : clear;
     } else value = this._gradients.collect(this, paint, node, cache);
-    r.onAfterRender?.();
+    this._hook(r, 'onAfterRender');
     return value;
   }
 
@@ -608,8 +655,9 @@ export class Renderer extends Events {
       ctx.drawImage(this.domElement, 0, 0);
     }
     this._raster.overdraw = this.overdraw;
-    this._raster.smoothing = this.smoothing;
-    this._raster.render();
+    // Resizing a canvas restores its default filtering.
+    this._raster.ctx.imageSmoothingEnabled = this.smoothing;
+    this._renderRaster();
     const texture = this.ctx.getCurrentTexture();
     this._ensureTarget(texture);
     this._device.queue.copyExternalImageToTexture(
@@ -653,6 +701,7 @@ export class Renderer extends Events {
     this._frame++;
     this._count = this._floats = 0;
     this._shared.clear();
+    this._hooks.length = 0;
     this._images.begin();
     this._gradients.begin();
     this._masks.begin();

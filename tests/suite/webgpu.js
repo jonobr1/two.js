@@ -3,9 +3,12 @@
   QUnit.module('WebGPURenderer');
 
   function test(name, run) {
-    (navigator.gpu ? QUnit.test : QUnit.skip)(name, async function (assert) {
-      if (!(await navigator.gpu.requestAdapter())) {
-        assert.ok(true, 'No hardware adapter is available in this browser.');
+    // The automated software WebGPU run sets requireWebGPU, so a browser that
+    // silently loses its adapter fails instead of skipping this module.
+    const required = !!window.requireWebGPU;
+    (navigator.gpu || required ? QUnit.test : QUnit.skip)(name, async function (assert) {
+      if (!(await navigator.gpu?.requestAdapter())) {
+        assert.ok(!required, 'No hardware adapter is available in this browser.');
         return;
       }
       const canvas = document.createElement('canvas');
@@ -1194,6 +1197,186 @@
     }
     assert.equal(r.stats.residentTextures, 1);
     assert.ok((await ink(two, 0, 0, 100, 100))[3] > 0);
+  });
+
+  // An unresolvable color sends the whole frame through Canvas.
+  function forceCanvas(two) {
+    const shape = two.makeRectangle(97, 97, 2, 2);
+    shape.fill = 'not-a-color';
+    shape.noStroke();
+    return shape;
+  }
+
+  test('Canvas fallback renders the scene and returns to native drawing', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const rect = two.makeRectangle(50, 50, 40, 40);
+    rect.fill = '#f00';
+    rect.noStroke();
+    const invalid = forceCanvas(two);
+    two.render();
+    assert.equal(r.stats.mode, 'canvas-raster');
+    assert.equal(r.stats.reason, 'unsupported paint or storage limit');
+    assert.deepEqual(await pixel(two, 50, 50), [255, 0, 0, 255]);
+    rect.position.x = 25;
+    two.render();
+    assert.deepEqual(await pixel(two, 15, 50), [255, 0, 0, 255]);
+    assert.equal((await pixel(two, 60, 50))[3], 0);
+    invalid.remove();
+    rect.fill = '#00f';
+    two.render();
+    assert.equal(r.stats.mode, 'native');
+    assert.equal(r.stats.reason, '');
+    assert.deepEqual(await pixel(two, 15, 50), [0, 0, 255, 255]);
+  });
+
+  test('A mask moved during Canvas fallback stays moved in native drawing', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const rect = two.makeRectangle(50, 50, 100, 100);
+    rect.fill = '#f00';
+    rect.noStroke();
+    const mask = two.makeRectangle(25, 50, 40, 100);
+    two.makeGroup(rect).mask = mask;
+    two.render();
+    assert.equal(r.stats.mode, 'native');
+    assert.equal((await pixel(two, 25, 50))[3], 255);
+    const invalid = forceCanvas(two);
+    mask.position.x = 75;
+    two.render();
+    assert.equal(r.stats.mode, 'canvas-raster');
+    invalid.remove();
+    two.render();
+    assert.equal(r.stats.mode, 'native');
+    assert.equal((await pixel(two, 25, 50))[3], 0);
+    assert.equal((await pixel(two, 75, 50))[3], 255);
+  });
+
+  test('Canvas fallback follows smoothing changes and resizes', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const source = document.createElement('canvas');
+    source.width = 2;
+    source.height = 1;
+    const ctx = source.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(1, 0, 1, 1);
+    const texture = new Two.Texture(source);
+    texture.scale = 40;
+    const rect = two.makeRectangle(50, 50, 80, 40);
+    rect.fill = texture;
+    rect.noStroke();
+    forceCanvas(two);
+    const seam = async () => {
+      two.render();
+      assert.equal(r.stats.mode, 'canvas-raster');
+      return [(await pixel(two, 45, 50))[0], (await pixel(two, 55, 50))[0]];
+    };
+    const smooth = await seam();
+    assert.ok(smooth[0] > 0 && smooth[1] < 255, 'Linear filtering by default');
+    r.smoothing = false;
+    assert.deepEqual(await seam(), [0, 255], 'Nearest filtering');
+    r.setSize(100, 100, 1);
+    assert.deepEqual(await seam(), [0, 255], 'Nearest filtering after a resize');
+    r.smoothing = true;
+    assert.deepEqual(await seam(), smooth, 'Linear filtering again');
+  });
+
+  test('Canvas fallback runs each render hook as often as the Canvas renderer', async function (assert, two) {
+    await two.renderer.ready;
+    const canvas = new Two({
+      type: Two.Types.canvas,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+    function build(instance) {
+      const log = [];
+      const watch = (name, object) => {
+        object._renderer.onBeforeRender = () => log.push(name + ' before');
+        object._renderer.onAfterRender = () => log.push(name + ' after');
+      };
+      const paint = instance.makeLinearGradient(
+        -10,
+        0,
+        10,
+        0,
+        new Two.Stop(0, '#f00'),
+        new Two.Stop(1, '#00f'),
+      );
+      const shapes = [];
+      for (let i = 0; i < 4; i++) {
+        // One shape is unsupported, with shared paint on both sides of it.
+        const shape =
+          i === 2 ? forceCanvas(instance) : instance.makeRectangle(20 * i + 10, 20, 10, 10);
+        if (i !== 2) shape.fill = paint;
+        shape.noStroke();
+        watch('shape ' + i, shape);
+        shapes.push(shape);
+      }
+      const group = instance.makeGroup(...shapes);
+      const mask = instance.makeRectangle(50, 50, 100, 100);
+      group.mask = mask;
+      watch('group', group);
+      watch('mask', mask);
+      watch('paint', paint);
+      let moves = 0;
+      const before = shapes[0]._renderer.onBeforeRender;
+      const hook = (shapes[0]._renderer.onBeforeRender = () => {
+        before();
+        moves++;
+        shapes[0].position.x += 1;
+      });
+      return { log, shape: shapes[0], hook, moves: () => moves };
+    }
+    try {
+      const expected = build(canvas),
+        actual = build(two);
+      for (let frame = 1; frame <= 3; frame++) {
+        canvas.render();
+        two.render();
+        assert.equal(two.renderer.stats.mode, 'canvas-raster');
+        assert.equal(actual.moves(), frame, 'One step per frame');
+        assert.equal(actual.shape.position.x, 10 + frame);
+        assert.strictEqual(actual.shape._renderer.onBeforeRender, actual.hook, 'The hook is restored');
+        assert.deepEqual(
+          actual.log.splice(0).sort(),
+          expected.log.splice(0).sort(),
+        );
+      }
+    } finally {
+      canvas.dispose();
+    }
+  });
+
+  test('Overlapping opaque points keep the edge coverage of one point', async function (assert, two) {
+    const r = await two.renderer.ready;
+    const cloud = (...coordinates) => {
+      const p = two.makePoints(...coordinates);
+      p.position.set(30.3, 50.2);
+      p.size = 30.5;
+      p.fill = '#000';
+      p.stroke = 'none';
+      return p;
+    };
+    const total = async () => (await ink(two, 0, 0, 100, 100))[3];
+    let points = cloud(0, 0);
+    two.render();
+    const single = await total();
+    points.remove();
+    // Tiny offsets keep every vertex in the drawn range.
+    points = cloud(0, 0, 0.001, 0, 0.002, 0, 0.003, 0);
+    two.render();
+    assert.equal(r.stats.mode, 'native');
+    assert.equal(points._renderer.collection.length, 4);
+    assert.ok(
+      Math.abs((await total()) - single) < single * 0.002,
+      'Four coincident points cover the same area as one',
+    );
+    points.remove();
+    cloud(0, 0, 40, 0);
+    two.render();
+    assert.equal(r.stats.instances, 2, 'Separate points draw as single discs');
+    assert.ok(Math.abs((await total()) - 2 * single) < single * 0.002);
   });
 
   test('An incompatible supplied canvas rejects readiness', async function (assert, two) {

@@ -5,6 +5,23 @@ export function pointRadius(node, world) {
   return node.size / (node.sizeAttenuation ? 2 : 2 * (maxScale(world) || 1));
 }
 
+// Discs close enough to share a pixel always share a cell. Cells are a few
+// discs wide, so a crowded one fails after a small number of comparisons.
+function separate(cells, width, height) {
+  for (const { centers } of cells.values()) {
+    for (let i = 2; i < centers.length; i += 2) {
+      for (let j = 0; j < i; j += 2) {
+        if (
+          Math.abs(centers[i] - centers[j]) < width &&
+          Math.abs(centers[i + 1] - centers[j + 1]) < height
+        )
+          return false;
+      }
+    }
+  }
+  return true;
+}
+
 // Two.Points paints all discs in one fill followed by a single stroke. A
 // separate draw per translucent point would overpaint overlapping interiors.
 // Bucket these clouds into disjoint quads with short lists of nearby centers.
@@ -17,29 +34,6 @@ export function collectPoints(renderer, node, cache, alpha, half) {
   const dx = radius + half + (Math.abs(m[4]) + Math.abs(m[1])) / det;
   const dy = radius + half + (Math.abs(m[0]) + Math.abs(m[3])) / det;
   const points = node._renderer.collection;
-  if (!half && alpha === 1 && cache.fill[3] === 1) {
-    for (const { x, y } of points) {
-      if (
-        !renderer._quad(
-          cache,
-          node,
-          alpha,
-          0,
-          x - dx,
-          y - dy,
-          x + dx,
-          y + dy,
-          x,
-          y,
-          -4,
-          radius,
-          0,
-        )
-      )
-        return false;
-    }
-    return true;
-  }
   const width = dx * 6,
     height = dy * 6;
   const cells = new Map();
@@ -67,6 +61,32 @@ export function collectPoints(renderer, node, cache, alpha, half) {
         cell.centers.push(x, y);
       }
     }
+  }
+  // Discs that share no pixel can skip the search for nearby centers. Drawing
+  // discs that do share one separately would thicken their antialiased edges.
+  if (!half && separate(cells, dx * 2, dy * 2)) {
+    for (const { x, y } of points) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (
+        !renderer._quad(
+          cache,
+          node,
+          alpha,
+          0,
+          x - dx,
+          y - dy,
+          x + dx,
+          y + dy,
+          x,
+          y,
+          -4,
+          radius,
+          0,
+        )
+      )
+        return false;
+    }
+    return true;
   }
   const geometry = renderer._geometry;
   for (const { row, col, centers } of cells.values()) {
