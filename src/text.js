@@ -595,6 +595,28 @@ export class Text extends Shape {
   }
 
   /**
+   * @name Two.Text#_update
+   * @function
+   * @private
+   * @param {Boolean} [bubbles=false] - Force the parent to `_update` as well.
+   * @description This is called before rendering happens by the renderer. This applies all changes necessary so that rendering is up-to-date but not updated more than it needs to be.
+   * @nota-bene Try not to call this method more than once a frame.
+   */
+  _update(bubbles) {
+    if (
+      this._flagValue ||
+      this._flagFamily ||
+      this._flagSize ||
+      this._flagStyle ||
+      this._flagWeight
+    ) {
+      this._renderer.bounds = null;
+    }
+
+    return super._update.call(this, bubbles);
+  }
+
+  /**
    * @name Two.Text#flagReset
    * @function
    * @private

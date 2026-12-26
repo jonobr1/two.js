@@ -43,6 +43,8 @@ declare module 'two.js/src/renderers/canvas' {
       texture: {
         render: (ctx: any) => any;
       };
+      getGradientBox: (gradient: any, shape: any) => any;
+      isSameBox: (a: any, b: any) => boolean;
       renderSvgArcCommand: (
         ctx: any,
         ax: any,

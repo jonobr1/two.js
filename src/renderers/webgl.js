@@ -1455,27 +1455,29 @@ const webgl = {
 
       this._update();
 
+      const box = CanvasUtils.getGradientBox(this, parent);
+
       if (
         !this._renderer.effect ||
         this._flagEndPoints ||
         this._flagStops ||
-        this._flagUnits
+        this._flagUnits ||
+        !CanvasUtils.isSameBox(box, this._renderer.box)
       ) {
-        let rect;
         let lx = this.left._x;
         let ly = this.left._y;
         let rx = this.right._x;
         let ry = this.right._y;
 
-        if (/objectBoundingBox/i.test(this._units)) {
+        if (box) {
           // Convert objectBoundingBox units to userSpaceOnUse units
-          rect = parent.getBoundingClientRect(true);
-          lx = (lx - 0.5) * rect.width;
-          ly = (ly - 0.5) * rect.height;
-          rx = (rx - 0.5) * rect.width;
-          ry = (ry - 0.5) * rect.height;
+          lx = box.left + lx * box.width;
+          ly = box.top + ly * box.height;
+          rx = box.left + rx * box.width;
+          ry = box.top + ry * box.height;
         }
 
+        this._renderer.box = box;
         this._renderer.effect = ctx.createLinearGradient(lx, ly, rx, ry);
 
         for (let i = 0; i < this.stops.length; i++) {
@@ -1504,31 +1506,35 @@ const webgl = {
 
       this._update();
 
+      const box = CanvasUtils.getGradientBox(this, parent);
+
       if (
         !this._renderer.effect ||
         this._flagCenter ||
         this._flagFocal ||
         this._flagRadius ||
         this._flagStops ||
-        this._flagUnits
+        this._flagUnits ||
+        !CanvasUtils.isSameBox(box, this._renderer.box)
       ) {
-        let rect;
         let cx = this.center._x;
         let cy = this.center._y;
         let fx = this.focal._x;
         let fy = this.focal._y;
         let radius = this._radius;
 
-        if (/objectBoundingBox/i.test(this._units)) {
+        if (box) {
           // Convert objectBoundingBox units to userSpaceOnUse units
-          rect = parent.getBoundingClientRect(true);
-          cx = (cx - 0.5) * rect.width * 0.5;
-          cy = (cy - 0.5) * rect.height * 0.5;
-          fx = (fx - 0.5) * rect.width * 0.5;
-          fy = (fy - 0.5) * rect.height * 0.5;
-          radius *= Math.min(rect.width, rect.height);
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          cx = x + (cx - 0.5) * box.width * 0.5;
+          cy = y + (cy - 0.5) * box.height * 0.5;
+          fx = x + (fx - 0.5) * box.width * 0.5;
+          fy = y + (fy - 0.5) * box.height * 0.5;
+          radius *= Math.min(box.width, box.height);
         }
 
+        this._renderer.box = box;
         this._renderer.effect = ctx.createRadialGradient(
           cx,
           cy,
