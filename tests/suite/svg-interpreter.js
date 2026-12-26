@@ -5077,4 +5077,216 @@
       });
     })();
   });
+
+  QUnit.test('Two.interpret lines of text', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var interpret = function (markup) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg">' + markup + '</svg>'
+      )[0];
+      return two.interpret(svg.firstElementChild, false, false);
+    };
+    var describe = function (text) {
+      return [text.value, text.translation.x, text.translation.y];
+    };
+
+    var group = interpret(
+      '<text id="lines" x="10" y="20" font-size="20" fill="red" text-anchor="middle" opacity="0.5">\n' +
+        '  First\n' +
+        '  <tspan x="10" dy="1.5em">Second</tspan>\n' +
+        '  <tspan x="15" dy="30" fill="blue" text-anchor="end">Third\n <tspan>line</tspan></tspan>\n' +
+        '  <tspan>continued</tspan><!-- comment -->\n' +
+        '  <tspan x="10" dy="10"></tspan>\n' +
+        '  <tspan x="10" y="200">Last</tspan>\n' +
+        '</text>'
+    );
+    assert.ok(group instanceof Two.Group, 'Several lines become a group');
+    assert.deepEqual(
+      [group.id, group.translation.x, group.translation.y],
+      ['lines', 0, 0],
+      'The group has the id and no position'
+    );
+    assert.deepEqual(
+      group.children.map(describe),
+      [
+        ['First', 10, 20],
+        ['Second', 10, 50],
+        ['Third line continued', 15, 80],
+        ['Last', 10, 200],
+      ],
+      'Every line has its own position'
+    );
+    assert.deepEqual(
+      group.children.map(function (text) {
+        return [text.fill, text.size, text.alignment];
+      }),
+      [
+        ['red', 20, 'center'],
+        ['red', 20, 'center'],
+        ['blue', 20, 'right'],
+        ['red', 20, 'center'],
+      ],
+      'Lines inherit styles and can replace them'
+    );
+    assert.deepEqual(
+      [group.opacity, group.children[0].opacity, group.children[1].opacity],
+      [0.5, 1, 1],
+      'The opacity applies once'
+    );
+
+    var single = interpret('<text y="5">\n <tspan x="30" y="40">One</tspan>\n</text>');
+    assert.ok(single instanceof Two.Text, 'A single line stays a text');
+    assert.deepEqual(describe(single), ['One', 30, 40], 'At its own position');
+
+    single = interpret(
+      '<text fill="red"><tspan x="0" y="10" fill="blue" text-anchor="end">One</tspan></text>'
+    );
+    assert.deepEqual([single.fill, single.alignment], ['blue', 'right'], 'In its own style');
+
+    single = interpret(
+      '<text transform="matrix(0 2 -2 0 100 50)"><tspan x="5" y="10">One</tspan></text>'
+    );
+    assert.deepEqual(describe(single), ['One', 80, 60], 'Inside of the transform');
+
+    var shifted = interpret(
+      '<text y="20"><tspan x="0">E = mc</tspan><tspan dy="-6">2</tspan>' +
+        '<tspan x="0" dy="2em" font-size="13">Next</tspan></text>'
+    );
+    assert.deepEqual(
+      shifted.children.map(describe),
+      [
+        ['E = mc2', 0, 20],
+        ['Next', 0, 40],
+      ],
+      'A shift inside of a line only moves what follows'
+    );
+
+    single = interpret('<text opacity=".5"><tspan x="0" opacity=".4">One</tspan></text>');
+    assert.ok(Math.abs(single.opacity - 0.2) < 1e-6, 'Opacities multiply');
+
+    single = interpret('<text dx="8" y="20"><tspan x="10">One</tspan></text>');
+    assert.deepEqual(describe(single), ['One', 18, 20], 'The first line takes the dx');
+    single = interpret('<text y="10" dy="5" dx="3"><tspan x="10" dx="1" dy="2">One</tspan></text>');
+    assert.deepEqual(describe(single), ['One', 11, 12], 'Or replaces the shift');
+    shifted = interpret(
+      '<text y="10" dy="5">A<tspan x="0" dy="2">B</tspan><tspan x="0" dy="9"/>C</text>'
+    );
+    assert.deepEqual(
+      shifted.children.map(describe),
+      [['A', 0, 15], ['BC', 0, 17]],
+      'Later lines add to it and empty ones do nothing'
+    );
+
+    single = interpret('<text><tspan x="0">\n One\u00a0\u00a0two\u00a0 </tspan></text>');
+    assert.equal(single.value, 'One\u00a0\u00a0two\u00a0', 'Non-breaking spaces stay');
+
+    single = interpret('<text><tspan x="0" style="text-anchor: end">One</tspan></text>');
+    assert.equal(single.alignment, 'right', 'The anchor can be a style');
+
+    group = interpret(
+      '<text x="10" dx="8" y="20" font-size="20" text-decoration="underline"><tspan dx="3">A</tspan>' +
+        '<tspan x="20" dy="1.5em" font-size="0.5em">B</tspan><tspan x="0" font-size="80%">C</tspan></text>'
+    );
+    assert.deepEqual(
+      group.children.map(function (text) {
+        return describe(text).concat(text.size, text.decoration);
+      }),
+      [
+        ['A', 13, 20, 20, 'underline'],
+        ['B', 20, 35, 10, 'underline'],
+        ['C', 0, 35, 16, 'underline'],
+      ],
+      'Relative sizes, the decoration and a shift of the first child'
+    );
+
+    var plain = interpret('<text x="1" y="2">A <tspan fill="red">B</tspan> C</text>');
+    assert.deepEqual(describe(plain), ['A B C', 1, 2], 'Text without lines');
+
+    var used = QUnit.Utils.textToDOM(
+      '<svg xmlns="http://www.w3.org/2000/svg"><defs>' +
+        '<text id="it" y="20"><tspan x="1">A</tspan></text>' +
+        '<text id="two"><tspan x="1" y="2">A</tspan><tspan x="1" y="20">B</tspan></text>' +
+        '<clipPath id="clip"><use href="#two" /></clipPath></defs>' +
+        '<use href="#it" x="10" y="30" /><use href="#two" x="10" y="30" />' +
+        '<rect clip-path="url(#clip)" width="9" height="9" />' +
+        '<use href="#it" transform="scale(2)" x="10" /></svg>'
+    )[0];
+    var shapes = two.interpret(used, false, false).children;
+    assert.deepEqual(
+      [describe(shapes[0]).slice(0, 2), shapes[1].children.map(describe)],
+      [['A', 11], [['A', 11, 32], ['B', 11, 50]]],
+      'Reused text'
+    );
+    assert.ok(shapes[2].mask instanceof Two.Text, 'Text that clips stays one shape');
+    assert.equal(shapes[3].translation.x, 22, 'Reused text with a transform');
+
+    var svg = QUnit.Utils.textToDOM(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.lines { fill: rgb(1, 2, 3); } .big { font-size: 40px; }</style>' +
+        '<g font-size="30"><g><text class="lines" opacity="0.5" text-decoration="underline">A<tspan x="0">B</tspan>' +
+        '<tspan x="0" dy="1em" class="big">C</tspan></text></g></g></svg>'
+    )[0];
+    document.body.appendChild(svg);
+    try {
+      var texts = two.interpret(svg, false, false).getByType(Two.Text);
+      assert.deepEqual(
+        texts.map(function (text) {
+          return [
+            text.value,
+            text.fill.replace(/\s/g, ''),
+            text.size,
+            text.opacity,
+            text.translation.y,
+            text.decoration,
+          ];
+        }),
+        [
+          ['A', 'rgb(1,2,3)', 30, 1, 0, 'underline'],
+          ['B', 'rgb(1,2,3)', 30, 1, 0, 'underline'],
+          ['C', 'rgb(1,2,3)', 40, 1, 40, 'underline'],
+        ],
+        'Every line has the styles of the page'
+      );
+    } finally {
+      svg.remove();
+    }
+  });
+
+  QUnit.test('Two.load lines of text', function (assert) {
+    assert.expect(2);
+    var done = assert.async();
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    two.load(
+      '<svg xmlns="http://www.w3.org/2000/svg"><text x="5" y="10" font-size="10" fill="red">' +
+        '<tspan x="5">One</tspan><tspan x="5" dy="2em" fill="blue">Two</tspan></text>' +
+        '<text transform="translate(100 50)"><tspan x="0" y="10" fill="green">Three</tspan></text></svg>',
+      function (group) {
+        var texts = group.getByType(Two.Text);
+        assert.deepEqual(
+          texts.map(function (text) {
+            return [text.value, text.translation.x, text.translation.y];
+          }),
+          [
+            ['One', 5, 10],
+            ['Two', 5, 30],
+            ['Three', 100, 60],
+          ]
+        );
+        assert.deepEqual(
+          texts.map(function (text) {
+            return text.fill;
+          }),
+          ['red', 'blue', 'green']
+        );
+        done();
+      }
+    );
+  });
 })();

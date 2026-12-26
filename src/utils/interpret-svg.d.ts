@@ -18,7 +18,7 @@ declare module 'two.js/src/utils/interpret-svg' {
     line: (node: any, parentStyles: any) => Line;
     lineargradient: (node: any, parentStyles: any) => LinearGradient;
     radialgradient: (node: any, parentStyles: any) => RadialGradient;
-    text: (node: any, parentStyles: any) => Text;
+    text: (node: any, parentStyles: any) => Text | Group;
     clippath: (node: any, parentStyles: any) => any;
     image: (node: any, parentStyles: any) => Sprite;
   };

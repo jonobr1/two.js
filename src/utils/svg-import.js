@@ -22,7 +22,7 @@ const presentation = [
 ];
 const attributes = new Set([
   'id', 'class',
-  'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'cx', 'cy', 'r',
+  'x', 'y', 'dx', 'dy', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'cx', 'cy', 'r',
   'rx', 'ry', 'fx', 'fy', 'd', 'points', 'transform', 'viewBox',
   'gradientUnits', 'gradientTransform', 'spreadMethod', 'offset',
   ...presentation,
