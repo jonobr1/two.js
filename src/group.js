@@ -1063,23 +1063,21 @@ export class Group extends Shape {
 
       for (i = 0; i < this.children.length; i++) {
         child = this.children[i];
-        l = child.length;
+        l = child.length || 0;
 
-        if (bd > sum + l) {
-          child.beginning = 1;
-          child.ending = 1;
-        } else if (ed < sum) {
-          child.beginning = 0;
-          child.ending = 0;
-        } else if (bd > sum && bd < sum + l) {
-          child.beginning = (bd - sum) / l;
-          child.ending = 1;
-        } else if (ed > sum && ed < sum + l) {
-          child.beginning = 0;
-          child.ending = (ed - sum) / l;
+        if (typeof child.beginning !== 'number') {
+          // Children like Two.Text can't be trimmed
+          continue;
+        }
+
+        if (l > 0) {
+          // Each end falls before, inside or after the child. Rounding must not
+          // trim a whole child, since paths only close when their ending is 1.
+          child.beginning = bd >= sum + l ? 1 : Math.max((bd - sum) / l, 0);
+          child.ending = ed >= sum + l ? 1 : Math.max((ed - sum) / l, 0);
         } else {
           child.beginning = 0;
-          child.ending = 1;
+          child.ending = sum >= bd && sum <= ed ? 1 : 0;
         }
 
         sum += l;
@@ -1171,7 +1169,7 @@ const proto = {
         }
         for (let i = 0; i < this.children.length; i++) {
           const child = this.children[i];
-          this._length += child.length;
+          this._length += child.length || 0;
         }
       }
       return this._length;

@@ -1448,6 +1448,53 @@ QUnit.test('Two.Shape transforms survive Object Conversion', function (assert) {
   );
 });
 
+QUnit.test('Two.Group beginning / ending trims', function (assert) {
+  var line = function () {
+    return new Two.Line(0, 0, 100, 0);
+  };
+  var group = new Two.Group(line(), line());
+  var trims = function (beginning, ending) {
+    group.beginning = beginning;
+    group.ending = ending;
+    group._update();
+    group.flagReset();
+    return group.children
+      .filter(function (child) {
+        return child instanceof Two.Path;
+      })
+      .map(function (child) {
+        return [child.beginning, child.ending].map(function (n) {
+          return Math.round(n * 1000) / 1000;
+        });
+      });
+  };
+
+  assert.deepEqual(trims(0.1, 0.2), [[0.2, 0.4], [0, 0]], 'Both ends inside the first child');
+  assert.deepEqual(trims(0.6, 0.9), [[1, 1], [0.2, 0.8]], 'Both ends inside the last child');
+  assert.deepEqual(trims(0.25, 0.75), [[0.5, 1], [0, 0.5]], 'Across both children');
+  assert.deepEqual(trims(0, 0.5), [[0, 1], [0, 0]], 'Ends where the last child starts');
+  assert.deepEqual(trims(0.5, 1), [[1, 1], [0, 1]], 'Begins where the first child ends');
+  assert.deepEqual(trims(0.2, 0.1), [[0.2, 0.4], [0, 0]], 'Swapped ends');
+  assert.deepEqual(trims(0, 0), [[0, 0], [0, 0]], 'Nothing');
+  assert.deepEqual(trims(0, 1), [[0, 1], [0, 1]], 'Everything');
+
+  group = new Two.Group(line(), new Two.Text('Two', 0, 0), line());
+  assert.strictEqual(group.length, 200, 'Text has no length');
+  assert.deepEqual(trims(0.25, 0.75), [[0.5, 1], [0, 0.5]], 'Trims around a text');
+
+  var whole = 0;
+  for (var radius = 1; radius <= 50; radius++) {
+    group = new Two.Group(
+      new Two.Circle(0, 0, radius),
+      new Two.Circle(0, 0, radius),
+      new Two.Circle(0, 0, radius)
+    );
+    trims(0.5, 1);
+    whole += group.children[2].ending === 1 ? 1 : 0;
+  }
+  assert.strictEqual(whole, 50, 'Rounding leaves the end of the last child alone');
+});
+
 QUnit.test('Two.Group strokeAttenuation', function (assert) {
   assert.expect(4);
 
