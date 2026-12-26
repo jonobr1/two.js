@@ -195,6 +195,48 @@
     );
   });
 
+  QUnit.test('Curves with a control coordinate at zero are not cut off', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 100, height: 100, ratio: 1 });
+    var gl = two.renderer.ctx;
+
+    // The right control of the first anchor lands exactly on y = 0.
+    var path = new Two.Path(
+      [
+        new Two.Anchor(10, 80, 0, 0, 0, -80, Two.Commands.move),
+        new Two.Anchor(90, 80, 0, -80, 0, 0, Two.Commands.curve),
+      ],
+      false,
+      false,
+      true
+    );
+    path.fill = 'red';
+    path.noStroke();
+    two.add(path);
+    two.update();
+
+    var pixel = new window.Uint8Array(4);
+    gl.readPixels(50, two.height - 40, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+
+    assert.deepEqual(
+      Array.prototype.slice.call(pixel),
+      [255, 0, 0, 255],
+      'The bulge of the curve is drawn.'
+    );
+
+    path.vertices.forEach(function (anchor) {
+      anchor.relative = false;
+      anchor.controls.left.clear();
+      anchor.controls.right.clear();
+    });
+    two.update();
+
+    assert.strictEqual(
+      path._renderer.rect.height,
+      0,
+      'Unset controls of absolute anchors are not part of the bounds.'
+    );
+  });
+
   QUnit.test('Two.makeCurve', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

@@ -447,12 +447,16 @@ const webgl = {
           return;
         }
 
-        a = v._relative ? cl.x + x : cl.x;
-        b = v._relative ? cl.y + y : cl.y;
-        c = v._relative ? cr.x + x : cr.x;
-        d = v._relative ? cr.y + y : cr.y;
+        // Controls of absolute anchors stay at 0, 0 until they are set
+        const relativeLeft = v._relative || (!cl.x && !cl.y);
+        const relativeRight = v._relative || (!cr.x && !cr.y);
 
-        if (!a || !b || !c || !d) {
+        a = relativeLeft ? cl.x + x : cl.x;
+        b = relativeLeft ? cl.y + y : cl.y;
+        c = relativeRight ? cr.x + x : cr.x;
+        d = relativeRight ? cr.y + y : cr.y;
+
+        if (isNaN(a) || isNaN(b) || isNaN(c) || isNaN(d)) {
           return;
         }
 
