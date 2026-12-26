@@ -721,12 +721,7 @@ export class Path extends Shape {
    * @description Return an object with top, left, right, bottom, width, and height parameters of the path.
    */
   getBoundingClientRect(shallow) {
-    let matrix, border, l, i, v0, v1;
-
-    let left = Infinity,
-      right = -Infinity,
-      top = Infinity,
-      bottom = -Infinity;
+    let matrix, border;
 
     // TODO: Update this to not __always__ update. Just when it needs to.
     this._update(true);
@@ -734,7 +729,6 @@ export class Path extends Shape {
     matrix = shallow ? this.matrix : this.worldMatrix;
 
     border = (this.linewidth || 0) / 2;
-    l = this._renderer.vertices.length;
 
     if (
       this.linewidth > 0 ||
@@ -760,6 +754,26 @@ export class Path extends Shape {
       }
     }
 
+    return this._measure(matrix.elements, border);
+  }
+
+  /**
+   * @name Two.Path#_measure
+   * @function
+   * @private
+   * @param {Number[]} e - The elements of the matrix to apply to the rendered vertices.
+   * @param {Number} border - The amount to expand the bounds by on every side.
+   * @returns {Object} - Returns object with top, left, right, bottom, width, height attributes.
+   */
+  _measure(e, border) {
+    const l = this._renderer.vertices.length;
+    let i, v0, v1;
+
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity;
+
     if (l <= 0) {
       return {
         width: 0,
@@ -775,7 +789,6 @@ export class Path extends Shape {
 
       // These coordinates never escape the bounds calculation. Transform them
       // directly instead of allocating a Matrix#multiply result per vertex.
-      const e = matrix.elements;
       const x0 = v0.x || 0, y0 = v0.y || 0;
       const x1 = v1.x || 0, y1 = v1.y || 0;
       const v0x = e[0] * x0 + e[1] * y0 + e[2];
@@ -1437,6 +1450,8 @@ export class Path extends Shape {
    */
   _update() {
     if (this._flagVertices) {
+      this._renderer.bounds = null;
+
       if (this._automatic) {
         this.plot();
       }
