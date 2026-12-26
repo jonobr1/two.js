@@ -50,7 +50,7 @@ function readReference(node, styles, reference = node) {
 const regex = {
   // Accept SVG 1.1 trailing decimal points, including before an exponent.
   number: /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g,
-  cssBackgroundImage: /url\(['"]?#([\w.-]*)['"]?\)/i,
+  cssBackgroundImage: /url\(\s*['"]?#([\w.-]*)['"]?\s*\)/i,
   unitSuffix: /[a-zA-Z%]*/i,
 };
 
@@ -129,9 +129,9 @@ function extractCSSText(text, styles) {
       continue;
     }
 
-    //Delete whitespace and line breaks from name and value
-    const trimmedName = name.replace(/\s/g, '');
-    const trimmedValue = value.replace(/\s/g, '');
+    // Values can be lists that are separated by spaces, such as dashes
+    const trimmedName = name.trim();
+    const trimmedValue = value.trim();
 
     styles[trimmedName] = trimmedValue;
   }
@@ -266,6 +266,16 @@ function getImportOpacity(value) {
   const number = parseFloat(value);
   if (!Number.isFinite(number)) return 1;
   return Math.max(0, Math.min(1, value.trim().endsWith('%') ? number / 100 : number));
+}
+
+function getDashes(value, offset) {
+  let dashes = (value.match(regex.number) || []).map(parseFloat);
+  // Zeros and negative numbers leave the stroke solid
+  if (!dashes.some((dash) => dash > 0) || dashes.some((dash) => dash < 0)) {
+    dashes = [];
+  }
+  dashes.offset = offset;
+  return dashes;
 }
 
 /**
@@ -472,6 +482,17 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
           break;
         }
         elem.linewidth = parseFloat(value);
+        break;
+      case 'stroke-dasharray':
+        if (elem instanceof Path || elem instanceof Text) {
+          // An inline style comes before the attribute
+          elem.dashes = getDashes(extracted[key] || value, elem.dashes.offset);
+        }
+        break;
+      case 'stroke-dashoffset':
+        if (elem instanceof Path || elem instanceof Text) {
+          elem.dashes.offset = parseFloat(extracted[key] || value) || 0;
+        }
         break;
       case 'opacity':
       case 'stroke-opacity':

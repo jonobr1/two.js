@@ -1786,6 +1786,67 @@
     );
   });
 
+  QUnit.test('Two.interpret dashed strokes', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var test = function (attributes, dashes, offset) {
+      ['<path d="M0 0 L10 0" ', '<text '].forEach(function (tag) {
+        var svg = QUnit.Utils.textToDOM(
+          '<svg xmlns="http://www.w3.org/2000/svg">' + tag + attributes + '/></svg>'
+        )[0];
+        var shape = two.interpret(svg.firstElementChild, false, false);
+        assert.deepEqual(shape.dashes.slice(), dashes, tag + attributes);
+        assert.strictEqual(shape.dashes.offset, offset, 'has its offset');
+      });
+    };
+
+    test('', [], 0);
+    test('stroke-dasharray="none"', [], 0);
+    test('stroke-dasharray="4"', [4], 0);
+    test('stroke-dasharray="4 2"', [4, 2], 0);
+    test('stroke-dasharray="4, 2.5,1"', [4, 2.5, 1], 0);
+    test('stroke-dasharray="4 2" stroke-dashoffset="3"', [4, 2], 3);
+    test('stroke-dashoffset="-3" stroke-dasharray="4 2"', [4, 2], -3);
+    test('style="stroke-dasharray: 4px, 2px; stroke-dashoffset: 1px"', [4, 2], 1);
+    test('style="stroke-dasharray: 4 2"', [4, 2], 0);
+    test('stroke-dasharray="0 0"', [], 0);
+    test('stroke-dasharray="4 2" style="stroke-dasharray: none"', [], 0);
+    test('stroke-dasharray="4" stroke-dashoffset="1" style="stroke-dashoffset: 2"', [4], 2);
+    test('stroke-dasharray="4 -2"', [], 0);
+
+    var svg = QUnit.Utils.textToDOM(
+      '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g">' +
+        '<stop offset="0" stop-color="red" /></linearGradient></defs>' +
+        '<path d="M0 0 L10 0" style="fill: url( #g ); stroke : rgb(1, 2, 3)" /></svg>'
+    )[0];
+    var path = two.interpret(svg, false, false).children[0];
+    assert.ok(path.fill instanceof Two.LinearGradient, 'Spaces in a url');
+    assert.equal(path.stroke.replace(/\s/g, ''), 'rgb(1,2,3)', 'Spaces in a color');
+  });
+
+  QUnit.test('Two.load dashed strokes', function (assert) {
+    assert.expect(2);
+    var done = assert.async();
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    two.load(
+      '<svg xmlns="http://www.w3.org/2000/svg"><g stroke-dasharray="4 2" stroke-dashoffset="3">' +
+        '<path d="M0 0 L10 0" /></g></svg>',
+      function (group) {
+        var path = group.getByType(Two.Path)[0];
+        assert.deepEqual(path.dashes.slice(), [4, 2], 'Dashes are inherited');
+        assert.strictEqual(path.dashes.offset, 3, 'The offset is inherited');
+        done();
+      }
+    );
+  });
+
   QUnit.test('Two.subdivide', function (assert) {
     assert.expect(3);
     assert.done = assert.async(3);
