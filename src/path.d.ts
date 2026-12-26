@@ -1,6 +1,7 @@
 declare module 'two.js/src/path' {
   export type CapProperties = 'butt' | 'round' | 'square';
   export type JoinProperties = 'miter' | 'round' | 'bevel';
+  export type FillRuleProperties = 'nonzero' | 'evenodd';
   /**
    * @name Two.Path
    * @class
@@ -45,6 +46,7 @@ declare module 'two.js/src/path' {
         cap?: CapProperties;
         join?: JoinProperties;
         miter?: number;
+        fillRule?: FillRuleProperties;
         closed?: boolean;
         curved?: boolean;
         automatic?: boolean;
@@ -322,6 +324,12 @@ declare module 'two.js/src/path' {
      * @see {@link https://www.w3.org/TR/SVG11/painting.html#StrokeMiterlimitProperty}
      */
     miter: number;
+    /**
+     * @name Two.Path#fillRule
+     * @property {String} - Either `'nonzero'` or `'evenodd'`. Determines which areas are inside of a path that overlaps itself or has several subpaths. Defaults to `'nonzero'`.
+     * @see {@link https://www.w3.org/TR/SVG11/painting.html#FillRuleProperty}
+     */
+    fillRule: FillRuleProperties;
     /**
      * @name Two.Path#vertices
      * @property {Anchor[]} - An ordered list of anchor points for rendering the path.

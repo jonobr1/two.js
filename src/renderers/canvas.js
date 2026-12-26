@@ -44,7 +44,7 @@ const canvas = {
     return type in canvas ? type : 'path';
   },
 
-  fillTransformedPath: function (ctx, fill) {
+  fillTransformedPath: function (ctx, fill, fillRule) {
     const { offset, scale, type } = fill._renderer;
     ctx.save();
     ctx.translate(-offset.x, -offset.y);
@@ -53,10 +53,10 @@ const canvas = {
     if (type === 'texture' && fill._repeat === 'no-repeat' && fill.loaded) {
       // Drawing the image once keeps the area outside its bounds transparent.
       // Some Canvas implementations extend edge pixels for non-repeating patterns.
-      ctx.clip();
+      ctx.clip(fillRule);
       ctx.drawImage(fill.image, 0, 0);
     } else {
-      ctx.fill();
+      ctx.fill(fillRule);
     }
 
     ctx.restore();
@@ -393,9 +393,9 @@ const canvas = {
           ctx.globalAlpha = opacity * this._fillOpacity;
           isOffset = fill._renderer && fill._renderer.offset;
           if (isOffset) {
-            canvas.fillTransformedPath(ctx, fill);
+            canvas.fillTransformedPath(ctx, fill, this._fillRule);
           } else {
-            ctx.fill();
+            ctx.fill(this._fillRule);
           }
         }
         if (!canvas.isHidden.test(stroke)) {
@@ -422,7 +422,7 @@ const canvas = {
       }
 
       if (clip && !parentClipped) {
-        ctx.clip();
+        ctx.clip(this._fillRule);
       }
 
       if (dashes && dashes.length > 0) {

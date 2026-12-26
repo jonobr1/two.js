@@ -15,6 +15,10 @@ QUnit.test('A single polygon can wind around a point twice', function (assert) {
     'Tracing the square twice keeps its center filled.');
   assert.notOk(pointInPolygons([square.concat(square.slice().reverse())], 50, 50),
     'Retracing the square in reverse cancels its winding.');
+  assert.notOk(pointInPolygons([square.concat(square)], 50, 50, 'evenodd'),
+    'The even-odd rule leaves out areas that are traced twice.');
+  assert.ok(pointInPolygons([square], 50, 50, 'evenodd'),
+    'The even-odd rule keeps areas that are traced once.');
   assert.notOk(pointInPolygons([square], -10, 0),
     'A ray along a horizontal edge stays outside the square.');
 });

@@ -555,6 +555,12 @@ const svg = {
         changed['stroke-miterlimit'] = this._miter;
       }
 
+      if (this._flagFillRule) {
+        changed['fill-rule'] = this._fillRule;
+        // The rule that applies while the path is a mask
+        changed['clip-rule'] = this._fillRule;
+      }
+
       if (this.dashes && this.dashes.length > 0) {
         changed['stroke-dasharray'] = this.dashes.join(' ');
         changed['stroke-dashoffset'] = this.dashes.offset || 0;
