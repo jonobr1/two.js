@@ -129,7 +129,11 @@ export class Gradient extends Element {
 
     for (let i = 0; i < Gradient.Properties.length; i++) {
       const k = Gradient.Properties[i];
-      if (k in gradient) {
+      if (k === 'stops' && gradient.stops) {
+        this.stops = gradient.stops.map((s) =>
+          s instanceof Stop ? s : Stop.fromObject(s)
+        );
+      } else if (k in gradient) {
         this[k] = gradient[k];
       }
     }
@@ -144,11 +148,7 @@ export class Gradient extends Element {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const result = {
-      stops: this.stops.map((s) => {
-        return s.toObject();
-      }),
-    };
+    const result = super.toObject.call(this);
 
     _.each(
       Gradient.Properties,
@@ -157,6 +157,10 @@ export class Gradient extends Element {
       },
       this
     );
+
+    result.stops = (this.stops || []).map((s) => {
+      return s.toObject();
+    });
 
     return result;
   }

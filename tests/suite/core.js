@@ -1650,6 +1650,50 @@ QUnit.test('Two.Text Object Conversion', function (assert) {
   );
 });
 
+QUnit.test('Two.Text Object Conversion with effects', function (assert) {
+  var text = new Two.Text('Two', 1, 2);
+  text.fill = new Two.LinearGradient(0, 0, 1, 1, [
+    new Two.Stop(0, 'red'),
+    new Two.Stop(1, 'blue', 0.5),
+  ]);
+  text.stroke = new Two.RadialGradient(0, 0, 5, [new Two.Stop(0, 'lime')]);
+
+  var copy = Two.Text.fromObject(JSON.parse(JSON.stringify(text.toObject())));
+
+  assert.equal(copy.value, 'Two', 'The value is kept');
+  assert.ok(copy.fill instanceof Two.LinearGradient, 'The fill is a gradient');
+  assert.deepEqual(
+    copy.fill.stops.map(function (stop) {
+      return [stop.offset, stop.color, stop.opacity];
+    }),
+    [
+      [0, 'red', 1],
+      [1, 'blue', 0.5],
+    ],
+    'The stops of the fill are kept'
+  );
+  assert.deepEqual([copy.fill.right.x, copy.fill.right.y], [1, 1]);
+  assert.ok(copy.stroke instanceof Two.RadialGradient, 'So is the stroke');
+  assert.equal(copy.stroke.radius, 5);
+
+  copy = new Two.Text().copy(text.toObject());
+  assert.ok(copy.fill instanceof Two.LinearGradient, 'copy restores the fill');
+  assert.ok(copy.stroke instanceof Two.RadialGradient, 'copy restores the stroke');
+  assert.equal(new Two.Text().copy(text).fill, text.fill, 'copy shares live effects');
+
+  var path = new Two.Path([new Two.Anchor(0, 0)]);
+  path.fill = text.fill;
+  path = Two.Path.fromObject(JSON.parse(JSON.stringify(path.toObject())));
+  assert.ok(path.fill instanceof Two.LinearGradient, 'Paths keep gradients too');
+  assert.equal(path.fill.stops.length, 2);
+
+  text.fill = 'red';
+  assert.equal(text.toObject().fill, 'red', 'Colors stay strings');
+
+  text.fill = new Two.LinearGradient(0, 0, 1, 1);
+  assert.deepEqual(text.toObject().fill.stops, [], 'Stops are optional');
+});
+
 QUnit.test('Two.RadialGradient.copy', function (assert) {
   assert.expect(5);
 
