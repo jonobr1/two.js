@@ -46,6 +46,126 @@
     }
   });
 
+  QUnit.test('Dashed strokes only refresh their texture on change', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 100, height: 100, ratio: 1 });
+    var shapes = [
+      two.makeRectangle(50, 50, 50, 50),
+      two.makeText('Dash', 50, 50),
+      two.makePoints(50, 50),
+    ];
+    var gl = two.renderer.ctx;
+    var texImage2D = gl.texImage2D;
+    var uploads;
+    gl.texImage2D = function () {
+      uploads++;
+      return texImage2D.apply(this, arguments);
+    };
+    var update = function () {
+      uploads = 0;
+      two.update();
+      return uploads;
+    };
+    var each = function (callback) {
+      shapes.forEach(function (shape) {
+        callback(shape);
+      });
+    };
+
+    try {
+      each(function (shape) {
+        shape.stroke = 'red';
+        shape.linewidth = 2;
+        shape.dashes = [4, 2];
+      });
+      assert.strictEqual(update(), 3, 'First frame');
+      assert.strictEqual(update(), 0, 'Nothing changed');
+
+      each(function (shape) {
+        shape.dashes.offset = 3;
+      });
+      assert.strictEqual(update(), 3, 'The offset changed');
+      assert.strictEqual(update(), 0, 'Nothing changed after the offset');
+
+      each(function (shape) {
+        shape.dashes[0] = 6;
+      });
+      assert.strictEqual(update(), 3, 'A dash changed in place');
+      assert.strictEqual(update(), 0, 'Nothing changed after the dash');
+
+      shapes[1].direction = 'rtl';
+      shapes[2].size = 40;
+      assert.strictEqual(update(), 2, 'The direction and the size changed');
+
+      two.scene.scale = 2;
+      assert.strictEqual(update(), 3, 'The scale of the parent changed');
+      two.scene.translation.x = 10;
+      assert.strictEqual(update(), 0, 'The parent moved');
+
+      two.renderer.setSize(100, 100, 2);
+      assert.strictEqual(update(), 3, 'The ratio changed');
+      two.renderer.setSize(120, 120, 2);
+      assert.strictEqual(update(), 0, 'Only the size of the renderer changed');
+
+      each(function (shape) {
+        shape.fill = new Two.LinearGradient(0, 0, 1, 0, [new Two.Stop(0, 'red')]);
+        shape.stroke = new Two.LinearGradient(0, 0, 1, 0, [new Two.Stop(0, 'red')]);
+      });
+      assert.strictEqual(update(), 3, 'The colors became gradients');
+      assert.strictEqual(update(), 0, 'Nothing changed after the gradients');
+      each(function (shape) {
+        shape.fill.units = 'userSpaceOnUse';
+      });
+      assert.strictEqual(update(), 3, 'The units of the fill changed');
+      each(function (shape) {
+        shape.stroke.units = 'userSpaceOnUse';
+      });
+      assert.strictEqual(update(), 3, 'The units of the stroke changed');
+      assert.strictEqual(update(), 0, 'Nothing changed after the units');
+
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 4;
+      var stop = [new Two.Stop(0, 'red')];
+      var shared = {
+        'linear gradient': new Two.LinearGradient(0, 0, 1, 0, stop),
+        'radial gradient': new Two.RadialGradient(0, 0, 1, stop),
+        texture: new Two.Texture(canvas),
+      };
+      Object.keys(shared).forEach(function (name) {
+        var effect = shared[name];
+        each(function (shape) {
+          shape.fill = 'blue';
+          shape.stroke = effect;
+        });
+        update();
+        update();
+        assert.strictEqual(update(), 0, 'Nothing changed with a shared ' + name);
+        var changes = {
+          units: 'userSpaceOnUse',
+          center: new Two.Vector(1, 1),
+          offset: new Two.Vector(1, 1),
+          repeat: 'repeat',
+          scale: 2,
+        };
+        Object.keys(changes).forEach(function (property) {
+          if (!(property in effect)) {
+            return;
+          }
+          effect[property] = changes[property];
+          assert.strictEqual(update(), 3, 'The ' + property + ' of a shared ' + name);
+          assert.strictEqual(update(), 0, 'Nothing changed after the ' + property);
+        });
+      });
+
+      each(function (shape) {
+        shape.dashes = [];
+      });
+      assert.strictEqual(update(), 3, 'The dashes were removed');
+      assert.strictEqual(update(), 0, 'Nothing changed after the removal');
+    } finally {
+      gl.texImage2D = texImage2D;
+    }
+  });
+
   QUnit.test('Two.makeLine', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

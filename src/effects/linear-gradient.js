@@ -168,7 +168,12 @@ export class LinearGradient extends Gradient {
    * @nota-bene Try not to call this method more than once a frame.
    */
   _update() {
-    if (this._flagEndPoints || this._flagSpread || this._flagStops) {
+    if (
+      this._flagEndPoints ||
+      this._flagSpread ||
+      this._flagStops ||
+      this._flagUnits
+    ) {
       this.trigger(Events.Types.change);
     }
 

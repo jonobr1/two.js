@@ -532,6 +532,9 @@ export class Texture extends Element {
           }.bind(this)
         );
       }
+    } else if (this._flagRepeat || this._flagOffset || this._flagScale) {
+      // Shapes that share this texture all have to know
+      this.trigger(Events.Types.change);
     }
 
     if (this._image && this._image.readyState >= 4) {

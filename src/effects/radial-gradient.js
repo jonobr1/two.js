@@ -211,10 +211,11 @@ export class RadialGradient extends Gradient {
   _update() {
     if (
       this._flagRadius ||
-      this._flatCenter ||
+      this._flagCenter ||
       this._flagFocal ||
       this._flagSpread ||
-      this._flagStops
+      this._flagStops ||
+      this._flagUnits
     ) {
       this.trigger(Events.Types.change);
     }
