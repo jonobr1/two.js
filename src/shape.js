@@ -308,6 +308,21 @@ export class Shape extends Element {
   }
 
   /**
+   * @private
+   * @description Copy onto a new shape with independent transform vectors.
+   */
+  _copyForClone(shape, copy = this.copy) {
+    copy.call(this, shape);
+
+    this.position = this.position.clone();
+    if (this.scale instanceof Vector) {
+      this.scale = this.scale.clone();
+    }
+
+    return this;
+  }
+
+  /**
    * @name Two.Shape#clone
    * @function
    * @param {Two.Group} [parent] - Optional argument to automatically add the shape to a scenegraph.
@@ -315,17 +330,7 @@ export class Shape extends Element {
    * @description Create a new {@link Two.Shape} with the same values as the current shape.
    */
   clone(parent) {
-    const clone = new Shape();
-
-    clone.position.copy(this.position);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
+    const clone = new Shape()._copyForClone(this);
 
     if (parent) {
       parent.add(clone);

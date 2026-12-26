@@ -298,26 +298,7 @@ export class RoundedRectangle extends Path {
    * @description Create a new instance of {@link Two.RoundedRectangle} with the same properties of the current path.
    */
   clone(parent) {
-    const width = this.width;
-    const height = this.height;
-    const radius = this.radius;
-
-    const clone = new RoundedRectangle(0, 0, width, height, radius);
-
-    clone.translation.copy(this.translation);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
-
-    for (let i = 0; i < Path.Properties.length; i++) {
-      const k = Path.Properties[i];
-      clone[k] = this[k];
-    }
+    const clone = new RoundedRectangle()._copyForClone(this);
 
     if (parent) {
       parent.add(clone);

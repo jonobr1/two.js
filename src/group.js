@@ -540,7 +540,7 @@ export class Group extends Shape {
     //  * be rethought and fixed.
     //  */
 
-    const clone = new Group();
+    const clone = new Group()._copyForClone(this, super.copy);
     const children = this.children.map(function (child) {
       return child.clone();
     });
@@ -548,18 +548,21 @@ export class Group extends Shape {
     clone.add(children);
 
     clone.opacity = this.opacity;
+    clone.visible = this.visible;
+
+    // Copy the backing fields: the setters would restyle the cloned children
+    for (let i = 0; i < Group.Properties.length; i++) {
+      const k = Group.Properties[i];
+      clone[`_${k}`] = this[`_${k}`];
+    }
+    clone._strokeAttenuation = this._strokeAttenuation;
+    clone._beginning = this._beginning;
+    clone._ending = this._ending;
+    clone._flagBeginning = this._flagBeginning;
+    clone._flagEnding = this._flagEnding;
 
     if (this.mask) {
       clone.mask = this.mask;
-    }
-
-    clone.translation.copy(this.translation);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.className = this.className;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
     }
 
     if (parent) {

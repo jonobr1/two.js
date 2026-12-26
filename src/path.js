@@ -526,28 +526,7 @@ export class Path extends Shape {
    * @description Create a new instance of {@link Two.Path} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Path();
-
-    for (let j = 0; j < this.vertices.length; j++) {
-      clone.vertices.push(this.vertices[j].clone());
-    }
-
-    for (let i = 0; i < Path.Properties.length; i++) {
-      const k = Path.Properties[i];
-      clone[k] = this[k];
-    }
-
-    clone.className = this.className;
-
-    clone.translation.copy(this.translation);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
+    const clone = new Path()._copyForClone(this);
 
     if (parent) {
       parent.add(clone);
