@@ -758,6 +758,78 @@
     );
   });
 
+  QUnit.test('Thick text strokes are not cut off', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 200, height: 200, ratio: 1 });
+    var gl = two.renderer.ctx;
+    var pixels = new window.Uint8Array(4 * 200 * 200);
+
+    // The edges of everything that is drawn: left, top, right, bottom.
+    var edges = function () {
+      var box = [200, 200, -1, -1];
+      two.update();
+      gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      for (var i = 0; i < 200 * 200; i++) {
+        if (pixels[i * 4 + 3] > 127) {
+          var x = i % 200;
+          var y = 199 - Math.floor(i / 200);
+          box = [
+            Math.min(box[0], x),
+            Math.min(box[1], y),
+            Math.max(box[2], x),
+            Math.max(box[3], y),
+          ];
+        }
+      }
+      return box;
+    };
+
+    var text = two.makeText('\u2588', 100, 100, { size: 40 });
+    text.fill = 'red';
+
+    [
+      ['center', 'middle'],
+      ['left', 'top'],
+      ['right', 'bottom'],
+      ['center', 'baseline'],
+    ].forEach(function (style) {
+      text.alignment = style[0];
+      text.baseline = style[1];
+
+      text.noStroke();
+      var plain = edges();
+
+      text.stroke = 'blue';
+      text.linewidth = 30;
+      var stroked = edges();
+
+      // Half of the stroke is outside of the text.
+      var grown = [
+        plain[0] - stroked[0],
+        plain[1] - stroked[1],
+        stroked[2] - plain[2],
+        stroked[3] - plain[3],
+      ];
+      assert.ok(
+        grown.every(function (amount) {
+          return Math.abs(amount - 15) <= 2;
+        }),
+        style.join(' ') + ' text grows by 15 on every side: ' + grown.join(', ')
+      );
+    });
+
+    var before = edges();
+    text.size = 160;
+    text.scale = 0.25;
+    text.strokeAttenuation = false;
+    var after = edges();
+    assert.ok(
+      after.every(function (edge, i) {
+        return Math.abs(edge - before[i]) <= 2;
+      }),
+      'A stroke that ignores the scale fits too: ' + after.join(', ')
+    );
+  });
+
   QUnit.test('Two.makeText', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
