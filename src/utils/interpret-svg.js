@@ -638,6 +638,46 @@ function updateDefsCache(node, defsCache) {
   }
 }
 
+function readStops(node, parentStyles) {
+  const stops = [];
+  const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
+  for (let i = 0; i < node.children.length; i++) {
+    const child = node.children[i];
+
+    let offset = child.getAttribute('offset');
+    if (/%/gi.test(offset)) {
+      offset = parseFloat(offset.replace(/%/gi, '')) / 100;
+    }
+    offset = parseFloat(offset);
+
+    let color = child.getAttribute('stop-color');
+    let opacity = child.getAttribute('stop-opacity');
+    let style = child.getAttribute('style');
+
+    let matches;
+    if (color === null) {
+      matches = style ? style.match(/stop-color:\s?([#a-fA-F0-9]*)/) : false;
+      color = matches && matches.length > 1 ? matches[1] : undefined;
+    }
+
+    if (opacity === null) {
+      matches = style ? style.match(/stop-opacity:\s?([0-9.-]*)/) : false;
+      opacity = matches && matches.length > 1 ? parseFloat(matches[1]) : 1;
+    } else {
+      opacity = parseFloat(opacity);
+    }
+
+    if (importedStyles) {
+      const stopStyles = getSvgImportStyles(child, importedStyles, true);
+      color = stopStyles['stop-color'] || '#000';
+      opacity = parseFloat(stopStyles['stop-opacity'] || '1');
+    }
+
+    stops.push(new Stop(offset, color, opacity));
+  }
+  return stops;
+}
+
 /**
  * @name Two.Utils.getScene
  * @param {Two.Shape} node - The currently available object in the scenegraph.
@@ -964,9 +1004,6 @@ export const read = {
               result.addSelf(coord);
             }
 
-            // result.controls.left.copy(result);
-            // result.controls.right.copy(result);
-
             coord = result;
             break;
 
@@ -990,9 +1027,6 @@ export const read = {
             if (relative) {
               result[a] += coord[a];
             }
-
-            // result.controls.left.copy(result);
-            // result.controls.right.copy(result);
 
             coord = result;
             break;
@@ -1302,42 +1336,7 @@ export const read = {
       y2 -= oy;
     }
 
-    const stops = [];
-    const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
-    for (let i = 0; i < node.children.length; i++) {
-      const child = node.children[i];
-
-      let offset = child.getAttribute('offset');
-      if (/%/gi.test(offset)) {
-        offset = parseFloat(offset.replace(/%/gi, '')) / 100;
-      }
-      offset = parseFloat(offset);
-
-      let color = child.getAttribute('stop-color');
-      let opacity = child.getAttribute('stop-opacity');
-      let style = child.getAttribute('style');
-
-      let matches;
-      if (color === null) {
-        matches = style ? style.match(/stop-color:\s?([#a-fA-F0-9]*)/) : false;
-        color = matches && matches.length > 1 ? matches[1] : undefined;
-      }
-
-      if (opacity === null) {
-        matches = style ? style.match(/stop-opacity:\s?([0-9.-]*)/) : false;
-        opacity = matches && matches.length > 1 ? parseFloat(matches[1]) : 1;
-      } else {
-        opacity = parseFloat(opacity);
-      }
-
-      if (importedStyles) {
-        const stopStyles = getSvgImportStyles(child, importedStyles, true);
-        color = stopStyles['stop-color'] || '#000';
-        opacity = parseFloat(stopStyles['stop-opacity'] || '1');
-      }
-
-      stops.push(new Stop(offset, color, opacity));
-    }
+    const stops = readStops(node, parentStyles);
 
     const gradient = new LinearGradient(x1, y1, x2, y2, stops);
 
@@ -1385,42 +1384,7 @@ export const read = {
       fy -= oy;
     }
 
-    const stops = [];
-    const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
-    for (let i = 0; i < node.children.length; i++) {
-      const child = node.children[i];
-
-      let offset = child.getAttribute('offset');
-      if (/%/gi.test(offset)) {
-        offset = parseFloat(offset.replace(/%/gi, '')) / 100;
-      }
-      offset = parseFloat(offset);
-
-      let color = child.getAttribute('stop-color');
-      let opacity = child.getAttribute('stop-opacity');
-      let style = child.getAttribute('style');
-
-      let matches;
-      if (color === null) {
-        matches = style ? style.match(/stop-color:\s?([#a-fA-F0-9]*)/) : false;
-        color = matches && matches.length > 1 ? matches[1] : undefined;
-      }
-
-      if (opacity === null) {
-        matches = style ? style.match(/stop-opacity:\s?([0-9.-]*)/) : false;
-        opacity = matches && matches.length > 1 ? parseFloat(matches[1]) : 1;
-      } else {
-        opacity = parseFloat(opacity);
-      }
-
-      if (importedStyles) {
-        const stopStyles = getSvgImportStyles(child, importedStyles, true);
-        color = stopStyles['stop-color'] || '#000';
-        opacity = parseFloat(stopStyles['stop-opacity'] || '1');
-      }
-
-      stops.push(new Stop(offset, color, opacity));
-    }
+    const stops = readStops(node, parentStyles);
 
     const gradient = new RadialGradient(cx, cy, r, stops, fx, fy);
 

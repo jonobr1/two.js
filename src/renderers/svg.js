@@ -404,27 +404,6 @@ const svg = {
         }
       }
 
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-
-      // if (this._flagClip) {
-
-      //   clip = svg.getClip(this, domElement);
-      //   elem = this._renderer.elem;
-
-      //   if (this._clip) {
-      //     elem.removeAttribute('id');
-      //     clip.setAttribute('id', this.id);
-      //     clip.appendChild(elem);
-      //   } else {
-      //     clip.removeAttribute('id');
-      //     elem.setAttribute('id', this.id);
-      //     this.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
-      //   }
-
-      // }
-
       if (this._flagMask) {
         if (this._mask) {
           const prop = svg.getRendererType(this._mask._renderer.type);
@@ -586,10 +565,6 @@ const svg = {
           this.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
         }
       }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
 
       if (this._flagMask) {
         if (this._mask) {
@@ -856,10 +831,6 @@ const svg = {
           this.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
         }
       }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
 
       if (this._flagMask) {
         if (this._mask) {

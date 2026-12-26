@@ -73,8 +73,6 @@ export class RoundedRectangle extends Path {
       );
     }
 
-    // points[points.length - 1].command = Two.Commands.close;
-
     super(points);
 
     this._renderer.type = 'rounded-rectangle';

@@ -153,26 +153,6 @@ declare module 'two.js/src/utils/curves' {
     b: Vector,
     relative?: boolean
   ): Vector;
-  /**
-   * @name Two.Utils.getAnchorsFromArcData
-   * @function
-   * @param {Vector} center
-   * @param {Number} xAxisRotation
-   * @param {Number} rx - x radius
-   * @param {Number} ry - y radius
-   * @param {Number} ts
-   * @param {Number} td
-   * @param {Boolean} [ccw=false] - Set path traversal to counter-clockwise
-   */
-  export function getAnchorsFromArcData(
-    center: Vector,
-    xAxisRotation: number,
-    rx: number,
-    ry: number,
-    ts: number,
-    td: number,
-    ccw?: boolean
-  ): void;
   import { Anchor } from 'two.js/src/anchor';
   import { Vector } from 'two.js/src/vector';
 }

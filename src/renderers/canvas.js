@@ -86,7 +86,6 @@ const canvas = {
         (parent && parent._renderer ? parent._renderer.opacity : 1);
 
       const mask = this._mask;
-      // const clip = this._clip;
 
       const defaultMatrix = isDefaultMatrix(matrix);
       const shouldIsolate = !defaultMatrix || !!mask;
@@ -96,7 +95,6 @@ const canvas = {
       }
 
       this._renderer.context.ctx = ctx;
-      // this._renderer.context.clip = clip;
 
       if (shouldIsolate) {
         ctx.save();
@@ -128,14 +126,6 @@ const canvas = {
       if (shouldIsolate) {
         ctx.restore();
       }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-
-      // if (clip) {
-      //   ctx.clip();
-      // }
 
       if (_.isFunction(this._renderer.onAfterRender)) {
         this._renderer.onAfterRender();
@@ -228,9 +218,6 @@ const canvas = {
         );
       }
 
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
       if (mask) {
         const prop = canvas.getRendererType(mask._renderer.type);
         canvas[prop].render.call(mask, ctx, true);
@@ -642,9 +629,6 @@ const canvas = {
         );
       }
 
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
       if (mask) {
         const prop = canvas.getRendererType(mask._renderer.type);
         canvas[prop].render.call(mask, ctx, true);

@@ -1662,12 +1662,6 @@ const webgl = {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-
-    // if ('EXT_texture_filter_anisotropic' in gl.extensions) {
-    //   const e = gl.extensions.EXT_texture_filter_anisotropic;
-    //   const maxAnisotropy = gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-    //   gl.texParameterf(gl.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, maxAnisotropy);
-    // }
   },
 
   program: {
