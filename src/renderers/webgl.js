@@ -44,6 +44,63 @@ function strokeWidthChanged(shape, matrixChanged) {
   );
 }
 
+// Dashes are a plain array that can be edited in place without setting a flag,
+// so compare them with the ones in the current texture.
+function dashesChanged(shape) {
+  const dashes = shape.dashes;
+  const drawn = shape._renderer.dashes;
+  const length = dashes ? dashes.length : 0;
+
+  if (!drawn || drawn.length !== length) {
+    return length > 0 || !!drawn;
+  }
+  if (length > 0 && drawn.offset !== (dashes.offset || 0)) {
+    return true;
+  }
+  for (let i = 0; i < length; i++) {
+    if (drawn[i] !== dashes[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// A parent can change the scale and setSize the ratio, and dashes drawn for
+// other ones are blurry.
+function dashesScaled(shape, ratio) {
+  const { dashes, scale } = shape._renderer;
+  return (
+    !!dashes &&
+    dashes.length > 0 &&
+    (dashes.scaleX !== scale.x ||
+      dashes.scaleY !== scale.y ||
+      dashes.ratio !== ratio)
+  );
+}
+
+function rememberDashes(shape, ratio) {
+  const dashes = shape.dashes;
+  const length = dashes ? dashes.length : 0;
+
+  if (length > 0 || shape._renderer.dashes) {
+    const drawn = shape._renderer.dashes || (shape._renderer.dashes = []);
+    drawn.length = length;
+    for (let i = 0; i < length; i++) {
+      drawn[i] = dashes[i];
+    }
+    drawn.offset = (dashes && dashes.offset) || 0;
+    drawn.scaleX = shape._renderer.scale.x;
+    drawn.scaleY = shape._renderer.scale.y;
+    drawn.ratio = ratio;
+  }
+}
+
+function unitsChanged(shape) {
+  const fill = shape._fill;
+  const stroke = shape._stroke;
+  return !!((fill && fill._flagUnits) || (stroke && stroke._flagUnits));
+}
+
 const webgl = {
   precision: 0.9,
 
@@ -508,7 +565,7 @@ const webgl = {
       const flagParentMatrix = parent._matrix.manual || parent._flagMatrix;
       const flagMatrix = this._matrix.manual || this._flagMatrix;
       const parentChanged = this._renderer.parent !== parent;
-      const flagTexture =
+      let flagTexture =
         this._flagVertices ||
         this._flagFill ||
         (this._fill instanceof LinearGradient &&
@@ -544,7 +601,7 @@ const webgl = {
             this._stroke._flagVideo ||
             this._stroke._flagRepeat ||
             this._stroke._flagOffset ||
-            this._fill._flagScale)) ||
+            this._stroke._flagScale)) ||
         this._flagStroke ||
         strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
@@ -554,7 +611,8 @@ const webgl = {
         this._flagJoin ||
         this._flagMiter ||
         this._flagScale ||
-        (this.dashes && this.dashes.length > 0) ||
+        dashesChanged(this) ||
+        unitsChanged(this) ||
         !this._renderer.texture;
 
       if (flagParentMatrix || flagMatrix || parentChanged) {
@@ -585,6 +643,7 @@ const webgl = {
         }
         this._renderer.scale.x = sx < 0 ? -sx : sx;
         this._renderer.scale.y = sy < 0 ? -sy : sy;
+        flagTexture = flagTexture || dashesScaled(this, gl.renderer.ratio);
 
         if (parentChanged) {
           this._renderer.parent = parent;
@@ -821,7 +880,7 @@ const webgl = {
       const commands = this._renderer.vertices;
       const length = this._renderer.collection.length;
       const flagVertices = this._flagVertices;
-      const flagTexture =
+      let flagTexture =
         this._flagFill ||
         (this._fill instanceof LinearGradient &&
           (this._fill._flagSpread ||
@@ -856,14 +915,16 @@ const webgl = {
             this._stroke._flagVideo ||
             this._stroke._flagRepeat ||
             this._stroke._flagOffset ||
-            this._fill._flagScale)) ||
+            this._stroke._flagScale)) ||
         this._flagStroke ||
         strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
         parent._flagOpacity ||
         this._flagVisible ||
         this._flagScale ||
-        (this.dashes && this.dashes.length > 0) ||
+        this._flagSize ||
+        dashesChanged(this) ||
+        unitsChanged(this) ||
         !this._renderer.texture;
 
       if (flagParentMatrix || flagMatrix || parentChanged) {
@@ -894,6 +955,7 @@ const webgl = {
         }
         this._renderer.scale.x = sx < 0 ? -sx : sx;
         this._renderer.scale.y = sy < 0 ? -sy : sy;
+        flagTexture = flagTexture || dashesScaled(this, gl.renderer.ratio);
 
         if (parentChanged) {
           this._renderer.parent = parent;
@@ -1261,7 +1323,7 @@ const webgl = {
       const flagParentMatrix = parent._matrix.manual || parent._flagMatrix;
       const flagMatrix = this._matrix.manual || this._flagMatrix;
       const parentChanged = this._renderer.parent !== parent;
-      const flagTexture =
+      let flagTexture =
         this._flagVertices ||
         this._flagFill ||
         (this._fill instanceof LinearGradient &&
@@ -1297,7 +1359,7 @@ const webgl = {
             this._stroke._flagVideo ||
             this._stroke._flagRepeat ||
             this._stroke._flagOffset ||
-            this._fill._flagScale)) ||
+            this._stroke._flagScale)) ||
         this._flagStroke ||
         strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
@@ -1313,7 +1375,9 @@ const webgl = {
         this._flagStyle ||
         this._flagWeight ||
         this._flagDecoration ||
-        (this.dashes && this.dashes.length > 0) ||
+        this._flagDirection ||
+        dashesChanged(this) ||
+        unitsChanged(this) ||
         !this._renderer.texture;
 
       if (flagParentMatrix || flagMatrix || parentChanged) {
@@ -1344,6 +1408,7 @@ const webgl = {
         }
         this._renderer.scale.x = sx < 0 ? -sx : sx;
         this._renderer.scale.y = sy < 0 ? -sy : sy;
+        flagTexture = flagTexture || dashesScaled(this, gl.renderer.ratio);
 
         if (parentChanged) {
           this._renderer.parent = parent;
@@ -1656,6 +1721,7 @@ const webgl = {
       this.canvas,
     );
     elem._renderer.strokeWidth = strokeWidth;
+    rememberDashes(elem, gl.renderer.ratio);
 
     // Set the parameters so we can render any size image.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
