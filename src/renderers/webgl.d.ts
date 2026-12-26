@@ -35,6 +35,12 @@ declare module 'two.js/src/renderers/webgl' {
                  */
         render: (gl: any, programs: any) => any;
       };
+      mask: {
+        begin: (gl: any, programs: any, elem: any) => void;
+        end: (gl: any, programs: any) => void;
+        apply: (gl: any, stencil: any) => void;
+        levels: number;
+      };
       path: {
         updateCanvas: (elem: any) => void;
         getBoundingClientRect: (vertices: any, border: any, rect: any) => void;
@@ -112,6 +118,11 @@ declare module 'two.js/src/renderers/webgl' {
         height: number;
         ratio: number;
         flagged: boolean;
+      };
+      stencil: {
+        depth: number;
+        active: number;
+        writing: number;
       };
     };
     /**
