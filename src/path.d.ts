@@ -53,6 +53,7 @@ declare module 'two.js/src/path' {
         dashes?: number[] & {
           offset?: number;
         };
+        dashOffset?: number;
       }
     ): Path;
     constructor(

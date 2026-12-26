@@ -232,6 +232,11 @@ export class Points extends Shape {
       }
     }
 
+    if (typeof points.dashOffset === 'number') {
+      this.dashes = this.dashes.slice();
+      this.dashes.offset = points.dashOffset;
+    }
+
     return this;
   }
 
@@ -298,6 +303,11 @@ export class Points extends Shape {
       },
       this
     );
+
+    // JSON leaves out the offset, because it is a property of an array
+    if (this.dashes && this.dashes.length > 0) {
+      result.dashOffset = this.dashes.offset || 0;
+    }
 
     return result;
   }

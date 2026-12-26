@@ -33,6 +33,7 @@ declare module 'two.js/src/shapes/points' {
         dashes: number[] & {
           offset?: number;
         };
+        dashOffset?: number;
       }
     ): Points;
     constructor(vertices?: Vector[]);

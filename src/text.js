@@ -434,6 +434,11 @@ export class Text extends Shape {
       }
     }
 
+    if (typeof text.dashOffset === 'number') {
+      this.dashes = this.dashes.slice();
+      this.dashes.offset = text.dashOffset;
+    }
+
     return this;
   }
 
@@ -480,6 +485,11 @@ export class Text extends Shape {
     for (let i = 0; i < Text.Properties.length; i++) {
       const prop = Text.Properties[i];
       result[prop] = this[prop];
+    }
+
+    // JSON leaves out the offset, because it is a property of an array
+    if (this.dashes && this.dashes.length > 0) {
+      result.dashOffset = this.dashes.offset || 0;
     }
 
     return result;

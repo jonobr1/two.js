@@ -515,6 +515,11 @@ export class Path extends Shape {
       }
     }
 
+    if (typeof path.dashOffset === 'number') {
+      this.dashes = this.dashes.slice();
+      this.dashes.offset = path.dashOffset;
+    }
+
     return this;
   }
 
@@ -582,6 +587,11 @@ export class Path extends Shape {
       },
       this
     );
+
+    // JSON leaves out the offset, because it is a property of an array
+    if (this.dashes && this.dashes.length > 0) {
+      result.dashOffset = this.dashes.offset || 0;
+    }
 
     return result;
   }

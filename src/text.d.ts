@@ -62,6 +62,7 @@ declare module 'two.js/src/text' {
         dashes?: number[] & {
           offset?: number;
         };
+        dashOffset?: number;
       },
     ): Text;
 
