@@ -205,7 +205,7 @@ const webgl = {
       const stroke = elem._stroke;
       const linewidth = elem._linewidth;
       const fill = elem._fill;
-      const opacity = elem._renderer.opacity || elem._opacity;
+      const opacity = elem._renderer.opacity;
       const cap = elem._cap;
       const join = elem._join;
       const miter = elem._miter;
@@ -503,6 +503,9 @@ const webgl = {
       // Calculate what changed
 
       const parent = forcedParent || this.parent;
+      // A mask only defines a shape, so what it masks doesn't dim it.
+      const parentOpacity =
+        forcedParent || this._clip ? 1 : parent._renderer.opacity;
       const prop = CanvasRenderer.Utils.getRendererType(this._renderer.type);
       const program = programs[prop];
       const flagParentMatrix = parent._matrix.manual || parent._flagMatrix;
@@ -548,7 +551,8 @@ const webgl = {
         this._flagStroke ||
         strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
-        parent._flagOpacity ||
+        // Compared, since a hidden parent doesn't pass on its flags
+        this._renderer.opacity !== this._opacity * parentOpacity ||
         this._flagVisible ||
         this._flagCap ||
         this._flagJoin ||
@@ -616,7 +620,7 @@ const webgl = {
           this._renderer.rect = {};
         }
 
-        this._renderer.opacity = this._opacity * parent._renderer.opacity;
+        this._renderer.opacity = this._opacity * parentOpacity;
 
         webgl.path.getBoundingClientRect(
           this._renderer.vertices,
@@ -701,7 +705,7 @@ const webgl = {
       const stroke = elem._stroke;
       const linewidth = elem._linewidth;
       const fill = elem._fill;
-      const opacity = elem._renderer.opacity || elem._opacity;
+      const opacity = elem._renderer.opacity;
       const dashes = elem.dashes;
       const size = elem._size * ratio;
       const closed = elem._closed;
@@ -811,6 +815,9 @@ const webgl = {
 
       let size = this._size;
       const parent = forcedParent || this.parent;
+      // A mask only defines a shape, so what it masks doesn't dim it.
+      const parentOpacity =
+        forcedParent || this._clip ? 1 : parent._renderer.opacity;
       const program = programs[this._renderer.type];
       const sizeAttenuation = this._sizeAttenuation;
       const stroke = this._stroke;
@@ -860,7 +867,8 @@ const webgl = {
         this._flagStroke ||
         strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
-        parent._flagOpacity ||
+        // Compared, since a hidden parent doesn't pass on its flags
+        this._renderer.opacity !== this._opacity * parentOpacity ||
         this._flagVisible ||
         this._flagScale ||
         (this.dashes && this.dashes.length > 0) ||
@@ -917,7 +925,7 @@ const webgl = {
       }
 
       if (flagTexture) {
-        this._renderer.opacity = this._opacity * parent._renderer.opacity;
+        this._renderer.opacity = this._opacity * parentOpacity;
 
         webgl.updateTexture.call(webgl, gl, this);
       } else {
@@ -990,7 +998,7 @@ const webgl = {
       const stroke = elem._stroke;
       const linewidth = elem._linewidth;
       const fill = elem._fill;
-      const opacity = elem._renderer.opacity || elem._opacity;
+      const opacity = elem._renderer.opacity;
       const dashes = elem.dashes;
       const decoration = elem._decoration;
       const direction = elem._direction;
@@ -1257,6 +1265,9 @@ const webgl = {
       // Calculate what changed
 
       const parent = forcedParent || this.parent;
+      // A mask only defines a shape, so what it masks doesn't dim it.
+      const parentOpacity =
+        forcedParent || this._clip ? 1 : parent._renderer.opacity;
       const program = programs[this._renderer.type];
       const flagParentMatrix = parent._matrix.manual || parent._flagMatrix;
       const flagMatrix = this._matrix.manual || this._flagMatrix;
@@ -1301,7 +1312,8 @@ const webgl = {
         this._flagStroke ||
         strokeWidthChanged(this, flagParentMatrix || flagMatrix || parentChanged) ||
         this._flagOpacity ||
-        parent._flagOpacity ||
+        // Compared, since a hidden parent doesn't pass on its flags
+        this._renderer.opacity !== this._opacity * parentOpacity ||
         this._flagVisible ||
         this._flagScale ||
         this._flagValue ||
@@ -1375,7 +1387,7 @@ const webgl = {
           this._renderer.rect = {};
         }
 
-        this._renderer.opacity = this._opacity * parent._renderer.opacity;
+        this._renderer.opacity = this._opacity * parentOpacity;
 
         webgl.text.getBoundingClientRect(this, this._renderer.rect);
 
