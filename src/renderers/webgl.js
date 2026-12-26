@@ -648,23 +648,13 @@ const webgl = {
         gl.enableVertexAttribArray(program.position);
         gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
 
-        if (!programs.resolution.flagged) {
-          gl.uniform2f(
-            gl.getUniformLocation(program, 'u_resolution'),
-            programs.resolution.width,
-            programs.resolution.height,
-          );
-        }
-
-        programs.current = program;
-      }
-
-      if (programs.resolution.flagged) {
         gl.uniform2f(
-          gl.getUniformLocation(program, 'u_resolution'),
+          program.resolution,
           programs.resolution.width,
           programs.resolution.height,
         );
+
+        programs.current = program;
       }
 
       // Draw Texture
@@ -945,22 +935,12 @@ const webgl = {
 
       if (programs.current !== program) {
         gl.useProgram(program);
-        if (!programs.resolution.flagged) {
-          gl.uniform2f(
-            gl.getUniformLocation(program, 'u_resolution'),
-            programs.resolution.width,
-            programs.resolution.height,
-          );
-        }
-        programs.current = program;
-      }
-
-      if (programs.resolution.flagged) {
         gl.uniform2f(
-          gl.getUniformLocation(program, 'u_resolution'),
+          program.resolution,
           programs.resolution.width,
           programs.resolution.height,
         );
+        programs.current = program;
       }
 
       // Draw Texture
@@ -1403,23 +1383,13 @@ const webgl = {
         gl.enableVertexAttribArray(program.position);
         gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
 
-        if (!programs.resolution.flagged) {
-          gl.uniform2f(
-            gl.getUniformLocation(program, 'u_resolution'),
-            programs.resolution.width,
-            programs.resolution.height,
-          );
-        }
-
-        programs.current = program;
-      }
-
-      if (programs.resolution.flagged) {
         gl.uniform2f(
-          gl.getUniformLocation(program, 'u_resolution'),
+          program.resolution,
           programs.resolution.width,
           programs.resolution.height,
         );
+
+        programs.current = program;
       }
 
       // Draw Texture
@@ -1811,7 +1781,6 @@ export class Renderer extends Events {
         width: 0,
         height: 0,
         ratio: 1,
-        flagged: false,
       },
     };
 
@@ -1826,6 +1795,7 @@ export class Renderer extends Events {
     // look up where the vertex data needs to go.
     program.position = gl.getAttribLocation(program, 'a_position');
     program.matrix = gl.getUniformLocation(program, 'u_matrix');
+    program.resolution = gl.getUniformLocation(program, 'u_resolution');
     program.rect = gl.getUniformLocation(program, 'u_rect');
 
     // Bind the vertex buffer
@@ -1845,6 +1815,7 @@ export class Renderer extends Events {
     // look up where the vertex data needs to go.
     program.position = gl.getAttribLocation(program, 'a_position');
     program.matrix = gl.getUniformLocation(program, 'u_matrix');
+    program.resolution = gl.getUniformLocation(program, 'u_resolution');
     program.size = gl.getUniformLocation(program, 'u_size');
 
     // Setup some initial statements of the gl context
@@ -1951,7 +1922,8 @@ export class Renderer extends Events {
     this.programs.resolution.width = w;
     this.programs.resolution.height = h;
     this.programs.resolution.ratio = this.ratio;
-    this.programs.resolution.flagged = true;
+    // Set up the next program again, so it receives the new resolution
+    this.programs.current = null;
 
     return this.trigger(Events.Types.resize, width, height, ratio);
   }
@@ -1973,7 +1945,6 @@ export class Renderer extends Events {
 
     webgl.group.render.call(this.scene, gl, this.programs);
     this._flagMatrix = false;
-    this.programs.resolution.flagged = true;
 
     return this;
   }
