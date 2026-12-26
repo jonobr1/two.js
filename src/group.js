@@ -445,25 +445,26 @@ export class Group extends Shape {
         continue;
       }
 
-      const rect =
-        typeof child.getBoundingClientRect === 'function'
-          ? child.getBoundingClientRect()
-          : null;
-
-      if (rect && !boundsContains(rect, context.x, context.y, tolerance)) {
-        continue;
-      }
-
+      // The bounds of a group are measured from all of its descendants. Testing
+      // them here would measure every shape again for each group around it.
       if (child instanceof Group) {
-        if (
-          includeGroups &&
-          (!filter || filter(child)) &&
-          typeof child.contains === 'function' &&
-          child.contains(context.x, context.y, hitOptions)
-        ) {
-          results.push(child);
-          if (stopOnFirst) {
-            return true;
+        child._update(true);
+        if (includeGroups) {
+          const rect = child.getBoundingClientRect();
+          if (!boundsContains(rect, context.x, context.y, tolerance)) {
+            // The bounds leave out hidden shapes
+            if (context.visibleOnly) {
+              continue;
+            }
+          } else if (
+            typeof child.contains === 'function' &&
+            child.contains(context.x, context.y, hitOptions) &&
+            (!filter || filter(child))
+          ) {
+            results.push(child);
+            if (stopOnFirst) {
+              return true;
+            }
           }
         }
         if (
@@ -483,6 +484,15 @@ export class Group extends Shape {
       }
 
       if (!(child instanceof Shape)) {
+        continue;
+      }
+
+      const rect =
+        typeof child.getBoundingClientRect === 'function'
+          ? child.getBoundingClientRect()
+          : null;
+
+      if (rect && !boundsContains(rect, context.x, context.y, tolerance)) {
         continue;
       }
 

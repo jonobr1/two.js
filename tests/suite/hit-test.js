@@ -237,3 +237,88 @@ QUnit.test('Two#getShapesAtPoint respects options', function (assert) {
     'Scene group honours visibleOnly option.'
   );
 });
+
+QUnit.test('Hit queries measure each shape as often at any depth', function (assert) {
+  var prototype = Two.Path.prototype;
+  var getBoundingClientRect = prototype.getBoundingClientRect;
+  var measured = 0;
+
+  var query = function (depth, x, y, options) {
+    var shapes = [];
+    for (var i = 0; i < 10; i++) {
+      shapes.push(new Two.Rectangle(i * 20, 0, 10, 10));
+    }
+    var group = new Two.Group(shapes);
+    for (var j = 0; j < depth; j++) {
+      group = new Two.Group(group);
+      group.translation.x = 1;
+    }
+    measured = 0;
+    prototype.getBoundingClientRect = function () {
+      measured++;
+      return getBoundingClientRect.apply(this, arguments);
+    };
+    try {
+      return group.getShapesAtPoint(x + depth, y, options).map(function (shape) {
+        return shapes.indexOf(shape);
+      });
+    } finally {
+      prototype.getBoundingClientRect = getBoundingClientRect;
+    }
+  };
+
+  [0, 1, 8].forEach(function (depth) {
+    assert.deepEqual(query(depth, 40, 0), [2], 'Hit at depth ' + depth);
+    // Shape#contains measures the shape that is hit once more.
+    assert.strictEqual(measured, 11, 'Measures 10 shapes for a hit');
+    assert.deepEqual(query(depth, 500, 500), [], 'Miss at depth ' + depth);
+    assert.strictEqual(measured, 10, 'Measures 10 shapes for a miss');
+    query(depth, 500, 500, { includeGroups: true });
+    assert.strictEqual(measured, 10, 'Measures 10 shapes for a miss with groups');
+  });
+});
+
+QUnit.test('Hit queries on nested groups keep their options', function (assert) {
+  var shape = new Two.Rectangle(0, 0, 10, 10);
+  var hidden = new Two.Rectangle(50, 0, 10, 10);
+  hidden.visible = false;
+  var inner = new Two.Group(shape, hidden);
+  var outer = new Two.Group(inner);
+  var far = new Two.Group(new Two.Rectangle(500, 500, 10, 10));
+  var root = new Two.Group(far, outer);
+  var filtered = [];
+  shape.id = 'shape';
+  hidden.id = 'hidden';
+  inner.id = 'inner';
+  outer.id = 'outer';
+
+  var query = function (x, y, options) {
+    return root.getShapesAtPoint(x, y, options).map(function (object) {
+      return object.id;
+    });
+  };
+
+  assert.deepEqual(
+    query(0, 0, {
+      includeGroups: true,
+      filter: function (object) {
+        filtered.push(object.id);
+        return object !== inner;
+      },
+    }),
+    ['outer', 'shape'],
+    'Groups are reported before their children, unless filtered out'
+  );
+  assert.deepEqual(filtered, ['outer', 'inner', 'shape'], 'Only filters objects at the point');
+  assert.deepEqual(query(50, 0), [], 'Hidden shapes are left out');
+  assert.deepEqual(
+    query(50, 0, { visibleOnly: false }),
+    ['hidden'],
+    'Hidden shapes in groups can be found'
+  );
+  assert.deepEqual(
+    query(8, 0, { tolerance: 4 }),
+    ['shape'],
+    'The tolerance applies in groups'
+  );
+});
