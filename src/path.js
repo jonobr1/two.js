@@ -1613,7 +1613,15 @@ export class Path extends Shape {
         if (next && next.controls) {
           v.controls.left.clear();
 
-          if (next.relative) {
+          if (low > high) {
+            // Both trim endpoints lie on this segment. Its handles describe
+            // [u, 1] and [0, t], so rescale them to the [u, t] sub-curve.
+            const u = v.t;
+            const t = right.t;
+            const span = Math.max(t - u, 0);
+            scaleControl(v, 'right', u < 1 ? span / (1 - u) : 0);
+            scaleControl(right, 'left', t > 0 ? span / t : 0);
+          } else if (next.relative) {
             this._renderer.collection[i + 1].controls.left
               .copy(next.controls.left)
               .lerp(Vector.zero, v.t);
