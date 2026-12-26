@@ -20,23 +20,6 @@ export function flagger(object, flag) {
 
 /**
  * @private
- * Creates a descriptor for a property without a flag.
- */
-export function plainProperty(property) {
-  const key = '_' + property;
-  return {
-    enumerable: true,
-    get: function () {
-      return this[key];
-    },
-    set: function (value) {
-      this[key] = value;
-    },
-  };
-}
-
-/**
- * @private
  * Creates a descriptor that converts its value to a boolean and sets one or two flags.
  */
 export function booleanProperty(property, flag, secondFlag) {

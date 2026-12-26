@@ -8,6 +8,7 @@ import {
   vectorProperty,
 } from './utils/properties.js';
 import { defineProperties, scalarProperty } from './utils/scalar-property.js';
+import { restoreId } from './utils/serialize.js';
 
 /**
  * @name Two.Shape
@@ -163,13 +164,7 @@ export class Shape extends Element {
    * @nota-bene Works in conjunction with {@link Two.Shape#toObject}
    */
   static fromObject(obj) {
-    const shape = new Shape().copy(obj);
-
-    if ('id' in obj) {
-      shape.id = obj.id;
-    }
-
-    return shape;
+    return restoreId(new Shape().copy(obj), obj);
   }
 
   get renderer() {

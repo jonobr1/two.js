@@ -1,4 +1,8 @@
-import { hasEffectReferences, unbindEffects } from './utils/effects.js';
+import {
+  hasEffectReferences,
+  unbindEffects,
+  unbindVertices,
+} from './utils/effects.js';
 // Utils
 
 import { CanvasPolyfill } from './utils/canvas-polyfill.js';
@@ -1252,7 +1256,7 @@ export default class Two {
 
 /** @private Release a subtree while deferring its effect children. */
 function release(obj, pendingEffects) {
-  let i, v, child;
+  let i, child;
 
   if (typeof obj.unbind === 'function') {
     obj.unbind();
@@ -1262,33 +1266,7 @@ function release(obj, pendingEffects) {
   // use the same effects, including shapes belonging to another Two instance.
   unbindEffects(obj);
 
-  // Unbind vertices on an object
-  if (obj.vertices) {
-    if (typeof obj.vertices.unbind === 'function') {
-      try {
-        obj.vertices.unbind();
-      } catch (e) {
-        // Ignore unbind errors for incomplete Collection objects
-      }
-    }
-    for (i = 0; i < obj.vertices.length; i++) {
-      v = obj.vertices[i];
-      if (typeof v.unbind === 'function') {
-        v.unbind();
-      }
-      if (v.controls) {
-        if (v.controls.left && typeof v.controls.left.unbind === 'function') {
-          v.controls.left.unbind();
-        }
-        if (
-          v.controls.right &&
-          typeof v.controls.right.unbind === 'function'
-        ) {
-          v.controls.right.unbind();
-        }
-      }
-    }
-  }
+  unbindVertices(obj, true);
 
   // Unbind any children of the object
   if (obj.children) {

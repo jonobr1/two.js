@@ -12,7 +12,8 @@ import {
   strokeAttenuationProperty,
 } from './utils/properties.js';
 import { defineProperties, scalarProperty } from './utils/scalar-property.js';
-import { getEffectFromObject, paintOpacityProperty } from './utils/shape.js';
+import { restorePaints } from './utils/shape.js';
+import { copyProperties, restoreId, writeProperties } from './utils/serialize.js';
 
 let canvas;
 const min = Math.min,
@@ -408,19 +409,8 @@ export class Text extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Text#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const text = new Text().copy({ ...obj, fill, stroke });
-
-    if ('id' in obj) {
-      text.id = obj.id;
-    }
-
-    return text;
+    const source = restorePaints(obj);
+    return restoreId(new Text().copy(source), obj);
   }
 
   /**
@@ -430,16 +420,8 @@ export class Text extends Shape {
    * @description Copy the properties of one {@link Two.Text} onto another.
    */
   copy(text) {
-    super.copy.call(this, text);
-
-    for (let i = 0; i < Text.Properties.length; i++) {
-      const k = Text.Properties[i];
-      if (k in text) {
-        this[k] = text[k];
-      }
-    }
-
-    return this;
+    super.copy(text);
+    return copyProperties(this, text, Text.Properties);
   }
 
   /**
@@ -479,15 +461,7 @@ export class Text extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Text.fromObject}
    */
   toObject() {
-    const result = super.toObject.call(this);
-    result.renderer.type = 'text';
-
-    for (let i = 0; i < Text.Properties.length; i++) {
-      const prop = Text.Properties[i];
-      result[prop] = this[prop];
-    }
-
-    return result;
+    return writeProperties(super.toObject(), 'text', this, Text.Properties);
   }
 
   /**
@@ -643,8 +617,8 @@ const proto = {
   decoration: scalarProperty('decoration'),
   direction: scalarProperty('direction'),
   baseline: scalarProperty('baseline'),
-  fillOpacity: paintOpacityProperty('_fillOpacity'),
-  strokeOpacity: paintOpacityProperty('_strokeOpacity'),
+  fillOpacity: scalarProperty('fillOpacity', '_flagOpacity'),
+  strokeOpacity: scalarProperty('strokeOpacity', '_flagOpacity'),
   opacity: scalarProperty('opacity'),
   visible: scalarProperty('visible'),
   fill: paintProperty('fill', 'flagFill'),

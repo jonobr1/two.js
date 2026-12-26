@@ -4,6 +4,11 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -104,13 +109,7 @@ export class Ellipse extends Path {
    * @nota-bene Works in conjunction with {@link Two.Ellipse#toObject}
    */
   static fromObject(obj) {
-    const ellipse = new Ellipse().copy(obj);
-
-    if ('id' in obj) {
-      ellipse.id = obj.id;
-    }
-
-    return ellipse;
+    return restoreId(new Ellipse().copy(obj), obj);
   }
 
   /**
@@ -120,16 +119,8 @@ export class Ellipse extends Path {
    * @description Copy the properties of one {@link Two.Ellipse} onto another.
    */
   copy(ellipse) {
-    super.copy.call(this, ellipse);
-
-    for (let i = 0; i < Ellipse.Properties.length; i++) {
-      const k = Ellipse.Properties[i];
-      if (k in ellipse && typeof ellipse[k] === 'number') {
-        this[k] = ellipse[k];
-      }
-    }
-
-    return this;
+    super.copy(ellipse);
+    return copyNumbers(this, ellipse, Ellipse.Properties);
   }
 
   /**
@@ -234,16 +225,12 @@ export class Ellipse extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'ellipse';
-
-    for (let i = 0; i < Ellipse.Properties.length; i++) {
-      const k = Ellipse.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'ellipse',
+      this,
+      Ellipse.Properties
+    );
   }
 }
 

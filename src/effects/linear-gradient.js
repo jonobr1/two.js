@@ -5,6 +5,7 @@ import { Stop } from './stop.js';
 import { Gradient } from './gradient.js';
 import { Vector } from '../vector.js';
 import { flagger, vectorProperty } from '../utils/properties.js';
+import { restoreId } from '../utils/serialize.js';
 import { defineProperties } from '../utils/scalar-property.js';
 
 /**
@@ -78,13 +79,7 @@ export class LinearGradient extends Gradient {
    * @nota-bene Works in conjunction with {@link Two.LinearGradient#toObject}
    */
   static fromObject(obj) {
-    const gradient = new LinearGradient().copy(obj);
-
-    if ('id' in obj) {
-      gradient.id = obj.id;
-    }
-
-    return gradient;
+    return restoreId(new LinearGradient().copy(obj), obj);
   }
 
   /**

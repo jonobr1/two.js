@@ -1,7 +1,6 @@
-import { disposeEffects } from '../utils/effects.js';
+import { disposeEffects, unbindVertices } from '../utils/effects.js';
 import { subdivide } from '../utils/curves.js';
-import { getIdByLength } from '../utils/shape.js';
-import { _ } from '../utils/underscore.js';
+import { getIdByLength, restorePaints } from '../utils/shape.js';
 
 import { Anchor } from '../anchor.js';
 import { Shape } from '../shape.js';
@@ -12,7 +11,6 @@ import {
   UnbindVertices,
 } from '../path.js';
 
-import { getEffectFromObject } from '../utils/shape.js';
 import {
   dashesProperty,
   flagger,
@@ -22,6 +20,7 @@ import {
   verticesProperty,
 } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { restoreId, writeShape } from '../utils/serialize.js';
 
 const ceil = Math.ceil,
   floor = Math.floor;
@@ -194,19 +193,8 @@ export class Points extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Points#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const points = new Points().copy({ ...obj, fill, stroke });
-
-    if ('id' in obj) {
-      points.id = obj.id;
-    }
-
-    return points;
+    const source = restorePaints(obj);
+    return restoreId(new Points().copy(source), obj);
   }
 
   /**
@@ -282,26 +270,7 @@ export class Points extends Shape {
    * @description Return a JSON compatible plain object that represents the points object.
    */
   toObject() {
-    const result = super.toObject.call(this);
-
-    result.renderer.type = 'points';
-    result.vertices = this.vertices.map((v) => v.toObject());
-
-    _.each(
-      Points.Properties,
-      function (k) {
-        if (typeof this[k] !== 'undefined') {
-          if (this[k].toObject) {
-            result[k] = this[k].toObject();
-          } else {
-            result[k] = this[k];
-          }
-        }
-      },
-      this
-    );
-
-    return result;
+    return writeShape(super.toObject(), 'points', this, Points.Properties);
   }
 
   /**
@@ -322,24 +291,7 @@ export class Points extends Shape {
     // Call parent dispose to preserve renderer type and unbind events
     super.dispose();
 
-    // Unbind vertices collection events
-    if (this.vertices && typeof this.vertices.unbind === 'function') {
-      try {
-        this.vertices.unbind();
-      } catch (e) {
-        // Ignore unbind errors for incomplete Collection objects
-      }
-    }
-
-    // Unbind individual vertex events
-    if (this.vertices) {
-      for (let i = 0; i < this.vertices.length; i++) {
-        const v = this.vertices[i];
-        if (typeof v.unbind === 'function') {
-          v.unbind();
-        }
-      }
-    }
+    unbindVertices(this, false);
 
     return this;
   }

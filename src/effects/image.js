@@ -1,8 +1,9 @@
-import { bindEffects } from '../utils/effects.js';
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
+import { paintProperty } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.Image
@@ -112,11 +113,7 @@ export class Image extends Rectangle {
       image.texture = Texture.fromObject(obj.texture);
     }
 
-    if ('id' in obj) {
-      image.id = obj.id;
-    }
-
-    return image;
+    return restoreId(image, obj);
   }
 
   /**
@@ -126,16 +123,8 @@ export class Image extends Rectangle {
    * @description Copy the properties of one {@link Two.Image} onto another.
    */
   copy(image) {
-    super.copy.call(this, image);
-
-    for (let i = 0; i < Image.Properties.length; i++) {
-      const k = Image.Properties[i];
-      if (k in image) {
-        this[k] = image[k];
-      }
-    }
-
-    return this;
+    super.copy(image);
+    return copyProperties(this, image, Image.Properties);
   }
 
   /**
@@ -285,16 +274,6 @@ export class Image extends Rectangle {
 }
 
 const proto = {
-  texture: {
-    enumerable: true,
-    get: function () {
-      return this._texture;
-    },
-    set: function (v) {
-      bindEffects(this, 'texture', [v]);
-      this._texture = v;
-      this._flagTexture = true;
-    },
-  },
+  texture: paintProperty('texture', 'flagTexture'),
   mode: scalarProperty('mode'),
 };

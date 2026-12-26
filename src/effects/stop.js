@@ -1,6 +1,7 @@
 import { _ } from '../utils/underscore.js';
 import { Element } from '../element.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.Stop
@@ -105,13 +106,7 @@ export class Stop extends Element {
    * @nota-bene Works in conjunction with {@link Two.Stop#toObject}
    */
   static fromObject(obj) {
-    const stop = new Stop().copy(obj);
-
-    if ('id' in obj) {
-      stop.id = obj.id;
-    }
-
-    return stop;
+    return restoreId(new Stop().copy(obj), obj);
   }
 
   /**
@@ -121,16 +116,8 @@ export class Stop extends Element {
    * @description Copy the properties of one {@link Two.Stop} onto another.
    */
   copy(stop) {
-    super.copy.call(this, stop);
-
-    for (let i = 0; i < Stop.Properties.length; i++) {
-      const k = Stop.Properties[i];
-      if (k in stop) {
-        this[k] = stop[k];
-      }
-    }
-
-    return this;
+    super.copy(stop);
+    return copyProperties(this, stop, Stop.Properties);
   }
 
   /**

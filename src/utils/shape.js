@@ -59,21 +59,13 @@ function getIdByLength(path, target) {
   return -1;
 }
 
-function getCurveLength(a, b, limit) {
-  // TODO: DRYness
-  let x1, x2, x3, x4, y1, y2, y3, y4;
-
+// Passes the absolute points of the curve between two anchors to a function.
+function applyToCurve(fn, a, b, limit) {
   const right = b.controls && b.controls.right;
   const left = a.controls && a.controls.left;
 
-  x1 = b.x;
-  y1 = b.y;
-  x2 = (right || b).x;
-  y2 = (right || b).y;
-  x3 = (left || a).x;
-  y3 = (left || a).y;
-  x4 = a.x;
-  y4 = a.y;
+  let { x: x2, y: y2 } = right || b;
+  let { x: x3, y: y3 } = left || a;
 
   if (right && b._relative) {
     x2 += b.x;
@@ -85,36 +77,15 @@ function getCurveLength(a, b, limit) {
     y3 += a.y;
   }
 
-  return gcl(x1, y1, x2, y2, x3, y3, x4, y4, limit);
+  return fn(b.x, b.y, x2, y2, x3, y3, a.x, a.y, limit);
+}
+
+function getCurveLength(a, b, limit) {
+  return applyToCurve(gcl, a, b, limit);
 }
 
 function getSubdivisions(a, b, limit) {
-  // TODO: DRYness
-  let x1, x2, x3, x4, y1, y2, y3, y4;
-
-  const right = b.controls && b.controls.right;
-  const left = a.controls && a.controls.left;
-
-  x1 = b.x;
-  y1 = b.y;
-  x2 = (right || b).x;
-  y2 = (right || b).y;
-  x3 = (left || a).x;
-  y3 = (left || a).y;
-  x4 = a.x;
-  y4 = a.y;
-
-  if (right && b._relative) {
-    x2 += b.x;
-    y2 += b.y;
-  }
-
-  if (left && a._relative) {
-    x3 += a.x;
-    y3 += a.y;
-  }
-
-  return subdivide(x1, y1, x2, y2, x3, y3, x4, y4, limit);
+  return applyToCurve(subdivide, a, b, limit);
 }
 
 function getEffectFromObject(obj) {
@@ -131,25 +102,18 @@ function getEffectFromObject(obj) {
   return obj;
 }
 
-// Fill and stroke alpha share the existing opacity invalidation in every renderer.
-function paintOpacityProperty(field) {
+// Object notation with its fill and stroke turned into colors or effects.
+function restorePaints(obj) {
+  const { fill, stroke } = obj;
   return {
-    enumerable: true,
-    get() {
-      return this[field];
-    },
-    set(value) {
-      if (Object.is(value, this[field])) {
-        return;
-      }
-      this[field] = value;
-      this._flagOpacity = true;
-    },
+    ...obj,
+    fill: typeof fill === 'string' ? fill : getEffectFromObject(fill),
+    stroke: typeof stroke === 'string' ? stroke : getEffectFromObject(stroke),
   };
 }
 
 export {
-  paintOpacityProperty,
+  restorePaints,
   contains,
   getEffectFromObject,
   getIdByLength,

@@ -5,6 +5,7 @@ import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
 import { flagger, numberOrVectorProperty } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.RoundedRectangle
@@ -134,13 +135,7 @@ export class RoundedRectangle extends Path {
    * @nota-bene Works in conjunction with {@link Two.RoundedRectangle#toObject}
    */
   static fromObject(obj) {
-    const rectangle = new RoundedRectangle().copy(obj);
-
-    if ('id' in obj) {
-      rectangle.id = obj.id;
-    }
-
-    return rectangle;
+    return restoreId(new RoundedRectangle().copy(obj), obj);
   }
 
   /**

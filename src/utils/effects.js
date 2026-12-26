@@ -120,3 +120,30 @@ function release(binding) {
     }
   });
 }
+
+function unbind(object) {
+  if (object && typeof object.unbind === 'function') {
+    object.unbind();
+  }
+}
+
+/** @private Detach the events of the vertices, and of their control points. */
+export function unbindVertices(shape, controls) {
+  const { vertices } = shape;
+  if (!vertices) {
+    return;
+  }
+  try {
+    unbind(vertices);
+  } catch (e) {
+    // Ignore unbind errors for incomplete Collection objects
+  }
+  for (let i = 0; i < vertices.length; i++) {
+    const v = vertices[i];
+    unbind(v);
+    if (controls && v.controls) {
+      unbind(v.controls.left);
+      unbind(v.controls.right);
+    }
+  }
+}

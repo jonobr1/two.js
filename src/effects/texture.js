@@ -12,6 +12,7 @@ import {
   vectorProperty,
 } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { restoreId } from '../utils/serialize.js';
 
 let legacyAnchor;
 
@@ -201,13 +202,7 @@ export class Texture extends Element {
    * @nota-bene Works in conjunction with {@link Two.Texture#toObject}
    */
   static fromObject(obj) {
-    const texture = new Texture().copy(obj);
-
-    if ('id' in obj) {
-      texture.id = obj.id;
-    }
-
-    return texture;
+    return restoreId(new Texture().copy(obj), obj);
   }
 
   /**

@@ -8,6 +8,7 @@ import {
   flagger,
 } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.Gradient
@@ -82,13 +83,7 @@ export class Gradient extends Element {
     if (stops && stops.length > 0) {
       stops = stops.map((o) => (o instanceof Stop ? o : new Stop().copy(o)));
     }
-    const gradient = new Gradient(stops).copy(obj);
-
-    if ('id' in obj) {
-      gradient.id = obj.id;
-    }
-
-    return gradient;
+    return restoreId(new Gradient(stops).copy(obj), obj);
   }
 
   /**
@@ -127,16 +122,8 @@ export class Gradient extends Element {
    * @description Copy the properties of one {@link Two.Gradient} onto another.
    */
   copy(gradient) {
-    super.copy.call(this, gradient);
-
-    for (let i = 0; i < Gradient.Properties.length; i++) {
-      const k = Gradient.Properties[i];
-      if (k in gradient) {
-        this[k] = gradient[k];
-      }
-    }
-
-    return this;
+    super.copy(gradient);
+    return copyProperties(this, gradient, Gradient.Properties);
   }
 
   /**

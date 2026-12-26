@@ -4,6 +4,11 @@ import { TWO_PI } from '../utils/math.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -128,13 +133,7 @@ export class Polygon extends Path {
    * @nota-bene Works in conjunction with {@link Two.Polygon#toObject}
    */
   static fromObject(obj) {
-    const polygon = new Polygon().copy(obj);
-
-    if ('id' in obj) {
-      polygon.id = obj.id;
-    }
-
-    return polygon;
+    return restoreId(new Polygon().copy(obj), obj);
   }
 
   /**
@@ -144,16 +143,8 @@ export class Polygon extends Path {
    * @description Copy the properties of one {@link Two.Polygon} onto another.
    */
   copy(polygon) {
-    super.copy.call(this, polygon);
-
-    for (let i = 0; i < Polygon.Properties.length; i++) {
-      const k = Polygon.Properties[i];
-      if (k in polygon && typeof polygon[k] === 'number') {
-        this[k] = polygon[k];
-      }
-    }
-
-    return this;
+    super.copy(polygon);
+    return copyNumbers(this, polygon, Polygon.Properties);
   }
 
   /**
@@ -254,16 +245,12 @@ export class Polygon extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'polygon';
-
-    for (let i = 0; i < Polygon.Properties.length; i++) {
-      const k = Polygon.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'polygon',
+      this,
+      Polygon.Properties
+    );
   }
 }
 

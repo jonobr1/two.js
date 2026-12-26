@@ -6,6 +6,7 @@ import { Gradient } from './gradient.js';
 import { Vector } from '../vector.js';
 import { flagger, vectorProperty } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.RadialGradient
@@ -105,13 +106,7 @@ export class RadialGradient extends Gradient {
    * @nota-bene Works in conjunction with {@link Two.RadialGradient#toObject}
    */
   static fromObject(obj) {
-    const gradient = new RadialGradient().copy(obj);
-
-    if ('id' in obj) {
-      gradient.id = obj.id;
-    }
-
-    return gradient;
+    return restoreId(new RadialGradient().copy(obj), obj);
   }
 
   /**

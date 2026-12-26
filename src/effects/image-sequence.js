@@ -1,6 +1,9 @@
 import { bindEffects } from '../utils/effects.js';
-import { lerp } from '../utils/math.js';
-import { _ } from '../utils/underscore.js';
+import {
+  getCurrentFrame,
+  play,
+  playbackProperties,
+} from '../utils/playback.js';
 
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
@@ -9,9 +12,9 @@ import {
   collectionProperty,
   copyToCollection,
   flagger,
-  plainProperty,
 } from '../utils/properties.js';
-import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId, writeProperties } from '../utils/serialize.js';
+import { defineProperties } from '../utils/scalar-property.js';
 
 /**
  * @name Two.ImageSequence
@@ -32,13 +35,6 @@ export class ImageSequence extends Rectangle {
   _flagTextures = false;
 
   /**
-   * @name Two.ImageSequence#_flagFrameRate
-   * @private
-   * @property {Boolean} - Determines whether the {@link Two.ImageSequence#frameRate} needs updating.
-   */
-  _flagFrameRate = false;
-
-  /**
    * @name Two.ImageSequence#_flagIndex
    * @private
    * @property {Boolean} - Determines whether the {@link Two.ImageSequence#index} needs updating.
@@ -53,13 +49,6 @@ export class ImageSequence extends Rectangle {
    * @property {Number} - Number of frames for a given {@link Two.ImageSequence}.
    */
   _amount = 1;
-
-  /**
-   * @name Two.ImageSequence#_duration
-   * @private
-   * @property {Number} - Number of milliseconds a {@link Two.ImageSequence}.
-   */
-  _duration = 0;
 
   /**
    * @name Two.ImageSequence#_index
@@ -135,7 +124,7 @@ export class ImageSequence extends Rectangle {
 
     this._renderer.flagTextures = flagger(this, '_flagTextures');
     this._renderer.bindTextures = BindTextures.bind(this);
-    this._renderer.unbindTextures = UnbindTextures.bind(this);
+    this._renderer.unbindTextures = BindTextures.bind(this);
 
     this.noStroke();
     this.noFill();
@@ -224,13 +213,7 @@ export class ImageSequence extends Rectangle {
       }
     }
 
-    const sequence = new ImageSequence().copy(source);
-
-    if ('id' in obj) {
-      sequence.id = obj.id;
-    }
-
-    return sequence;
+    return restoreId(new ImageSequence().copy(source), obj);
   }
 
   /**
@@ -240,16 +223,8 @@ export class ImageSequence extends Rectangle {
    * @description Copy the properties of one {@link Two.ImageSequence} onto another.
    */
   copy(imageSequence) {
-    super.copy.call(this, imageSequence);
-
-    for (let i = 0; i < ImageSequence.Properties.length; i++) {
-      const k = ImageSequence.Properties[i];
-      if (k in imageSequence) {
-        this[k] = imageSequence[k];
-      }
-    }
-
-    return this;
+    super.copy(imageSequence);
+    return copyProperties(this, imageSequence, ImageSequence.Properties);
   }
 
   /**
@@ -261,29 +236,7 @@ export class ImageSequence extends Rectangle {
    * @description Initiate animation playback of a {@link Two.ImageSequence}.
    */
   play(firstFrame, lastFrame, onLastFrame) {
-    this._playing = true;
-    this._firstFrame = 0;
-    this._lastFrame = this.amount - 1;
-    this._startTime = _.performance.now();
-
-    if (typeof firstFrame === 'number') {
-      this._firstFrame = firstFrame;
-    }
-    if (typeof lastFrame === 'number') {
-      this._lastFrame = lastFrame;
-    }
-    if (typeof onLastFrame === 'function') {
-      this._onLastFrame = onLastFrame;
-    } else {
-      delete this._onLastFrame;
-    }
-
-    if (this._index !== this._firstFrame) {
-      this._startTime -=
-        (1000 * Math.abs(this._index - this._firstFrame)) / this._frameRate;
-    }
-
-    return this;
+    return play(this, firstFrame, lastFrame, onLastFrame);
   }
 
   /**
@@ -344,16 +297,10 @@ export class ImageSequence extends Rectangle {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-    object.renderer.type = 'image-sequence';
-    object.textures = this.textures.map(function (texture) {
-      return texture.toObject();
-    });
-    object.frameRate = this.frameRate;
-    object.index = this.index;
-    object.firstFrame = this.firstFrame;
-    object.lastFrame = this.lastFrame;
-    object.loop = this.loop;
+    const object = super.toObject();
+    const textures = this.textures.map((texture) => texture.toObject());
+    writeProperties(object, 'image-sequence', this, ImageSequence.Properties);
+    object.textures = textures;
     return object;
   }
 
@@ -401,38 +348,15 @@ export class ImageSequence extends Rectangle {
    */
   _update() {
     const effect = this._textures;
-    let width, height, elapsed, amount, duration, texture;
-    let index, frames;
+    let width, height, texture;
 
     if (effect) {
       if (this._flagTextures) {
         this._amount = effect.length;
       }
 
-      if (this._flagFrameRate) {
-        this._duration = (1000 * this._amount) / this._frameRate;
-      }
-
       if (this._playing && this._frameRate > 0) {
-        amount = this._amount;
-
-        if (_.isNaN(this._lastFrame)) {
-          this._lastFrame = amount - 1;
-        }
-
-        // TODO: Offload perf logic to instance of `Two`.
-        elapsed = _.performance.now() - this._startTime;
-        frames = this._lastFrame + 1;
-        duration = (1000 * (frames - this._firstFrame)) / this._frameRate;
-
-        if (this._loop) {
-          elapsed = elapsed % duration;
-        } else {
-          elapsed = Math.min(elapsed, duration);
-        }
-
-        index = lerp(this._firstFrame, frames, elapsed / duration);
-        index = Math.floor(index);
+        const index = getCurrentFrame(this);
 
         if (index !== this._index) {
           this._index = index;
@@ -490,7 +414,7 @@ export class ImageSequence extends Rectangle {
    * @description Called internally to reset all flags. Ensures that only properties that change are updated before being sent to the renderer.
    */
   flagReset() {
-    this._flagTextures = this._flagFrameRate = false;
+    this._flagTextures = false;
     super.flagReset.call(this);
 
     return this;
@@ -498,45 +422,22 @@ export class ImageSequence extends Rectangle {
 }
 
 const proto = {
-  frameRate: scalarProperty('frameRate'),
-  index: scalarProperty('index'),
+  ...playbackProperties,
   textures: collectionProperty(
     '_textures',
     'bindTextures',
     'unbindTextures',
     copyToCollection
   ),
-  firstFrame: plainProperty('firstFrame'),
-  lastFrame: plainProperty('lastFrame'),
-  loop: {
-    enumerable: true,
-    get: function () {
-      return this._loop;
-    },
-    set: function (v) {
-      this._loop = !!v;
-    },
-  },
 };
 
 /**
  * @name BindTextures
  * @private
  * @function
- * @description Cached method to let {@link Two.ImageSequence} know textures have been added to the instance.
+ * @description Cached method to let {@link Two.ImageSequence} know textures have been added to or removed from the instance.
  */
-function BindTextures(items) {
-  bindEffects(this, 'textures', this.textures, this._renderer.flagTextures);
-  this._renderer.flagTextures();
-}
-
-/**
- * @name UnbindTextures
- * @private
- * @function
- * @description Cached method to let {@link Two.ImageSequence} know textures have been removed from the instance.
- */
-function UnbindTextures(items) {
+function BindTextures() {
   bindEffects(this, 'textures', this.textures, this._renderer.flagTextures);
   this._renderer.flagTextures();
 }

@@ -4,6 +4,11 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -79,13 +84,7 @@ export class Circle extends Path {
    * @nota-bene Works in conjunction with {@link Two.Circle#toObject}
    */
   static fromObject(obj) {
-    const circle = new Circle().copy(obj);
-
-    if ('id' in obj) {
-      circle.id = obj.id;
-    }
-
-    return circle;
+    return restoreId(new Circle().copy(obj), obj);
   }
 
   /**
@@ -95,16 +94,8 @@ export class Circle extends Path {
    * @description Copy the properties of one {@link Two.Circle} onto another.
    */
   copy(circle) {
-    super.copy.call(this, circle);
-
-    for (let i = 0; i < Circle.Properties.length; i++) {
-      const k = Circle.Properties[i];
-      if (k in circle && typeof circle[k] === 'number') {
-        this[k] = circle[k];
-      }
-    }
-
-    return this;
+    super.copy(circle);
+    return copyNumbers(this, circle, Circle.Properties);
   }
 
   /**
@@ -206,16 +197,12 @@ export class Circle extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'circle';
-
-    for (let i = 0; i < Circle.Properties.length; i++) {
-      const k = Circle.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'circle',
+      this,
+      Circle.Properties
+    );
   }
 }
 

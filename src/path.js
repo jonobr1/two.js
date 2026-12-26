@@ -1,4 +1,4 @@
-import { disposeEffects } from './utils/effects.js';
+import { disposeEffects, unbindVertices } from './utils/effects.js';
 import { Commands } from './utils/path-commands.js';
 import { lerp, mod, decomposeMatrix } from './utils/math.js';
 import {
@@ -11,8 +11,7 @@ import {
   getIdByLength,
   getCurveLength,
   getSubdivisions,
-  paintOpacityProperty,
-  getEffectFromObject,
+  restorePaints,
 } from './utils/shape.js';
 import { _ } from './utils/underscore.js';
 
@@ -49,6 +48,7 @@ import {
   verticesProperty,
 } from './utils/properties.js';
 import { defineProperties, scalarProperty } from './utils/scalar-property.js';
+import { restoreId, writeShape } from './utils/serialize.js';
 
 // Constants
 
@@ -479,19 +479,8 @@ export class Path extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Path#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const path = new Path().copy({ ...obj, fill, stroke });
-
-    if ('id' in obj) {
-      path.id = obj.id;
-    }
-
-    return path;
+    const source = restorePaints(obj);
+    return restoreId(new Path().copy(source), obj);
   }
 
   /**
@@ -571,26 +560,7 @@ export class Path extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Path.fromObject}
    */
   toObject() {
-    const result = super.toObject.call(this);
-
-    result.renderer.type = 'path';
-    result.vertices = this.vertices.map((v) => v.toObject());
-
-    _.each(
-      Path.Properties,
-      (k) => {
-        if (typeof this[k] !== 'undefined') {
-          if (this[k].toObject) {
-            result[k] = this[k].toObject();
-          } else {
-            result[k] = this[k];
-          }
-        }
-      },
-      this
-    );
-
-    return result;
+    return writeShape(super.toObject(), 'path', this, Path.Properties);
   }
 
   /**
@@ -611,35 +581,7 @@ export class Path extends Shape {
     // Call parent dispose to preserve renderer type and unbind events
     super.dispose();
 
-    // Unbind vertices collection events
-    if (this.vertices && typeof this.vertices.unbind === 'function') {
-      try {
-        this.vertices.unbind();
-      } catch (e) {
-        // Ignore unbind errors for incomplete Collection objects
-      }
-    }
-
-    // Unbind individual vertex events and control point events
-    if (this.vertices) {
-      for (let i = 0; i < this.vertices.length; i++) {
-        const v = this.vertices[i];
-        if (typeof v.unbind === 'function') {
-          v.unbind();
-        }
-        if (v.controls) {
-          if (v.controls.left && typeof v.controls.left.unbind === 'function') {
-            v.controls.left.unbind();
-          }
-          if (
-            v.controls.right &&
-            typeof v.controls.right.unbind === 'function'
-          ) {
-            v.controls.right.unbind();
-          }
-        }
-      }
-    }
+    unbindVertices(this, true);
 
     return this;
   }
@@ -1676,8 +1618,8 @@ export class Path extends Shape {
 
 const proto = {
   linewidth: scalarProperty('linewidth'),
-  fillOpacity: paintOpacityProperty('_fillOpacity'),
-  strokeOpacity: paintOpacityProperty('_strokeOpacity'),
+  fillOpacity: scalarProperty('fillOpacity', '_flagOpacity'),
+  strokeOpacity: scalarProperty('strokeOpacity', '_flagOpacity'),
   opacity: scalarProperty('opacity'),
   visible: scalarProperty('visible'),
   cap: scalarProperty('cap'),

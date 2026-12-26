@@ -1,12 +1,15 @@
-import { bindEffects } from '../utils/effects.js';
-import { lerp } from '../utils/math.js';
-import { _ } from '../utils/underscore.js';
+import {
+  getCurrentFrame,
+  play,
+  playbackProperties,
+} from '../utils/playback.js';
 
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
-import { plainProperty } from '../utils/properties.js';
+import { paintProperty } from '../utils/properties.js';
 import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId, writeProperties } from '../utils/serialize.js';
 
 /**
  * @name Two.Sprite
@@ -43,13 +46,6 @@ export class Sprite extends Rectangle {
   _flagRows = false;
 
   /**
-   * @name Two.Sprite#_flagFrameRate
-   * @private
-   * @property {Boolean} - Determines whether the {@link Two.Sprite#flagFrameRate} needs updating.
-   */
-  _flagFrameRate = false;
-
-  /**
    * @name Two.Sprite#_flagIndex
    * @private
    * @property {Boolean} - Determines whether the {@link Two.Sprite#index} needs updating.
@@ -64,13 +60,6 @@ export class Sprite extends Rectangle {
    * @property {Number} - Number of frames for a given {@link Two.Sprite}.
    */
   _amount = 1;
-
-  /**
-   * @name Two.Sprite#_duration
-   * @private
-   * @property {Number} - Number of milliseconds a {@link Two.Sprite}.
-   */
-  _duration = 0;
 
   /**
    * @name Two.Sprite#_startTime
@@ -237,11 +226,7 @@ export class Sprite extends Rectangle {
       sprite.texture = Texture.fromObject(obj.texture);
     }
 
-    if ('id' in obj) {
-      sprite.id = obj.id;
-    }
-
-    return sprite;
+    return restoreId(sprite, obj);
   }
 
   /**
@@ -251,16 +236,8 @@ export class Sprite extends Rectangle {
    * @description Copy the properties of one {@link Two.Sprite} onto another.
    */
   copy(sprite) {
-    super.copy.call(this, sprite);
-
-    for (let i = 0; i < Sprite.Properties.length; i++) {
-      const k = Sprite.Properties[i];
-      if (k in sprite) {
-        this[k] = sprite[k];
-      }
-    }
-
-    return this;
+    super.copy(sprite);
+    return copyProperties(this, sprite, Sprite.Properties);
   }
 
   /**
@@ -272,29 +249,7 @@ export class Sprite extends Rectangle {
    * @description Initiate animation playback of a {@link Two.Sprite}.
    */
   play(firstFrame, lastFrame, onLastFrame) {
-    this._playing = true;
-    this._firstFrame = 0;
-    this._lastFrame = this.amount - 1;
-    this._startTime = _.performance.now();
-
-    if (typeof firstFrame === 'number') {
-      this._firstFrame = firstFrame;
-    }
-    if (typeof lastFrame === 'number') {
-      this._lastFrame = lastFrame;
-    }
-    if (typeof onLastFrame === 'function') {
-      this._onLastFrame = onLastFrame;
-    } else {
-      delete this._onLastFrame;
-    }
-
-    if (this._index !== this._firstFrame) {
-      this._startTime -=
-        (1000 * Math.abs(this._index - this._firstFrame)) / this._frameRate;
-    }
-
-    return this;
+    return play(this, firstFrame, lastFrame, onLastFrame);
   }
 
   /**
@@ -358,16 +313,10 @@ export class Sprite extends Rectangle {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-    object.renderer.type = 'sprite';
-    object.texture = this.texture.toObject();
-    object.columns = this.columns;
-    object.rows = this.rows;
-    object.frameRate = this.frameRate;
-    object.index = this.index;
-    object.firstFrame = this.firstFrame;
-    object.lastFrame = this.lastFrame;
-    object.loop = this.loop;
+    const object = super.toObject();
+    const texture = this.texture.toObject();
+    writeProperties(object, 'sprite', this, Sprite.Properties);
+    object.texture = texture;
     return object;
   }
 
@@ -412,16 +361,9 @@ export class Sprite extends Rectangle {
     const cols = this._columns;
     const rows = this._rows;
 
-    let width, height, elapsed, amount, duration;
-    let index, iw, ih, frames;
-
     if (effect) {
       if (this._flagColumns || this._flagRows) {
         this._amount = this._columns * this._rows;
-      }
-
-      if (this._flagFrameRate) {
-        this._duration = (1000 * this._amount) / this._frameRate;
       }
 
       if (this._flagTexture) {
@@ -429,12 +371,10 @@ export class Sprite extends Rectangle {
       }
 
       if (effect.loaded) {
-        iw = effect.image.width;
-        ih = effect.image.height;
-
-        width = iw / cols;
-        height = ih / rows;
-        amount = this._amount;
+        const iw = effect.image.width;
+        const ih = effect.image.height;
+        const width = iw / cols;
+        const height = ih / rows;
 
         if (this.width !== width) {
           this.width = width;
@@ -444,23 +384,7 @@ export class Sprite extends Rectangle {
         }
 
         if (this._playing && this._frameRate > 0) {
-          if (_.isNaN(this._lastFrame)) {
-            this._lastFrame = amount - 1;
-          }
-
-          // TODO: Offload perf logic to instance of `Two`.
-          elapsed = _.performance.now() - this._startTime;
-          frames = this._lastFrame + 1;
-          duration = (1000 * (frames - this._firstFrame)) / this._frameRate;
-
-          if (this._loop) {
-            elapsed = elapsed % duration;
-          } else {
-            elapsed = Math.min(elapsed, duration);
-          }
-
-          index = lerp(this._firstFrame, frames, elapsed / duration);
-          index = Math.floor(index);
+          const index = getCurrentFrame(this);
 
           if (index !== this._index) {
             this._index = index;
@@ -501,7 +425,6 @@ export class Sprite extends Rectangle {
     this._flagTexture =
       this._flagColumns =
       this._flagRows =
-      this._flagFrameRate =
         false;
 
     super.flagReset.call(this);
@@ -511,30 +434,8 @@ export class Sprite extends Rectangle {
 }
 
 const proto = {
-  texture: {
-    enumerable: true,
-    get: function () {
-      return this._texture;
-    },
-    set: function (v) {
-      bindEffects(this, 'texture', [v]);
-      this._texture = v;
-      this._flagTexture = true;
-    },
-  },
+  ...playbackProperties,
+  texture: paintProperty('texture', 'flagTexture'),
   columns: scalarProperty('columns'),
   rows: scalarProperty('rows'),
-  frameRate: scalarProperty('frameRate'),
-  index: scalarProperty('index'),
-  firstFrame: plainProperty('firstFrame'),
-  lastFrame: plainProperty('lastFrame'),
-  loop: {
-    enumerable: true,
-    get: function () {
-      return this._loop;
-    },
-    set: function (v) {
-      this._loop = !!v;
-    },
-  },
 };
