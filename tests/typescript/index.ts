@@ -37,6 +37,9 @@ const releasedScene = two.release();
 releasedScene.add(new Two.Circle());
 two.release(undefined).add(new Two.Rectangle());
 
+Two.Path.fromObject({ dashes: [4, 2], dashOffset: 1 });
+Two.Text.fromObject({ value: 'Two', dashes: [4, 2], dashOffset: 1 });
+
 two.makeTexture();
 
 const svgOptions: SvgLoadOptions = {

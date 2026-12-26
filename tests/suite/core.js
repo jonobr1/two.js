@@ -1263,6 +1263,32 @@ QUnit.test('Two.Path Object Conversion', function (assert) {
   );
 });
 
+QUnit.test('Dash offsets survive JSON', function (assert) {
+  [
+    ['Path', new Two.Path([new Two.Anchor(0, 0), new Two.Anchor(9, 0)])],
+    ['Circle', new Two.Circle(0, 0, 5)],
+    ['Text', new Two.Text('Two')],
+    ['Points', new Two.Points([new Two.Anchor(0, 0)])],
+  ].forEach(function (entry) {
+    var name = entry[0];
+    var shape = entry[1];
+    shape.dashes = [4, 2];
+    shape.dashes.offset = 7;
+
+    var object = JSON.parse(JSON.stringify(shape.toObject()));
+    var copy = Two[name].fromObject(object);
+    assert.deepEqual(copy.dashes.slice(), [4, 2], name + ' keeps its dashes');
+    assert.strictEqual(copy.dashes.offset, 7, name + ' keeps its dash offset');
+    assert.notStrictEqual(copy.dashes, object.dashes, 'The dashes are a copy');
+
+    shape.dashes.offset = 0;
+    object = JSON.parse(JSON.stringify(shape.toObject()));
+    assert.strictEqual(Two[name].fromObject(object).dashes.offset, 0);
+    copy.copy(JSON.parse(JSON.stringify(shape.toObject())));
+    assert.strictEqual(copy.dashes.offset, 0, 'An offset of 0 replaces another one');
+  });
+});
+
 QUnit.test('Two.Path strokeAttenuation', function (assert) {
   assert.expect(4);
 
