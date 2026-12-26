@@ -92,6 +92,74 @@
     );
   });
 
+  QUnit.test('Two.Group.opacity of zero hides children', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 90, height: 30, ratio: 1 });
+    var gl = two.renderer.ctx;
+
+    var alphaAt = function (x, y) {
+      var pixel = new window.Uint8Array(4);
+      gl.readPixels(x, two.height - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel[3];
+    };
+    var alphas = function () {
+      two.update();
+      return [alphaAt(15, 15), alphaAt(45, 15), alphaAt(75, 15)];
+    };
+
+    var path = two.makeRectangle(15, 15, 20, 20);
+    var text = two.makeText('\u2588\u2588\u2588', 45, 15, { size: 20 });
+    var points = two.makePoints(75, 15);
+    points.size = 20;
+    path.fill = text.fill = points.fill = 'red';
+    path.mask = two.makeRectangle(0, 0, 40, 40);
+
+    var inner = two.makeGroup(path, text, points);
+    var outer = two.makeGroup(inner);
+
+    outer.opacity = 0;
+    assert.deepEqual(alphas(), [0, 0, 0], 'Nothing is drawn at 0.');
+
+    points.remove();
+    outer.opacity = 1;
+    assert.deepEqual(alphas(), [255, 255, 0], 'Path and text are drawn at 1.');
+
+    inner.opacity = 0;
+    assert.deepEqual(alphas(), [0, 0, 0], 'A nested group at 0 is hidden too.');
+
+    inner.opacity = 1;
+    outer.opacity = 0;
+    two.update();
+    inner.visible = false;
+    two.update();
+    outer.opacity = 1;
+    two.update();
+    inner.visible = true;
+    assert.deepEqual(alphas(), [255, 255, 0], 'Changed while the group was hidden.');
+
+    outer.opacity = 0;
+    two.update();
+    two.add(path);
+    assert.deepEqual(alphas(), [255, 0, 0], 'Moved out of a group at 0.');
+
+    // A mask that is in the scene as well is rendered twice per frame.
+    two.clear();
+    path.mask = two.makeRectangle(0, 0, 40, 40);
+    two.makeGroup(path, path.mask).opacity = 0.5;
+    two.update();
+    var texImage2D = gl.texImage2D;
+    var uploads = 0;
+    gl.texImage2D = function () {
+      uploads++;
+      return texImage2D.apply(this, arguments);
+    };
+    try {
+      two.update();
+    } finally {
+      gl.texImage2D = texImage2D;
+    }
+    assert.strictEqual(uploads, 0, 'A mask in a group keeps its texture.');
+  });
+
   QUnit.test('Two.makeEllipse', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
