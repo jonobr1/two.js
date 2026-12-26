@@ -638,6 +638,61 @@ function updateDefsCache(node, defsCache) {
   }
 }
 
+const pixelsPerUnit = {
+  px: 1,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  pt: 96 / 72,
+  pc: 16,
+};
+
+// Outside of the page browsers can't resolve a relative size, and some throw an
+// error for it, so use the default size of an SVG instead.
+function getSvgSize(svg, name, fallback) {
+  const value = svg.getAttribute(name);
+  const unit = /[a-z%]*\s*$/i.exec(value || '')[0].trim().toLowerCase();
+  const scale = unit ? pixelsPerUnit[unit] : 1;
+  return scale * parseFloat(value) || fallback;
+}
+
+// Read a coordinate or the radius of a gradient. Percentages refer to the
+// bounding box, which is 1 by 1, or to the size of the SVG.
+function getGradientValue(node, name, fallback, units) {
+  let value = node.getAttribute(name);
+  if (_.isNaN(parseFloat(value))) {
+    value = fallback;
+  }
+
+  const number = parseFloat(value);
+  if (!number || !/%\s*$/.test(value)) {
+    return number;
+  }
+
+  const svg = node.ownerSVGElement;
+  if (!svg || !/userSpaceOnUse/i.test(units)) {
+    return number / 100;
+  }
+
+  const viewBox = svg.viewBox.baseVal;
+  const hasViewBox = viewBox && viewBox.width > 0 && viewBox.height > 0;
+  const width = hasViewBox ? viewBox.width : getSvgSize(svg, 'width', 300);
+  const height = hasViewBox ? viewBox.height : getSvgSize(svg, 'height', 150);
+
+  switch (name) {
+    case 'r':
+      return (number / 100) * Math.sqrt((width * width + height * height) / 2);
+    case 'y1':
+    case 'y2':
+    case 'cy':
+    case 'fy':
+      return (number / 100) * height;
+    default:
+      return (number / 100) * width;
+  }
+}
+
 /**
  * @name Two.Utils.getScene
  * @param {Two.Shape} node - The currently available object in the scenegraph.
@@ -1287,10 +1342,10 @@ export const read = {
       spread = 'pad';
     }
 
-    let x1 = parseFloat(node.getAttribute('x1') || 0);
-    let y1 = parseFloat(node.getAttribute('y1') || 0);
-    let x2 = parseFloat(node.getAttribute('x2') || 0);
-    let y2 = parseFloat(node.getAttribute('y2') || 0);
+    let x1 = getGradientValue(node, 'x1', '0%', units);
+    let y1 = getGradientValue(node, 'y1', '0%', units);
+    let x2 = getGradientValue(node, 'x2', '100%', units);
+    let y2 = getGradientValue(node, 'y2', '0%', units);
 
     const ox = (x2 + x1) / 2;
     const oy = (y2 + y1) / 2;
@@ -1360,20 +1415,13 @@ export const read = {
       spread = 'pad';
     }
 
-    let cx = parseFloat(node.getAttribute('cx')) || 0;
-    let cy = parseFloat(node.getAttribute('cy')) || 0;
-    let r = parseFloat(node.getAttribute('r'));
+    let cx = getGradientValue(node, 'cx', '50%', units);
+    let cy = getGradientValue(node, 'cy', '50%', units);
+    const r = getGradientValue(node, 'r', '50%', units);
 
-    let fx = parseFloat(node.getAttribute('fx'));
-    let fy = parseFloat(node.getAttribute('fy'));
-
-    if (_.isNaN(fx)) {
-      fx = cx;
-    }
-
-    if (_.isNaN(fy)) {
-      fy = cy;
-    }
+    // Without a focal point the gradient starts at its center
+    let fx = node.hasAttribute('fx') ? getGradientValue(node, 'fx', '50%', units) : cx;
+    let fy = node.hasAttribute('fy') ? getGradientValue(node, 'fy', '50%', units) : cy;
 
     const ox = Math.abs(cx + fx) / 2;
     const oy = Math.abs(cy + fy) / 2;
