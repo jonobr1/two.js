@@ -833,6 +833,33 @@ const canvas = {
     },
   },
 
+  // Canvas gradients take one color per stop, so its opacity goes into the color
+  getStopColor: function (ctx, stop) {
+    const opacity = Math.max(stop._opacity, 0);
+
+    if (!(opacity < 1)) {
+      return stop._color;
+    }
+
+    // Reading fillStyle back resolves names, hsl() and so on
+    const fillStyle = ctx.fillStyle;
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = stop._color;
+    const color = ctx.fillStyle;
+    ctx.fillStyle = fillStyle;
+
+    if (color.charAt(0) === '#') {
+      const alpha = Math.round(opacity * 255).toString(16);
+      return color + (alpha.length < 2 ? '0' : '') + alpha;
+    }
+
+    // Either rgba(r, g, b, a) or a modern notation such as lab(l a b / a)
+    const separator = /^rgba/.test(color) ? ',' : '/';
+    const parts = color.slice(0, -1).split(separator);
+    const alpha = parts.length > 1 ? parts.pop() : 1;
+    return parts.join(separator) + separator + alpha * opacity + ')';
+  },
+
   'linear-gradient': {
     render: function (ctx, parent) {
       if (!parent) {
@@ -870,7 +897,10 @@ const canvas = {
 
         for (let i = 0; i < this.stops.length; i++) {
           const stop = this.stops[i];
-          this._renderer.effect.addColorStop(stop._offset, stop._color);
+          this._renderer.effect.addColorStop(
+            stop._offset,
+            canvas.getStopColor(ctx, stop)
+          );
         }
       }
 
@@ -930,7 +960,10 @@ const canvas = {
 
         for (let i = 0; i < this.stops.length; i++) {
           const stop = this.stops[i];
-          this._renderer.effect.addColorStop(stop._offset, stop._color);
+          this._renderer.effect.addColorStop(
+            stop._offset,
+            canvas.getStopColor(ctx, stop)
+          );
         }
       }
 

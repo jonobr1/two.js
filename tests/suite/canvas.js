@@ -191,6 +191,53 @@
     );
   });
 
+  QUnit.test('Two.Stop.opacity applies to gradients', function (assert) {
+    var two = new Two({ type: Two.Types.canvas, width: 100, height: 100, ratio: 1 });
+    var pixel = function () {
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      var ctx = canvas.getContext('2d');
+      two.update();
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return Array.prototype.slice.call(ctx.getImageData(50, 50, 1, 1).data);
+    };
+    var rect = two.makeRectangle(50, 50, 100, 100);
+    rect.noStroke();
+
+    [
+      new Two.LinearGradient(0, 0, 1, 0),
+      new Two.RadialGradient(0.5, 0.5, 1),
+    ].forEach(function (gradient) {
+      var name = gradient._renderer.type;
+      var test = function (color, opacity, expected) {
+        gradient.stops = [
+          new Two.Stop(0, color, opacity),
+          new Two.Stop(1, color, opacity),
+        ];
+        var actual = pixel();
+        assert.ok(
+          actual.every(function (value, i) {
+            return Math.abs(value - expected[i]) <= 5;
+          }),
+          [name, color, opacity, 'is', actual].join(' ')
+        );
+      };
+      rect.fill = gradient;
+
+      test('red', 1, [255, 0, 0, 255]);
+      test('red', 0.5, [255, 0, 0, 128]);
+      test('#00f', 0.01, [0, 0, 255, 3]);
+      test('hsl(120, 100%, 50%)', 0.5, [0, 255, 0, 128]);
+      test('rgba(255, 0, 0, 0.5)', 0.5, [255, 0, 0, 64]);
+      test('color(srgb 1 0 0)', 0.5, [255, 0, 0, 128]);
+      test('color(srgb 1 0 0 / 0.5)', 0.5, [255, 0, 0, 64]);
+      test('red', 0, [0, 0, 0, 0]);
+
+      gradient.stops[0].opacity = gradient.stops[1].opacity = 1;
+      assert.strictEqual(pixel()[3], 255, name + ' updates with its stops');
+    });
+  });
+
   QUnit.test('Two.makeLinearGradient', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

@@ -34,6 +34,7 @@ declare module 'two.js/src/renderers/canvas' {
       text: {
         render: (ctx: any, forced: any, parentClipped: any) => any;
       };
+      getStopColor: (ctx: any, stop: any) => string;
       'linear-gradient': {
         render: (ctx: any, parent: any) => any;
       };
