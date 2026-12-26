@@ -1522,19 +1522,23 @@ const webgl = {
         if (/objectBoundingBox/i.test(this._units)) {
           // Convert objectBoundingBox units to userSpaceOnUse units
           rect = parent.getBoundingClientRect(true);
-          cx = (cx - 0.5) * rect.width * 0.5;
-          cy = (cy - 0.5) * rect.height * 0.5;
-          fx = (fx - 0.5) * rect.width * 0.5;
-          fy = (fy - 0.5) * rect.height * 0.5;
-          radius *= Math.min(rect.width, rect.height);
+          const size = Math.min(rect.width, rect.height);
+          const dx = (fx - cx) * size;
+          const dy = (fy - cy) * size;
+          cx = (cx - 0.5) * rect.width;
+          cy = (cy - 0.5) * rect.height;
+          // Scaled like the radius, so the focal point stays inside the circle
+          fx = cx + dx;
+          fy = cy + dy;
+          radius *= size;
         }
 
         this._renderer.effect = ctx.createRadialGradient(
-          cx,
-          cy,
-          0,
           fx,
           fy,
+          0,
+          cx,
+          cy,
           radius,
         );
 

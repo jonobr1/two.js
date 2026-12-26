@@ -229,6 +229,55 @@
     );
   });
 
+  QUnit.test('Two.RadialGradient places its center and focal point', function (assert) {
+    var two = new Two({ type: Two.Types.canvas, width: 200, height: 200, ratio: 1 });
+    var redAt = function (x, y) {
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 200;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return ctx.getImageData(x, y, 1, 1).data[0];
+    };
+
+    var gradient = new Two.RadialGradient(
+      0.5,
+      0.5,
+      0.5,
+      [new Two.Stop(0, '#fff'), new Two.Stop(1, '#000')],
+      0.75,
+      0.5
+    );
+    var rect = two.makeRectangle(100, 100, 200, 200);
+    rect.noStroke();
+    rect.fill = gradient;
+    two.update();
+
+    // The circle spans x = 0 to 200 and its focal point is at x = 150.
+    assert.ok(redAt(150, 100) > 245, 'The first color is at the focal point');
+    assert.ok(redAt(2, 100) < 10, 'The last color is on the left edge');
+    assert.ok(redAt(197, 100) < 20, 'The last color is on the right edge');
+    assert.ok(Math.abs(redAt(75, 100) - 128) < 8, 'Left half way');
+    assert.ok(Math.abs(redAt(175, 100) - 128) < 8, 'Right half way');
+
+    gradient.center.set(0.25, 0.5);
+    gradient.focal.set(0.25, 0.5);
+    gradient.radius = 0.25;
+    two.update();
+
+    assert.ok(redAt(50, 100) > 245, 'A moved center is at a quarter');
+    assert.ok(redAt(98, 100) < 15, 'A moved circle ends at half');
+
+    rect.height = 50;
+    rect.fill = new Two.RadialGradient(0.5, 0.5, 0.5, [
+      new Two.Stop(0, '#fff'),
+      new Two.Stop(1, '#f00'),
+    ], 0.9, 0.5);
+    two.update();
+
+    assert.ok(redAt(5, 100) > 245, 'A wide shape is filled on the left');
+    assert.ok(redAt(195, 100) > 245, 'A wide shape is filled on the right');
+  });
+
   QUnit.test('Two.makeRadialGradient', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
