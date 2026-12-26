@@ -29,6 +29,15 @@ import { Constants } from '../constants.js';
 import { isSvgImport, getSvgImportStyles } from './svg-import.js';
 
 const references = new Set();
+const identity = { a: 1, b: 0, c: 0, d: 1 };
+// Whether the content of a <clipPath /> is read. A mask has to be one shape.
+let isClipping = false;
+// What a line of text takes over from the computed styles of its <text />
+const lineStyles = [
+  'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+  'stroke-miterlimit', 'visibility', 'font-family', 'font-size', 'font-weight',
+  'font-style', 'line-height',
+];
 
 function readReference(node, styles, reference = node) {
   const tag = getTagName(node.nodeName);
@@ -277,7 +286,7 @@ function getImportOpacity(value) {
  * @description This function iterates through an SVG Node's properties and stores ones of interest. It tries to resolve styles applied via CSS as well.
  * @TODO Reverse calculate {@link Two.Gradient}s for fill / stroke of any given path.
  */
-function applySvgAttributes(node, elem, parentStyles, normalization) {
+function applySvgAttributes(node, elem, parentStyles, normalization, line) {
   const styles = {},
     attributes = {},
     extracted = {};
@@ -341,6 +350,19 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
   _.extend(styles, extracted, attributes);
   if (imported) {
     _.extend(styles, getSvgImportStyles(node, parentStyles, true));
+  }
+
+  // Lines of text have their own position and styles
+  if (line) {
+    _.extend(styles, line.styles);
+    delete styles.x;
+    delete styles.y;
+    if (line.fontSize) {
+      styles['font-size'] = line.fontSize + 'px';
+    }
+    if (line.decoration) {
+      styles['text-decoration'] = line.decoration;
+    }
   }
 
   // A trusted SVG can be hidden in the page and still serve as a drawing
@@ -498,7 +520,13 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
             ref = read.defs.current.get(id);
             if (ref && ref.children.length > 0) {
               ref = ref.children[0];
-              elem.mask = readReference.call(this, ref, {});
+              const wasClipping = isClipping;
+              isClipping = true;
+              try {
+                elem.mask = readReference.call(this, ref, {});
+              } finally {
+                isClipping = wasClipping;
+              }
               if (!elem.mask) break;
               switch (elem._renderer.type) {
                 case 'text':
@@ -605,6 +633,13 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     }
   }
 
+  if (line) {
+    // The position of a line is inside of the transform
+    const inside = !m || elem._matrix.manual ? identity : m;
+    elem.translation.x += inside.a * line.x + inside.c * line.y;
+    elem.translation.y += inside.b * line.x + inside.d * line.y;
+  }
+
   if (Object.keys(node.dataset).length) elem.dataset = node.dataset;
 
   if (elem._matrix && elem._matrix.manual) {
@@ -617,6 +652,135 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
   }
 
   return styles;
+}
+
+// Two.Text has one position, so split a <text /> into the lines that its
+// <tspan />s start by setting x. Returns null when there are none.
+function getTextLines(node, styles) {
+  if (isClipping || !Array.prototype.some.call(node.childNodes, startsLine)) {
+    return null;
+  }
+
+  const inherited = isSvgImport(node)
+    ? styles
+    : (root.getComputedStyle && root.getComputedStyle(node)) || {};
+  const fontSize = parseFloat(inherited['font-size'] || styles['font-size']) || 16;
+  // Sizes of a <tspan /> can be relative to the one of the <text />
+  const getFontSize = function (child) {
+    if (child === node) return fontSize;
+    if (isOnPage(child)) return parseFloat(root.getComputedStyle(child)['font-size']);
+    const value = child.style['font-size'] || child.getAttribute('font-size');
+    const size = parseFloat(value);
+    if (!size) return fontSize;
+    if (/%\s*$/.test(value)) return (size / 100) * fontSize;
+    return /[^r]em\s*$/i.test(value) ? size * fontSize : size;
+  };
+  // Only the first value of a list, since the others place single letters
+  const getLength = function (child, name) {
+    const value = child.getAttribute(name);
+    const isEm = /^\s*[^\s,]*em/i.test(value);
+    return (parseFloat(value) || 0) * (isEm ? getFontSize(child) : 1);
+  };
+  const decoration = getDecoration(node) || styles['text-decoration'];
+
+  let y = getLength(node, 'y');
+  let line = {
+    node,
+    message: '',
+    x: getLength(node, 'x') + getLength(node, 'dx'),
+    y: y + getLength(node, 'dy'),
+    decoration,
+  };
+  let isFirst = true;
+  const lines = [line];
+
+  for (let i = 0; i < node.childNodes.length; i++) {
+    const child = node.childNodes[i];
+    if (child.nodeType === 8 || !child.textContent) {
+      continue;
+    }
+    if (child.nodeType === 1) {
+      // The first letter takes the shifts of the <text /> that the child lacks
+      const dx = isFirst && !child.hasAttribute('dx') ? node : child;
+      const dy = isFirst && !child.hasAttribute('dy') ? node : child;
+      if (startsLine(child)) {
+        line = {
+          node: child,
+          message: '',
+          x: getLength(child, 'x') + getLength(dx, 'dx'),
+          fontSize: getFontSize(child),
+          // The lines of a <text /> are also the ones of its children
+          decoration: getDecoration(child) || decoration,
+        };
+        lines.push(line);
+      } else if (isFirst) {
+        line.x = getLength(node, 'x') + getLength(dx, 'dx');
+      }
+      if (isFirst || child.hasAttribute('y')) {
+        y = getLength(child.hasAttribute('y') ? child : node, 'y');
+      }
+      y += getLength(dy, 'dy');
+      if (!collapseSpaces(line.message)) {
+        // Later shifts, such as the ones of superscripts, don't move the line
+        line.y = y;
+      }
+    } else if (isFirst && collapseSpaces(child.textContent)) {
+      y += getLength(node, 'dy');
+    }
+    line.message += child.textContent;
+    isFirst = isFirst && !collapseSpaces(child.textContent);
+  }
+
+  return lines.filter(function (line) {
+    // Leave out the indentation of the markup
+    line.message = collapseSpaces(line.message);
+    return line.message.length > 0;
+  });
+}
+
+// Unlike \s this leaves non-breaking spaces alone, as SVG does
+function collapseSpaces(message) {
+  return message.replace(/[ \t\r\n]+/g, ' ').replace(/^ | $/g, '');
+}
+
+function isOnPage(node) {
+  return node.isConnected && node.ownerDocument === root.document;
+}
+
+function getDecoration(node) {
+  const value = isOnPage(node)
+    ? root.getComputedStyle(node)['text-decoration-line']
+    : node.style['text-decoration'] || node.getAttribute('text-decoration');
+  return /none/i.test(value) ? null : value;
+}
+
+function getTextAnchor(node) {
+  const styles = isOnPage(node) ? root.getComputedStyle(node) : node.style;
+  return getAlignment(styles['text-anchor'] || node.getAttribute('text-anchor'));
+}
+
+// The lines of a reused text have their own positions, so move them as well
+function moveTextLines(template, node, attr) {
+  const name = attr.nodeName;
+  if (
+    (name !== 'x' && name !== 'y') ||
+    getTagName(node.nodeName) !== 'text' ||
+    template.hasAttribute('transform')
+  ) {
+    return;
+  }
+  node.querySelectorAll('[' + name + ']').forEach(function (line) {
+    const own = parseFloat(line.getAttribute(name)) || 0;
+    line.setAttribute(name, own + (parseFloat(attr.value) || 0));
+  });
+}
+
+function startsLine(child) {
+  return (
+    child.nodeType === 1 &&
+    getTagName(child.nodeName) === 'tspan' &&
+    child.hasAttribute('x')
+  );
 }
 
 /**
@@ -738,6 +902,7 @@ export const read = {
 
     for (let i = 0; i < node.attributes.length; i++) {
       const attr = node.attributes[i];
+      moveTextLines(template, fullNode, attr);
       if (attr.nodeName === 'href' || attr.nodeName === 'xlink:href') continue;
       const ca = overwriteAttrs.includes(attr.nodeName);
       const cb = !fullNode.hasAttribute(attr.nodeName);
@@ -1433,26 +1598,76 @@ export const read = {
   },
 
   text: function (node, parentStyles) {
-    const alignment = getAlignment(node.getAttribute('text-anchor')) || 'left';
+    const alignment = getTextAnchor(node) || 'left';
     const baseline = getBaseline(node) || 'baseline';
-    let message = '';
+    const styles = isSvgImport(node)
+      ? getSvgImportStyles(node, parentStyles)
+      : _.defaults(getSvgStyles.call(this, node), parentStyles || {});
+    const lines = getTextLines(node, styles);
 
-    // Detect tspan for getting text content.
-    // If not, SVG indentation appears in text content
-    if (node.childNodes.length > 0 && node.childNodes[0].tagName === 'TSPAN') {
-      message = node.childNodes[0].textContent;
-    } else {
-      message = node.textContent;
+    const createText = function (message, source, inherited, line) {
+      const text = new Text(message);
+      const anchor = line ? line.node : node;
+
+      applySvgAttributes.call(this, source, text, inherited, undefined, line);
+
+      text.alignment = getTextAnchor(anchor) || alignment;
+      text.baseline = getBaseline(anchor) || baseline;
+
+      return text;
+    }.bind(this);
+
+    if (!lines || lines.length <= 0) {
+      return createText(node.textContent, node, parentStyles);
     }
 
-    const text = new Text(message);
+    if (lines.length === 1) {
+      const line = lines[0];
+      if (line.node !== node) {
+        line.styles = isSvgImport(node)
+          ? getSvgImportStyles(line.node, styles, true)
+          : getSvgStyles.call(this, line.node);
+      }
+      const opacity = line.styles && line.styles.opacity;
+      if (!opacity) {
+        return createText(line.message, node, parentStyles, line);
+      }
+      // The styles of the line replace the ones of the text, but opacities multiply
+      delete line.styles.opacity;
+      const text = createText(line.message, node, parentStyles, line);
+      text.opacity *= getImportOpacity(opacity);
+      return text;
+    }
 
-    applySvgAttributes.call(this, node, text, parentStyles);
+    // The group has the transform, the opacity and the mask of the text
+    const group = new Group();
+    applySvgAttributes.call(this, node, group, parentStyles, undefined, { x: 0, y: 0 });
 
-    text.alignment = alignment;
-    text.baseline = baseline;
+    if (!isSvgImport(node)) {
+      delete styles.opacity;
+      delete styles['fill-opacity'];
+      delete styles['stroke-opacity'];
+      delete styles['clip-path'];
+    }
 
-    return text;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      let source = line.node;
+      if (source === node) {
+        // Text before the first line. The group already has its attributes.
+        source = node.ownerDocument.createElementNS(node.namespaceURI, 'tspan');
+        if (isOnPage(node)) {
+          const computedStyles = root.getComputedStyle(node);
+          line.styles = {};
+          lineStyles.forEach((name) => {
+            line.styles[name] = computedStyles[name];
+          });
+        }
+      }
+      group.add(createText(line.message, source, styles, line));
+    }
+
+    return group;
   },
 
   clippath: function (node, parentStyles) {
