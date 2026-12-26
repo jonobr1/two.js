@@ -8,6 +8,30 @@
 (function () {
   QUnit.module('SvgInterpreter');
 
+  QUnit.test('Two.interpret rounded rectangles', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var radius = function (attributes) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="100" height="40" ' +
+          attributes +
+          ' /></svg>'
+      )[0];
+      var rect = two.interpret(svg.firstElementChild, false, false);
+      return [rect.radius.x, rect.radius.y];
+    };
+
+    assert.deepEqual(radius('rx="10" ry="5"'), [10, 5], 'Both radii');
+    assert.deepEqual(radius('rx="10"'), [10, 10], 'Only rx');
+    assert.deepEqual(radius('ry="5"'), [5, 5], 'Only ry');
+    assert.deepEqual(radius('rx="10" ry="0"'), [10, 0], 'An explicit zero');
+    assert.deepEqual(radius('rx="80" ry="30"'), [50, 20], 'Large radii');
+    assert.deepEqual(radius('rx="30"'), [30, 20], 'Only rx, too large for ry');
+  });
+
   QUnit.test('Two.load', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
