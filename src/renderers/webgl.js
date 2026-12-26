@@ -1480,7 +1480,10 @@ const webgl = {
 
         for (let i = 0; i < this.stops.length; i++) {
           const stop = this.stops[i];
-          this._renderer.effect.addColorStop(stop._offset, stop._color);
+          this._renderer.effect.addColorStop(
+            stop._offset,
+            CanvasUtils.getStopColor(ctx, stop),
+          );
         }
       }
 
@@ -1540,7 +1543,10 @@ const webgl = {
 
         for (let i = 0; i < this.stops.length; i++) {
           const stop = this.stops[i];
-          this._renderer.effect.addColorStop(stop._offset, stop._color);
+          this._renderer.effect.addColorStop(
+            stop._offset,
+            CanvasUtils.getStopColor(ctx, stop),
+          );
         }
       }
 
