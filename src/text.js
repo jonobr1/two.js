@@ -430,7 +430,12 @@ export class Text extends Shape {
     for (let i = 0; i < Text.Properties.length; i++) {
       const k = Text.Properties[i];
       if (k in text) {
-        this[k] = text[k];
+        const value = text[k];
+        // Effects are plain objects in the result of `toObject`
+        this[k] =
+          value && value.renderer && !value._renderer
+            ? getEffectFromObject(value)
+            : value;
       }
     }
 
@@ -479,7 +484,9 @@ export class Text extends Shape {
 
     for (let i = 0; i < Text.Properties.length; i++) {
       const prop = Text.Properties[i];
-      result[prop] = this[prop];
+      const value = this[prop];
+      // Gradients and textures refer back to this text
+      result[prop] = value && value.toObject ? value.toObject() : value;
     }
 
     return result;
