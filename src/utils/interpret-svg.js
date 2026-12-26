@@ -1057,7 +1057,8 @@ export const read = {
             x1 = coord.x;
             y1 = coord.y;
 
-            if (!control) {
+            // Without a quadratic curve before it, T has nothing to reflect
+            if (!control || i === 0 || !/[qt]/i.test(commands[i - 1][0])) {
               control = new Vector();
             }
 
@@ -1088,22 +1089,24 @@ export const read = {
               y4 += y1;
             }
 
+            // The handles of the same cubic curve are two thirds of the way
+            // to the control point of the quadratic one.
             coord.controls.right.set(
-              (x2 - coord.x) * 0.33,
-              (y2 - coord.y) * 0.33
+              ((x2 - coord.x) * 2) / 3,
+              ((y2 - coord.y) * 2) / 3
             );
             result = new Anchor(
               x4,
               y4,
-              x3 - x4,
-              y3 - y4,
+              ((x3 - x4) * 2) / 3,
+              ((y3 - y4) * 2) / 3,
               undefined,
               undefined,
               Commands.curve
             );
 
             coord = result;
-            control = result.controls.left;
+            control = new Vector(x3 - x4, y3 - y4);
 
             break;
 

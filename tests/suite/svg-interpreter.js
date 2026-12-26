@@ -1616,6 +1616,52 @@
     })();
   });
 
+  QUnit.test('Two.interpret quadratic curves', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    // Absolute coordinates of every curve, relative to the first vertex.
+    var curves = function (d) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '" /></svg>'
+      )[0];
+      var vertices = two.interpret(svg.firstElementChild, false, false).vertices;
+      var origin = vertices[0];
+      var result = [];
+      for (var i = 1; i < vertices.length; i++) {
+        var a = vertices[i - 1];
+        var b = vertices[i];
+        result.push(
+          [
+            a.x + a.controls.right.x - origin.x,
+            a.y + a.controls.right.y - origin.y,
+            b.x + b.controls.left.x - origin.x,
+            b.y + b.controls.left.y - origin.y,
+            b.x - origin.x,
+            b.y - origin.y,
+          ].map(function (n) {
+            return Math.round(n * 1000) / 1000;
+          })
+        );
+      }
+      return result;
+    };
+
+    // Each quadratic path draws the same as the cubic one next to it.
+    [
+      ['M0 0 Q30 60 60 0', 'M0 0 C20 40 40 40 60 0'],
+      ['M0 0 q30 60 60 0', 'M0 0 C20 40 40 40 60 0'],
+      ['M10 10 Q40 70 70 10 T130 10', 'M10 10 C30 50 50 50 70 10 C90 -30 110 -30 130 10'],
+      ['M10 10 q30 60 60 0 t60 0 60 0', 'M10 10 C30 50 50 50 70 10 S110 -30 130 10 S170 50 190 10'],
+      ['M0 0 L30 0 T60 0', 'M0 0 L30 0 C30 0 40 0 60 0'],
+      ['M0 0 C0 30 30 30 30 0 T60 30', 'M0 0 C0 30 30 30 30 0 C30 0 40 10 60 30'],
+    ].forEach(function (paths) {
+      assert.deepEqual(curves(paths[0]), curves(paths[1]), paths[0]);
+    });
+  });
+
   QUnit.test('Two.interpret number lists', function (assert) {
     var two = new Two({
       width: 400,
