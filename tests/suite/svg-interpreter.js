@@ -204,6 +204,93 @@
     });
   });
 
+  QUnit.test('Two.interpret gradient defaults and percentages', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var gradient = function (tag, attributes, size) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg" ' +
+          (size || 'width="50" height="50" viewBox="0 0 200 100"') +
+          '><defs>' +
+          '<' + tag + ' id="paint" ' + attributes + '><stop offset="0" /></' + tag + '>' +
+          '</defs><rect width="10" height="10" fill="url(#paint)" /></svg>'
+      )[0];
+      return two.interpret(svg, false, false).children[0].fill;
+    };
+    var linear = function (attributes, size) {
+      var g = gradient('linearGradient', attributes, size);
+      // Gradients in user space are centered on import, so compare the distance.
+      return g.units === 'userSpaceOnUse'
+        ? [g.right.x - g.left.x, g.right.y - g.left.y]
+        : [g.left.x, g.left.y, g.right.x, g.right.y];
+    };
+    var radial = function (attributes, size) {
+      var g = gradient('radialGradient', attributes, size);
+      return g.units === 'userSpaceOnUse'
+        ? [g.focal.x - g.center.x, g.focal.y - g.center.y, g.radius]
+        : [g.center.x, g.center.y, g.radius, g.focal.x, g.focal.y];
+    };
+    var user = 'gradientUnits="userSpaceOnUse" ';
+
+    assert.deepEqual(linear(''), [0, 0, 1, 0], 'Linear defaults');
+    assert.deepEqual(
+      linear('x1="10%" y1="20%" x2="30%" y2="100%"'),
+      [0.1, 0.2, 0.3, 1],
+      'Linear percentages'
+    );
+    assert.deepEqual(
+      linear('x1="0.25" y2="1"'),
+      [0.25, 0, 1, 1],
+      'Linear numbers'
+    );
+    assert.deepEqual(linear(user), [200, 0], 'Linear defaults in user space');
+    assert.deepEqual(
+      linear(user + 'x1="25%" x2="100" y2="50%"'),
+      [50, 50],
+      'Linear percentages of the viewBox'
+    );
+    assert.deepEqual(
+      linear(user + 'y2="50%"', 'width="80" height="60"'),
+      [80, 30],
+      'Linear percentages of the size without a viewBox'
+    );
+    assert.deepEqual(
+      linear(user + 'x2="80"', 'class="no-size"'),
+      [80, 0],
+      'Linear numbers without any size'
+    );
+    assert.deepEqual(
+      linear(user + 'y2="100%"', 'width="100%" height="100%"'),
+      [300, 150],
+      'Linear percentages without an absolute size'
+    );
+    assert.deepEqual(
+      linear(user + 'y2="100%"', 'width="2in" height="72pt"'),
+      [192, 96],
+      'Linear percentages of a size in other units'
+    );
+    assert.deepEqual(
+      linear(user + 'y2="100%"', 'width="20em" height="60px"'),
+      [300, 60],
+      'Linear percentages of a size in relative units'
+    );
+
+    assert.deepEqual(radial(''), [0.5, 0.5, 0.5, 0.5, 0.5], 'Radial defaults');
+    assert.deepEqual(
+      radial('cx="25%" cy="0" r="75%" fx="10%"'),
+      [0.25, 0, 0.75, 0.1, 0],
+      'Radial percentages'
+    );
+    assert.deepEqual(
+      radial(user + 'fx="75%" r="100%"', 'width="70" height="10"'),
+      [17.5, 0, 50],
+      'Radial percentages in user space'
+    );
+  });
+
   QUnit.test('Two.interpret', function (assert) {
     assert.expect(10);
     assert.done = assert.async(10);
