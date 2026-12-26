@@ -1239,15 +1239,20 @@ export const read = {
   },
 
   'rounded-rect': function (node, parentStyles) {
-    const rx = parseFloat(node.getAttribute('rx')) || 0;
-    const ry = parseFloat(node.getAttribute('ry')) || 0;
+    const rx = parseFloat(node.getAttribute('rx'));
+    const ry = parseFloat(node.getAttribute('ry'));
 
     const width = parseFloat(node.getAttribute('width'));
     const height = parseFloat(node.getAttribute('height'));
 
     const w2 = width / 2;
     const h2 = height / 2;
-    const radius = new Vector(rx, ry);
+    // A radius that is left out equals the other one, and neither can be larger
+    // than half of its side.
+    const radius = new Vector(
+      Math.min(_.isNaN(rx) ? ry : rx, w2),
+      Math.min(_.isNaN(ry) ? rx : ry, h2)
+    );
 
     const rect = new RoundedRectangle(0, 0, width, height, radius);
     rect.stroke = 'none';
