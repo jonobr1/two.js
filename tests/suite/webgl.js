@@ -138,6 +138,41 @@
     );
   });
 
+  QUnit.test('Two.Points keep their own vertices on later frames', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 100, height: 100, ratio: 1 });
+    var gl = two.renderer.ctx;
+
+    var alphaAt = function (x, y) {
+      var pixel = new window.Uint8Array(4);
+      gl.readPixels(x, two.height - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel[3];
+    };
+
+    two.makeRectangle(50, 10, 10, 10);
+    var first = two.makePoints(20, 50, 20, 80);
+    var second = two.makePoints(80, 50, 80, 80);
+    first.size = second.size = 10;
+    first.fill = second.fill = 'red';
+
+    for (var frame = 1; frame <= 3; frame++) {
+      two.update();
+      assert.deepEqual(
+        [alphaAt(20, 50), alphaAt(20, 80), alphaAt(80, 50), alphaAt(80, 80)],
+        [255, 255, 255, 255],
+        'Both sets of points are drawn on frame ' + frame + '.'
+      );
+    }
+
+    first.vertices[0].x = 50;
+    two.update();
+    assert.deepEqual(
+      [alphaAt(20, 50), alphaAt(50, 50), alphaAt(80, 50)],
+      [0, 255, 255],
+      'Moving a vertex only affects its own points.'
+    );
+    assert.strictEqual(gl.getError(), gl.NO_ERROR);
+  });
+
   QUnit.test('Two.makePoints', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

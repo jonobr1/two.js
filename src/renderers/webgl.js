@@ -900,19 +900,13 @@ const webgl = {
         }
       }
 
-      if (flagVertices) {
-        const positionBuffer = this._renderer.positionBuffer;
-        if (positionBuffer) {
-          gl.deleteBuffer(positionBuffer);
+      if (flagVertices || !this._renderer.positionBuffer) {
+        if (!this._renderer.positionBuffer) {
+          // Retain the allocating context for disposal after detachment.
+          this._renderer.gl = gl;
+          this._renderer.positionBuffer = gl.createBuffer();
         }
-
-        // Retain the allocating context for disposal after detachment.
-        this._renderer.gl = gl;
-        // Bind the vertex buffer
-        this._renderer.positionBuffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, this._renderer.positionBuffer);
-        gl.vertexAttribPointer(program.position, 2, gl.FLOAT, false, 0, 0);
-        gl.enableVertexAttribArray(program.position);
         gl.bufferData(gl.ARRAY_BUFFER, new NumArray(commands), gl.STATIC_DRAW);
       }
 
@@ -965,6 +959,12 @@ const webgl = {
 
       // Draw Texture
       gl.bindTexture(gl.TEXTURE_2D, this._renderer.texture);
+
+      // Every Two.Points has its own vertices, and other shapes draw a shared
+      // quad, so the attribute has to point at this buffer for each draw.
+      gl.bindBuffer(gl.ARRAY_BUFFER, this._renderer.positionBuffer);
+      gl.vertexAttribPointer(program.position, 2, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(program.position);
 
       // Draw Points
       gl.uniformMatrix3fv(program.matrix, false, this._renderer.matrix);
