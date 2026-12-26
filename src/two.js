@@ -63,6 +63,18 @@ import { Renderer as WebGLRenderer } from './renderers/webgl.js';
 
 import { Constants } from './constants.js';
 
+// Returns the array in the arguments, or creates vertices from coordinates.
+function getVertices(args, Vertex) {
+  if (Array.isArray(args[0])) {
+    return args[0];
+  }
+  const vertices = [];
+  for (let i = 0; i < args.length && typeof args[i] === 'number'; i += 2) {
+    vertices.push(new Vertex(args[i], args[i + 1]));
+  }
+  return vertices;
+}
+
 const Utils = _.extend(
   {
     Error: TwoError,
@@ -690,54 +702,20 @@ export default class Two {
     const headlen = typeof size === 'number' ? size : 10;
 
     const angle = Math.atan2(y2 - y1, x2 - x1);
+    const point = (x, y, command) => new Anchor(x, y, 0, 0, 0, 0, command);
+    const head = (theta) =>
+      point(
+        x2 - headlen * Math.cos(theta),
+        y2 - headlen * Math.sin(theta),
+        Commands.line
+      );
 
     const vertices = [
-      new Anchor(
-        x1,
-        y1,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        Commands.move
-      ),
-      new Anchor(
-        x2,
-        y2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        Commands.line
-      ),
-      new Anchor(
-        x2 - headlen * Math.cos(angle - Math.PI / 4),
-        y2 - headlen * Math.sin(angle - Math.PI / 4),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        Commands.line
-      ),
-
-      new Anchor(
-        x2,
-        y2,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        Commands.move
-      ),
-      new Anchor(
-        x2 - headlen * Math.cos(angle + Math.PI / 4),
-        y2 - headlen * Math.sin(angle + Math.PI / 4),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        Commands.line
-      ),
+      point(x1, y1, Commands.move),
+      point(x2, y2, Commands.line),
+      head(angle - Math.PI / 4),
+      point(x2, y2, Commands.move),
+      head(angle + Math.PI / 4),
     ];
 
     const path = new Path(vertices, false, false, true);
@@ -847,24 +825,10 @@ export default class Two {
    * @description Creates a Two.js path that is curved and adds it to the scene.
    * @nota-bene In either case of passing an array or passing numbered arguments the last argument is an optional `Boolean` that defines whether the path should be open or closed.
    */
-  makeCurve(points) {
-    const l = arguments.length;
-
-    if (!Array.isArray(points)) {
-      points = [];
-      for (let i = 0; i < l; i += 2) {
-        const x = arguments[i];
-        if (typeof x !== 'number') {
-          break;
-        }
-        const y = arguments[i + 1];
-        points.push(new Anchor(x, y));
-      }
-    }
-
-    const last = arguments[l - 1];
+  makeCurve(...args) {
+    const last = args[args.length - 1];
     const curve = new Path(
-      points,
+      getVertices(args, Anchor),
       !(typeof last === 'boolean' ? last : undefined),
       true
     );
@@ -937,23 +901,8 @@ export default class Two {
    * @returns {Two.Points}
    * @description Creates a Two.js points object and adds it to the current scene.
    */
-  makePoints(p) {
-    const l = arguments.length;
-    let vertices = p;
-
-    if (!Array.isArray(p)) {
-      vertices = [];
-      for (let i = 0; i < l; i += 2) {
-        const x = arguments[i];
-        if (typeof x !== 'number') {
-          break;
-        }
-        const y = arguments[i + 1];
-        vertices.push(new Vector(x, y));
-      }
-    }
-
-    const points = new Points(vertices);
+  makePoints(...args) {
+    const points = new Points(getVertices(args, Vector));
 
     this.scene.add(points);
 
@@ -969,25 +918,10 @@ export default class Two {
    * @description Creates a Two.js path and adds it to the scene.
    * @nota-bene In either case of passing an array or passing numbered arguments the last argument is an optional `Boolean` that defines whether the path should be open or closed.
    */
-  makePath(p) {
-    const l = arguments.length;
-    let points = p;
-
-    if (!Array.isArray(p)) {
-      points = [];
-      for (let i = 0; i < l; i += 2) {
-        const x = arguments[i];
-        if (typeof x !== 'number') {
-          break;
-        }
-        const y = arguments[i + 1];
-        points.push(new Anchor(x, y));
-      }
-    }
-
-    const last = arguments[l - 1];
+  makePath(...args) {
+    const last = args[args.length - 1];
     const path = new Path(
-      points,
+      getVertices(args, Anchor),
       !(typeof last === 'boolean' ? last : undefined)
     );
     const rect = path.getBoundingClientRect();

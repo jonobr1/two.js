@@ -1,5 +1,4 @@
-import { Commands } from '../utils/path-commands.js';
-import { HALF_PI, TWO_PI } from '../utils/math.js';
+import { placeOnEllipse } from '../utils/path.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
@@ -9,9 +8,6 @@ import {
   restoreId,
   writeProperties,
 } from '../utils/serialize.js';
-
-const cos = Math.cos,
-  sin = Math.sin;
 
 /**
  * @name Two.Circle
@@ -108,37 +104,10 @@ export class Circle extends Path {
    */
   _update() {
     if (this._flagVertices || this._flagRadius) {
-      let length = this.vertices.length;
-
-      if (!this._closed && length > 2) {
-        length -= 1;
-      }
-
-      // Coefficient for approximating circular arcs with Bezier curves
-      const c = (4 / 3) * Math.tan(Math.PI / (length * 2));
-      const radius = this._radius;
-      const rc = radius * c;
-
-      for (let i = 0; i < this.vertices.length; i++) {
-        const pct = i / length;
-        const theta = pct * TWO_PI;
-
-        const x = radius * cos(theta);
-        const y = radius * sin(theta);
-
-        const lx = rc * cos(theta - HALF_PI);
-        const ly = rc * sin(theta - HALF_PI);
-
-        const rx = rc * cos(theta + HALF_PI);
-        const ry = rc * sin(theta + HALF_PI);
-
-        const v = this.vertices[i];
-
-        v.command = i === 0 ? Commands.move : Commands.curve;
-        v.set(x, y);
-        v.controls.left.set(lx, ly);
-        v.controls.right.set(rx, ry);
-      }
+      const { _radius: radius } = this;
+      const { length } = this.vertices;
+      const isOpen = !this._closed && length > 2;
+      placeOnEllipse(this, radius, radius, isOpen ? length - 1 : length);
     }
 
     super._update.call(this);
