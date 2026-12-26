@@ -69,6 +69,54 @@
     );
   });
 
+  QUnit.test('The resolution is only sent when it can have changed', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 100, height: 100, ratio: 1 });
+    var gl = two.renderer.ctx;
+    var uniform2f = gl.uniform2f;
+    var getUniformLocation = gl.getUniformLocation;
+    var uniforms = 0;
+    var lookups = 0;
+
+    for (var i = 0; i < 5; i++) {
+      two.makeRectangle(50, 50, 80, 80).fill = 'red';
+    }
+
+    gl.uniform2f = function () {
+      uniforms++;
+      return uniform2f.apply(this, arguments);
+    };
+    gl.getUniformLocation = function () {
+      lookups++;
+      return getUniformLocation.apply(this, arguments);
+    };
+
+    try {
+      two.update();
+      assert.strictEqual(uniforms, 1, 'Once for all shapes of the first frame');
+
+      two.update();
+      assert.strictEqual(uniforms, 1, 'Not again on the next frame');
+
+      // Nothing is drawn on the frame right after the resize.
+      two.scene.visible = false;
+      two.renderer.setSize(200, 200, 1);
+      two.update();
+      two.scene.visible = true;
+      two.update();
+      assert.strictEqual(uniforms, 2, 'Again after a resize');
+      assert.strictEqual(lookups, 0, 'Uniform locations are looked up once');
+    } finally {
+      gl.uniform2f = uniform2f;
+      gl.getUniformLocation = getUniformLocation;
+    }
+
+    var pixels = new window.Uint8Array(4);
+    gl.readPixels(75, 150, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    assert.strictEqual(pixels[3], 255, 'Shapes keep their size after a resize');
+    gl.readPixels(110, 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    assert.strictEqual(pixels[3], 0, 'Shapes are not stretched by a resize');
+  });
+
   QUnit.test('Two.makeRectangle', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

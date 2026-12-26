@@ -111,7 +111,6 @@ declare module 'two.js/src/renderers/webgl' {
         width: number;
         height: number;
         ratio: number;
-        flagged: boolean;
       };
     };
     /**
