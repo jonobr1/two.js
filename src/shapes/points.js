@@ -1,10 +1,8 @@
-import { bindEffects, disposeEffects } from '../utils/effects.js';
+import { disposeEffects } from '../utils/effects.js';
 import { subdivide } from '../utils/curves.js';
 import { getIdByLength } from '../utils/shape.js';
 import { _ } from '../utils/underscore.js';
 
-import { Collection } from '../collection.js';
-import { Events } from '../events.js';
 import { Anchor } from '../anchor.js';
 import { Shape } from '../shape.js';
 import {
@@ -12,12 +10,18 @@ import {
   FlagVertices,
   BindVertices,
   UnbindVertices,
-  FlagFill,
-  FlagStroke,
 } from '../path.js';
 
 import { getEffectFromObject } from '../utils/shape.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import {
+  dashesProperty,
+  flagger,
+  lengthProperty,
+  paintProperty,
+  strokeAttenuationProperty,
+  verticesProperty,
+} from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 const ceil = Math.ceil,
   floor = Math.floor;
@@ -57,17 +61,15 @@ export class Points extends Shape {
   constructor(vertices) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'points';
     this._renderer.flagVertices = FlagVertices.bind(this);
     this._renderer.bindVertices = BindVertices.bind(this);
     this._renderer.unbindVertices = UnbindVertices.bind(this);
 
-    this._renderer.flagFill = FlagFill.bind(this);
-    this._renderer.flagStroke = FlagStroke.bind(this);
+    this._renderer.flagFill = flagger(this, '_flagFill');
+    this._renderer.flagStroke = flagger(this, '_flagStroke');
     this._renderer.vertices = null;
     this._renderer.collection = null;
 
@@ -496,119 +498,28 @@ const proto = {
   size: scalarProperty('size'),
   sizeAttenuation: scalarProperty('sizeAttenuation'),
 
-  fill: {
-    enumerable: true,
-    get: function () {
-      return this._fill;
-    },
-    set: function (f) {
-      if (typeof f === 'string' && f === this._fill) {
-        return;
-      }
-      bindEffects(this, 'fill', [f], this._renderer.flagFill);
-      this._fill = f;
-      this._flagFill = true;
-    },
-  },
+  fill: paintProperty('fill', 'flagFill'),
 
-  stroke: {
-    enumerable: true,
-    get: function () {
-      return this._stroke;
-    },
-    set: function (f) {
-      if (typeof f === 'string' && f === this._stroke) {
-        return;
-      }
-      bindEffects(this, 'stroke', [f], this._renderer.flagStroke);
-      this._stroke = f;
-      this._flagStroke = true;
-    },
-  },
+  stroke: paintProperty('stroke', 'flagStroke'),
 
   /**
    * @name Two.Points#length
    * @property {Number} - The sum of distances between all {@link Two.Points#vertices}.
    */
-  length: {
-    get: function () {
-      if (this._flagLength) {
-        this._updateLength();
-      }
-      return this._length;
-    },
-  },
+  length: lengthProperty,
 
   beginning: scalarProperty('beginning', '_flagVertices'),
 
   ending: scalarProperty('ending', '_flagVertices'),
 
-  vertices: {
-    enumerable: true,
+  vertices: verticesProperty,
 
-    get: function () {
-      return this._collection;
-    },
-
-    set: function (vertices) {
-      const bindVertices = this._renderer.bindVertices;
-      const unbindVertices = this._renderer.unbindVertices;
-
-      // Remove previous listeners
-      if (this._collection) {
-        this._collection
-          .unbind(Events.Types.insert, bindVertices)
-          .unbind(Events.Types.remove, unbindVertices);
-      }
-
-      // Create new Collection with copy of vertices
-      if (vertices instanceof Collection) {
-        this._collection = vertices;
-      } else {
-        this._collection = new Collection(vertices || []);
-      }
-
-      // Listen for Collection changes and bind / unbind
-      this._collection
-        .bind(Events.Types.insert, bindVertices)
-        .bind(Events.Types.remove, unbindVertices);
-
-      // Bind Initial Vertices
-      bindVertices(this._collection);
-    },
-  },
-
-  dashes: {
-    enumerable: true,
-    get: function () {
-      return this._dashes;
-    },
-    set: function (v) {
-      if (typeof v.offset !== 'number') {
-        v.offset = (this.dashes && this._dashes.offset) || 0;
-      }
-      this._dashes = v;
-    },
-  },
+  dashes: dashesProperty,
 
   /**
    * @name Two.Points#strokeAttenuation
    * @property {Boolean} - When set to `true`, stroke width scales with transformations (default behavior). When `false`, stroke width remains constant in screen space.
    * @description When `strokeAttenuation` is `false`, the stroke width is automatically adjusted to compensate for the object's world transform scale, maintaining constant visual thickness regardless of zoom level. When `true` (default), stroke width scales normally with transformations.
    */
-  strokeAttenuation: {
-    enumerable: true,
-    get: function () {
-      return this._strokeAttenuation;
-    },
-    set: function (v) {
-      const value = !!v;
-      if (value === this._strokeAttenuation) {
-        return;
-      }
-      this._strokeAttenuation = value;
-      this._flagStrokeAttenuation = true;
-      this._flagLinewidth = true;
-    },
-  },
+  strokeAttenuation: strokeAttenuationProperty,
 };

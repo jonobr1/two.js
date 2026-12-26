@@ -4,7 +4,7 @@ import { Events } from '../events.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Rectangle
@@ -29,9 +29,7 @@ export class Rectangle extends Path {
 
     this._renderer.type = 'rectangle';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Rectangle#width

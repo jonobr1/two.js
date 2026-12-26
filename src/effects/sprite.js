@@ -5,7 +5,8 @@ import { _ } from '../utils/underscore.js';
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { plainProperty } from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Sprite
@@ -155,9 +156,7 @@ export class Sprite extends Rectangle {
 
     this._renderer.type = 'sprite';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.noStroke();
     this.noFill();
@@ -527,24 +526,8 @@ const proto = {
   rows: scalarProperty('rows'),
   frameRate: scalarProperty('frameRate'),
   index: scalarProperty('index'),
-  firstFrame: {
-    enumerable: true,
-    get: function () {
-      return this._firstFrame;
-    },
-    set: function (v) {
-      this._firstFrame = v;
-    },
-  },
-  lastFrame: {
-    enumerable: true,
-    get: function () {
-      return this._lastFrame;
-    },
-    set: function (v) {
-      this._lastFrame = v;
-    },
-  },
+  firstFrame: plainProperty('firstFrame'),
+  lastFrame: plainProperty('lastFrame'),
   loop: {
     enumerable: true,
     get: function () {

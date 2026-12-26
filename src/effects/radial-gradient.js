@@ -4,7 +4,8 @@ import { _ } from '../utils/underscore.js';
 import { Stop } from './stop.js';
 import { Gradient } from './gradient.js';
 import { Vector } from '../vector.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { flagger, vectorProperty } from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.RadialGradient
@@ -45,13 +46,11 @@ export class RadialGradient extends Gradient {
   constructor(cx, cy, r, stops, fx, fy) {
     super(stops);
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'radial-gradient';
-    this._renderer.flagCenter = FlagCenter.bind(this);
-    this._renderer.flagFocal = FlagFocal.bind(this);
+    this._renderer.flagCenter = flagger(this, '_flagCenter');
+    this._renderer.flagFocal = flagger(this, '_flagFocal');
 
     /**
      * @name Two.RadialGradient#center
@@ -239,40 +238,6 @@ export class RadialGradient extends Gradient {
 
 const proto = {
   radius: scalarProperty('radius'),
-  center: {
-    enumerable: true,
-    get: function () {
-      return this._center;
-    },
-    set: function (v) {
-      if (this._center) {
-        this._center.unbind(Events.Types.change, this._renderer.flagCenter);
-      }
-      this._center = v;
-      this._center.bind(Events.Types.change, this._renderer.flagCenter);
-      this._flagCenter = true;
-    },
-  },
-  focal: {
-    enumerable: true,
-    get: function () {
-      return this._focal;
-    },
-    set: function (v) {
-      if (this._focal) {
-        this._focal.unbind(Events.Types.change, this._renderer.flagFocal);
-      }
-      this._focal = v;
-      this._focal.bind(Events.Types.change, this._renderer.flagFocal);
-      this._flagFocal = true;
-    },
-  },
+  center: vectorProperty('center', 'flagCenter'),
+  focal: vectorProperty('focal', 'flagFocal'),
 };
-
-function FlagCenter() {
-  this._flagCenter = true;
-}
-
-function FlagFocal() {
-  this._flagFocal = true;
-}

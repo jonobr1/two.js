@@ -1,9 +1,13 @@
-import { Events } from './events.js';
 import { Element } from './element.js';
 import { Matrix } from './matrix.js';
 import { Vector } from './vector.js';
 import { getComputedMatrix } from './utils/math.js';
-import { scalarProperty } from './utils/scalar-property.js';
+import {
+  flagger,
+  numberOrVectorProperty,
+  vectorProperty,
+} from './utils/properties.js';
+import { defineProperties, scalarProperty } from './utils/scalar-property.js';
 
 /**
  * @name Two.Shape
@@ -80,9 +84,7 @@ export class Shape extends Element {
   constructor() {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Shape#renderer
@@ -90,7 +92,7 @@ export class Shape extends Element {
      * @description Object access to store relevant renderer specific variables. Warning: manipulating this object can create unintended consequences.
      * @nota-bene With the {@link Two.SVGRenderer} you can access the underlying SVG element created via `shape.renderer.elem`.
      */
-    this._renderer.flagMatrix = FlagMatrix.bind(this);
+    this._renderer.flagMatrix = flagger(this, '_flagMatrix');
     this.isShape = true;
 
     /**
@@ -425,41 +427,9 @@ export class Shape extends Element {
 }
 
 const proto = {
-  position: {
-    enumerable: true,
-    get: function () {
-      return this._position;
-    },
-    set: function (v) {
-      if (this._position) {
-        this._position.unbind(Events.Types.change, this._renderer.flagMatrix);
-      }
-      this._position = v;
-      this._position.bind(Events.Types.change, this._renderer.flagMatrix);
-      FlagMatrix.call(this);
-    },
-  },
+  position: vectorProperty('position', 'flagMatrix'),
   rotation: scalarProperty('rotation', '_flagMatrix'),
-  scale: {
-    enumerable: true,
-    get: function () {
-      return this._scale;
-    },
-    set: function (v) {
-      if (typeof v === 'number' && Object.is(v, this._scale)) {
-        return;
-      }
-      if (this._scale instanceof Vector) {
-        this._scale.unbind(Events.Types.change, this._renderer.flagMatrix);
-      }
-      this._scale = v;
-      if (this._scale instanceof Vector) {
-        this._scale.bind(Events.Types.change, this._renderer.flagMatrix);
-      }
-      this._flagMatrix = true;
-      this._flagScale = true;
-    },
-  },
+  scale: numberOrVectorProperty('scale', 'flagMatrix', '_flagScale'),
   skewX: scalarProperty('skewX', '_flagMatrix'),
   skewY: scalarProperty('skewY', '_flagMatrix'),
   matrix: {
@@ -484,13 +454,3 @@ const proto = {
     },
   },
 };
-
-/**
- * @name FlagMatrix
- * @function
- * @private
- * @description Utility function used in conjunction with event handlers to update the flagMatrix of a shape.
- */
-function FlagMatrix() {
-  this._flagMatrix = true;
-}

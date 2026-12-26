@@ -3,7 +3,7 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -44,9 +44,7 @@ export class Circle extends Path {
 
     this._renderer.type = 'circle';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Circle#radius

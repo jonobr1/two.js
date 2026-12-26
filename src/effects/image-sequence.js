@@ -1,13 +1,17 @@
 import { bindEffects } from '../utils/effects.js';
-import { Collection } from '../collection.js';
-import { Events } from '../events.js';
 import { lerp } from '../utils/math.js';
 import { _ } from '../utils/underscore.js';
 
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import {
+  collectionProperty,
+  copyToCollection,
+  flagger,
+  plainProperty,
+} from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.ImageSequence
@@ -127,11 +131,9 @@ export class ImageSequence extends Rectangle {
 
     this._renderer.type = 'image-sequence';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
-    this._renderer.flagTextures = FlagTextures.bind(this);
+    this._renderer.flagTextures = flagger(this, '_flagTextures');
     this._renderer.bindTextures = BindTextures.bind(this);
     this._renderer.unbindTextures = UnbindTextures.bind(this);
 
@@ -498,52 +500,14 @@ export class ImageSequence extends Rectangle {
 const proto = {
   frameRate: scalarProperty('frameRate'),
   index: scalarProperty('index'),
-  textures: {
-    enumerable: true,
-    get: function () {
-      return this._textures;
-    },
-    set: function (textures) {
-      const bindTextures = this._renderer.bindTextures;
-      const unbindTextures = this._renderer.unbindTextures;
-
-      // Remove previous listeners
-      if (this._textures) {
-        this._textures
-          .unbind(Events.Types.insert, bindTextures)
-          .unbind(Events.Types.remove, unbindTextures);
-      }
-
-      // Create new Collection with copy of vertices
-      this._textures = new Collection((textures || []).slice(0));
-
-      // Listen for Collection changes and bind / unbind
-      this._textures
-        .bind(Events.Types.insert, bindTextures)
-        .bind(Events.Types.remove, unbindTextures);
-
-      // Bind Initial Textures
-      bindTextures(this._textures);
-    },
-  },
-  firstFrame: {
-    enumerable: true,
-    get: function () {
-      return this._firstFrame;
-    },
-    set: function (v) {
-      this._firstFrame = v;
-    },
-  },
-  lastFrame: {
-    enumerable: true,
-    get: function () {
-      return this._lastFrame;
-    },
-    set: function (v) {
-      this._lastFrame = v;
-    },
-  },
+  textures: collectionProperty(
+    '_textures',
+    'bindTextures',
+    'unbindTextures',
+    copyToCollection
+  ),
+  firstFrame: plainProperty('firstFrame'),
+  lastFrame: plainProperty('lastFrame'),
   loop: {
     enumerable: true,
     get: function () {
@@ -554,16 +518,6 @@ const proto = {
     },
   },
 };
-
-/**
- * @name FlagTextures
- * @private
- * @function
- * @description Cached method to let renderers know textures have been updated on a {@link Two.ImageSequence}.
- */
-function FlagTextures() {
-  this._flagTextures = true;
-}
 
 /**
  * @name BindTextures

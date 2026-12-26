@@ -4,7 +4,7 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Constants } from '../constants.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.ArcSegment
@@ -80,9 +80,7 @@ export class ArcSegment extends Path {
 
     this._renderer.type = 'arc-segment';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.ArcSegment#innerRadius

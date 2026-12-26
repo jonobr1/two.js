@@ -1,5 +1,6 @@
 import { Events } from './events.js';
 import { Constants } from './constants.js';
+import { defineProperties } from './utils/scalar-property.js';
 
 /**
  * @name Two.Element
@@ -53,9 +54,7 @@ export class Element extends Events {
   constructor() {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
   }
 
   static Properties = ['renderer', 'id', 'className'];

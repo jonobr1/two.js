@@ -2,7 +2,7 @@ import { bindEffects } from '../utils/effects.js';
 import { Vector } from '../vector.js';
 import { Rectangle } from '../shapes/rectangle.js';
 import { Texture } from './texture.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 /**
  * @name Two.Image
@@ -51,9 +51,7 @@ export class Image extends Rectangle {
 
     this._renderer.type = 'image';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.noStroke();
     this.noFill();

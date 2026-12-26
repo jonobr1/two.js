@@ -1,6 +1,5 @@
-import { bindEffects, disposeEffects } from './utils/effects.js';
+import { disposeEffects } from './utils/effects.js';
 import { Commands } from './utils/path-commands.js';
-import { Collection } from './collection.js';
 import { lerp, mod, decomposeMatrix } from './utils/math.js';
 import {
   getComponentOnCubicBezier,
@@ -39,7 +38,17 @@ import {
   applyGlobalSmooth,
   applyLocalSmooth,
 } from './utils/path.js';
-import { scalarProperty } from './utils/scalar-property.js';
+import {
+  booleanProperty,
+  dashesProperty,
+  flagger,
+  lengthProperty,
+  maskProperty,
+  paintProperty,
+  strokeAttenuationProperty,
+  verticesProperty,
+} from './utils/properties.js';
+import { defineProperties, scalarProperty } from './utils/scalar-property.js';
 
 // Constants
 
@@ -300,17 +309,15 @@ export class Path extends Shape {
   constructor(vertices, closed, curved, manual) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'path';
     this._renderer.flagVertices = FlagVertices.bind(this);
     this._renderer.bindVertices = BindVertices.bind(this);
     this._renderer.unbindVertices = UnbindVertices.bind(this);
 
-    this._renderer.flagFill = FlagFill.bind(this);
-    this._renderer.flagStroke = FlagStroke.bind(this);
+    this._renderer.flagFill = flagger(this, '_flagFill');
+    this._renderer.flagStroke = flagger(this, '_flagStroke');
     this._renderer.vertices = [];
     this._renderer.collection = [];
 
@@ -1677,79 +1684,19 @@ const proto = {
   join: scalarProperty('join'),
   miter: scalarProperty('miter'),
 
-  fill: {
-    enumerable: true,
-    get: function () {
-      return this._fill;
-    },
-    set: function (f) {
-      if (typeof f === 'string' && f === this._fill) {
-        return;
-      }
-      bindEffects(this, 'fill', [f], this._renderer.flagFill);
-      this._fill = f;
-      this._flagFill = true;
-    },
-  },
+  fill: paintProperty('fill', 'flagFill'),
 
-  stroke: {
-    enumerable: true,
-    get: function () {
-      return this._stroke;
-    },
-    set: function (f) {
-      if (typeof f === 'string' && f === this._stroke) {
-        return;
-      }
-      bindEffects(this, 'stroke', [f], this._renderer.flagStroke);
-      this._stroke = f;
-      this._flagStroke = true;
-    },
-  },
+  stroke: paintProperty('stroke', 'flagStroke'),
 
   /**
    * @name Two.Path#length
    * @property {Number} - The sum of distances between all {@link Two.Path#vertices}.
    */
-  length: {
-    get: function () {
-      if (this._flagLength) {
-        this._updateLength();
-      }
-      return this._length;
-    },
-  },
+  length: lengthProperty,
 
-  closed: {
-    enumerable: true,
-    get: function () {
-      return this._closed;
-    },
-    set: function (v) {
-      const value = !!v;
-      if (value === this._closed) {
-        return;
-      }
-      this._closed = value;
-      this._flagVertices = true;
-      this._flagLength = true;
-    },
-  },
+  closed: booleanProperty('closed', '_flagVertices', '_flagLength'),
 
-  curved: {
-    enumerable: true,
-    get: function () {
-      return this._curved;
-    },
-    set: function (v) {
-      const value = !!v;
-      if (value === this._curved) {
-        return;
-      }
-      this._curved = value;
-      this._flagVertices = true;
-    },
-  },
+  curved: booleanProperty('curved', '_flagVertices'),
 
   automatic: {
     enumerable: true,
@@ -1773,61 +1720,14 @@ const proto = {
 
   ending: scalarProperty('ending', '_flagVertices'),
 
-  vertices: {
-    enumerable: true,
-
-    get: function () {
-      return this._collection;
-    },
-
-    set: function (vertices) {
-      const bindVertices = this._renderer.bindVertices;
-      const unbindVertices = this._renderer.unbindVertices;
-
-      // Remove previous listeners
-      if (this._collection) {
-        this._collection
-          .unbind(Events.Types.insert, bindVertices)
-          .unbind(Events.Types.remove, unbindVertices);
-      }
-
-      // Create new Collection with copy of vertices
-      if (vertices instanceof Collection) {
-        this._collection = vertices;
-      } else {
-        this._collection = new Collection(vertices || []);
-      }
-
-      // Listen for Collection changes and bind / unbind
-      this._collection
-        .bind(Events.Types.insert, bindVertices)
-        .bind(Events.Types.remove, unbindVertices);
-
-      // Bind Initial Vertices
-      bindVertices(this._collection);
-    },
-  },
+  vertices: verticesProperty,
 
   /**
    * @name Two.Path#mask
    * @property {Two.Shape} - The shape whose alpha property becomes a clipping area for the path.
    * @nota-bene This property is currently not working because of SVG spec issues found here {@link https://code.google.com/p/chromium/issues/detail?id=370951}.
    */
-  mask: {
-    enumerable: true,
-
-    get: function () {
-      return this._mask;
-    },
-
-    set: function (v) {
-      this._mask = v;
-      this._flagMask = true;
-      if (_.isObject(v) && !v.clip) {
-        v.clip = true;
-      }
-    },
-  },
+  mask: maskProperty,
 
   /**
    * @name Two.Path#clip
@@ -1835,39 +1735,14 @@ const proto = {
    */
   clip: scalarProperty('clip'),
 
-  dashes: {
-    enumerable: true,
-    get: function () {
-      return this._dashes;
-    },
-    set: function (v) {
-      if (typeof v.offset !== 'number') {
-        v.offset = (this.dashes && this._dashes.offset) || 0;
-      }
-      this._dashes = v;
-    },
-  },
+  dashes: dashesProperty,
 
   /**
    * @name Two.Path#strokeAttenuation
    * @property {Boolean} - When set to `true`, stroke width scales with transformations (default behavior). When `false`, stroke width remains constant in screen space.
    * @description When `strokeAttenuation` is `false`, the stroke width is automatically adjusted to compensate for the object's world transform scale, maintaining constant visual thickness regardless of zoom level. When `true` (default), stroke width scales normally with transformations.
    */
-  strokeAttenuation: {
-    enumerable: true,
-    get: function () {
-      return this._strokeAttenuation;
-    },
-    set: function (v) {
-      const value = !!v;
-      if (value === this._strokeAttenuation) {
-        return;
-      }
-      this._strokeAttenuation = value;
-      this._flagStrokeAttenuation = true;
-      this._flagLinewidth = true;
-    },
-  },
+  strokeAttenuation: strokeAttenuationProperty,
 };
 
 // Utility functions
@@ -1918,24 +1793,4 @@ function UnbindVertices(items) {
   this._renderer.flagVertices();
 }
 
-/**
- * @name FlagFill
- * @private
- * @function
- * @description Cached method to let {@link Two.Path} know the fill has changed.
- */
-function FlagFill() {
-  this._flagFill = true;
-}
-
-/**
- * @name FlagFill
- * @private
- * @function
- * @description Cached method to let {@link Two.Path} know the stroke has changed.
- */
-function FlagStroke() {
-  this._flagStroke = true;
-}
-
-export { FlagVertices, BindVertices, UnbindVertices, FlagFill, FlagStroke };
+export { FlagVertices, BindVertices, UnbindVertices };

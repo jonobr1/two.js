@@ -6,7 +6,12 @@ import { CanvasPolyfill } from '../utils/canvas-polyfill.js';
 
 import { Vector } from '../vector.js';
 import { Registry } from '../registry.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import {
+  flagger,
+  numberOrVectorProperty,
+  vectorProperty,
+} from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 let legacyAnchor;
 
@@ -119,13 +124,11 @@ export class Texture extends Element {
   constructor(src, callback) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'texture';
-    this._renderer.flagOffset = FlagOffset.bind(this);
-    this._renderer.flagScale = FlagScale.bind(this);
+    this._renderer.flagOffset = flagger(this, '_flagOffset');
+    this._renderer.flagScale = flagger(this, '_flagScale');
 
     /**
      * @name Two.Texture#loaded
@@ -615,59 +618,7 @@ const proto = {
     },
   },
 
-  offset: {
-    enumerable: true,
-    get: function () {
-      return this._offset;
-    },
-    set: function (v) {
-      if (this._offset) {
-        this._offset.unbind(Events.Types.change, this._renderer.flagOffset);
-      }
-      this._offset = v;
-      this._offset.bind(Events.Types.change, this._renderer.flagOffset);
-      this._flagOffset = true;
-    },
-  },
+  offset: vectorProperty('offset', 'flagOffset'),
 
-  scale: {
-    enumerable: true,
-    get: function () {
-      return this._scale;
-    },
-    set: function (v) {
-      if (typeof v === 'number' && Object.is(v, this._scale)) {
-        return;
-      }
-      if (this._scale instanceof Vector) {
-        this._scale.unbind(Events.Types.change, this._renderer.flagScale);
-      }
-
-      this._scale = v;
-
-      if (this._scale instanceof Vector) {
-        this._scale.bind(Events.Types.change, this._renderer.flagScale);
-      }
-
-      this._flagScale = true;
-    },
-  },
+  scale: numberOrVectorProperty('scale', 'flagScale'),
 };
-
-/**
- * @name Two.Texture.FlagOffset
- * @function
- * @description Cached method to let renderers know `offset` has been updated on a {@link Two.Texture}.
- */
-function FlagOffset() {
-  this._flagOffset = true;
-}
-
-/**
- * @name Two.Texture.FlagScale
- * @function
- * @description Cached method to let renderers know `scale` has been updated on a {@link Two.Texture}.
- */
-function FlagScale() {
-  this._flagScale = true;
-}

@@ -3,7 +3,7 @@ import { TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -69,9 +69,7 @@ export class Polygon extends Path {
 
     this._renderer.type = 'polygon';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.closed = true;
     this.automatic = false;
@@ -269,6 +267,19 @@ export class Polygon extends Path {
   }
 }
 
+// The radius follows the larger side.
+function sizeProperty(property) {
+  const { enumerable, get, set } = scalarProperty(property);
+  return {
+    enumerable,
+    get,
+    set: function (value) {
+      set.call(this, value);
+      this._radius = Math.max(this.width, this.height) / 2;
+    },
+  };
+}
+
 const proto = {
   radius: {
     enumerable: true,
@@ -281,33 +292,7 @@ const proto = {
       this.height = v * 2;
     },
   },
-  width: {
-    enumerable: true,
-    get: function () {
-      return this._width;
-    },
-    set: function (v) {
-      if (Object.is(v, this._width)) {
-        return;
-      }
-      this._width = v;
-      this._flagWidth = true;
-      this._radius = Math.max(this.width, this.height) / 2;
-    },
-  },
-  height: {
-    enumerable: true,
-    get: function () {
-      return this._height;
-    },
-    set: function (v) {
-      if (Object.is(v, this._height)) {
-        return;
-      }
-      this._height = v;
-      this._flagHeight = true;
-      this._radius = Math.max(this.width, this.height) / 2;
-    },
-  },
+  width: sizeProperty('width'),
+  height: sizeProperty('height'),
   sides: scalarProperty('sides'),
 };

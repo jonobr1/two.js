@@ -4,6 +4,8 @@ import { _ } from '../utils/underscore.js';
 import { Stop } from './stop.js';
 import { Gradient } from './gradient.js';
 import { Vector } from '../vector.js';
+import { flagger, vectorProperty } from '../utils/properties.js';
+import { defineProperties } from '../utils/scalar-property.js';
 
 /**
  * @name Two.LinearGradient
@@ -29,12 +31,10 @@ export class LinearGradient extends Gradient {
   constructor(x1, y1, x2, y2, stops) {
     super(stops);
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'linear-gradient';
-    this._renderer.flagEndPoints = FlagEndPoints.bind(this);
+    this._renderer.flagEndPoints = flagger(this, '_flagEndPoints');
 
     /**
      * @name Two.LinearGradient#left
@@ -191,42 +191,6 @@ export class LinearGradient extends Gradient {
 }
 
 const proto = {
-  left: {
-    enumerable: true,
-    get: function () {
-      return this._left;
-    },
-    set: function (v) {
-      if (this._left instanceof Vector) {
-        this._left.unbind(Events.Types.change, this._renderer.flagEndPoints);
-      }
-      this._left = v;
-      this._left.bind(Events.Types.change, this._renderer.flagEndPoints);
-      this._flagEndPoints = true;
-    },
-  },
-  right: {
-    enumerable: true,
-    get: function () {
-      return this._right;
-    },
-    set: function (v) {
-      if (this._right instanceof Vector) {
-        this._right.unbind(Events.Types.change, this._renderer.flagEndPoints);
-      }
-      this._right = v;
-      this._right.bind(Events.Types.change, this._renderer.flagEndPoints);
-      this._flagEndPoints = true;
-    },
-  },
+  left: vectorProperty('left', 'flagEndPoints'),
+  right: vectorProperty('right', 'flagEndPoints'),
 };
-
-/**
- * @name FlagEndPoints
- * @private
- * @function
- * @description Cached method to let renderers know end points have been updated on a {@link Two.LinearGradient}.
- */
-function FlagEndPoints() {
-  this._flagEndPoints = true;
-}
