@@ -1173,17 +1173,12 @@ const webgl = {
         CanvasRenderer.Utils.baselines[elem._baseline] || elem._baseline;
 
       const metrics = ctx.measureText(elem._value);
-      let width = metrics.width;
+      const width = metrics.width;
       // TODO: Why does the height need to be scaled by 15%
       // in order to not cut off / mask the bitmap data.
-      let height =
+      const height =
         1.15 *
         (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent);
-
-      if (this._linewidth && !webgl.isHidden.test(this._stroke)) {
-        width += this._linewidth * 2;
-        height += this._linewidth * 2;
-      }
 
       const w = width / 2;
       const h = height / 2;
@@ -1231,16 +1226,26 @@ const webgl = {
           rect.bottom = h;
       }
 
-      rect.width = width;
-      rect.height = height;
+      // Make room for the stroke on every side, so it doesn't move the text
+      const border =
+        elem._linewidth && !webgl.isHidden.test(elem._stroke)
+          ? getEffectiveStrokeWidth(elem)
+          : 0;
+
+      rect.top -= border;
+      rect.left -= border;
+      rect.right += border;
+      rect.bottom += border;
+      rect.width = width + border * 2;
+      rect.height = height + border * 2;
 
       if (!rect.centroid) {
         rect.centroid = {};
       }
 
       // TODO:
-      rect.centroid.x = w;
-      rect.centroid.y = h;
+      rect.centroid.x = w + border;
+      rect.centroid.y = h + border;
     },
 
     render: function (gl, programs, forcedParent) {
