@@ -1,12 +1,13 @@
-import { Commands } from '../utils/path-commands.js';
-import { HALF_PI, TWO_PI } from '../utils/math.js';
+import { placeOnEllipse } from '../utils/path.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
-import { scalarProperty } from '../utils/scalar-property.js';
-
-const cos = Math.cos,
-  sin = Math.sin;
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 /**
  * @name Two.Ellipse
@@ -61,9 +62,7 @@ export class Ellipse extends Path {
 
     this._renderer.type = 'ellipse';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Ellipse#width
@@ -106,13 +105,7 @@ export class Ellipse extends Path {
    * @nota-bene Works in conjunction with {@link Two.Ellipse#toObject}
    */
   static fromObject(obj) {
-    const ellipse = new Ellipse().copy(obj);
-
-    if ('id' in obj) {
-      ellipse.id = obj.id;
-    }
-
-    return ellipse;
+    return restoreId(new Ellipse().copy(obj), obj);
   }
 
   /**
@@ -122,16 +115,8 @@ export class Ellipse extends Path {
    * @description Copy the properties of one {@link Two.Ellipse} onto another.
    */
   copy(ellipse) {
-    super.copy.call(this, ellipse);
-
-    for (let i = 0; i < Ellipse.Properties.length; i++) {
-      const k = Ellipse.Properties[i];
-      if (k in ellipse && typeof ellipse[k] === 'number') {
-        this[k] = ellipse[k];
-      }
-    }
-
-    return this;
+    super.copy(ellipse);
+    return copyNumbers(this, ellipse, Ellipse.Properties);
   }
 
   /**
@@ -144,37 +129,8 @@ export class Ellipse extends Path {
    */
   _update() {
     if (this._flagVertices || this._flagWidth || this._flagHeight) {
-      let length = this.vertices.length;
-
-      if (!this._closed && length > 2) {
-        length -= 1;
-      }
-
-      // Coefficient for approximating circular arcs with Bezier curves
-      const c = (4 / 3) * Math.tan(Math.PI / (this.vertices.length * 2));
-      const radiusX = this._width / 2;
-      const radiusY = this._height / 2;
-
-      for (let i = 0; i < this.vertices.length; i++) {
-        const pct = i / length;
-        const theta = pct * TWO_PI;
-
-        const x = radiusX * cos(theta);
-        const y = radiusY * sin(theta);
-
-        const lx = radiusX * c * cos(theta - HALF_PI);
-        const ly = radiusY * c * sin(theta - HALF_PI);
-
-        const rx = radiusX * c * cos(theta + HALF_PI);
-        const ry = radiusY * c * sin(theta + HALF_PI);
-
-        const v = this.vertices[i];
-
-        v.command = i === 0 ? Commands.move : Commands.curve;
-        v.set(x, y);
-        v.controls.left.set(lx, ly);
-        v.controls.right.set(rx, ry);
-      }
+      const { length } = this.vertices;
+      placeOnEllipse(this, this._width / 2, this._height / 2, length);
     }
 
     super._update.call(this);
@@ -236,16 +192,12 @@ export class Ellipse extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'ellipse';
-
-    for (let i = 0; i < Ellipse.Properties.length; i++) {
-      const k = Ellipse.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'ellipse',
+      this,
+      Ellipse.Properties
+    );
   }
 }
 

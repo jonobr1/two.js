@@ -1,9 +1,14 @@
-import { Collection } from '../collection.js';
 import { Events } from '../events.js';
 import { Element } from '../element.js';
 import { _ } from '../utils/underscore.js';
 import { Stop } from './stop.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import {
+  collectionProperty,
+  copyToCollection,
+  flagger,
+} from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.Gradient
@@ -23,12 +28,10 @@ export class Gradient extends Element {
   constructor(stops) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'gradient';
-    this._renderer.flagStops = FlagStops.bind(this);
+    this._renderer.flagStops = flagger(this, '_flagStops');
     this._renderer.bindStops = BindStops.bind(this);
     this._renderer.unbindStops = UnbindStops.bind(this);
 
@@ -80,13 +83,7 @@ export class Gradient extends Element {
     if (stops && stops.length > 0) {
       stops = stops.map((o) => (o instanceof Stop ? o : new Stop().copy(o)));
     }
-    const gradient = new Gradient(stops).copy(obj);
-
-    if ('id' in obj) {
-      gradient.id = obj.id;
-    }
-
-    return gradient;
+    return restoreId(new Gradient(stops).copy(obj), obj);
   }
 
   /**
@@ -125,16 +122,8 @@ export class Gradient extends Element {
    * @description Copy the properties of one {@link Two.Gradient} onto another.
    */
   copy(gradient) {
-    super.copy.call(this, gradient);
-
-    for (let i = 0; i < Gradient.Properties.length; i++) {
-      const k = Gradient.Properties[i];
-      if (k in gradient) {
-        this[k] = gradient[k];
-      }
-    }
-
-    return this;
+    super.copy(gradient);
+    return copyProperties(this, gradient, Gradient.Properties);
   }
 
   /**
@@ -243,47 +232,13 @@ export class Gradient extends Element {
 const proto = {
   spread: scalarProperty('spread'),
   units: scalarProperty('units'),
-  stops: {
-    enumerable: true,
-
-    get: function () {
-      return this._stops;
-    },
-
-    set: function (stops) {
-      const bindStops = this._renderer.bindStops;
-      const unbindStops = this._renderer.unbindStops;
-
-      // Remove previous listeners
-      if (this._stops) {
-        this._stops
-          .unbind(Events.Types.insert, bindStops)
-          .unbind(Events.Types.remove, unbindStops);
-      }
-
-      // Create new Collection with copy of Stops
-      this._stops = new Collection((stops || []).slice(0));
-
-      // Listen for Collection changes and bind / unbind
-      this._stops
-        .bind(Events.Types.insert, bindStops)
-        .bind(Events.Types.remove, unbindStops);
-
-      // Bind Initial Stops
-      bindStops(this._stops);
-    },
-  },
+  stops: collectionProperty(
+    '_stops',
+    'bindStops',
+    'unbindStops',
+    copyToCollection
+  ),
 };
-
-/**
- * @name FlagStops
- * @private
- * @function
- * @description Cached method to let renderers know stops have been updated on a {@link Two.Gradient}.
- */
-function FlagStops() {
-  this._flagStops = true;
-}
 
 /**
  * @name BindVertices

@@ -525,24 +525,4 @@ declare module 'two.js/src/path' {
    * @description Cached method to let {@link Two.Path} know vertices have been removed from the instance.
    */
   export function UnbindVertices(items: Anchor[]): void;
-  /**
-   * @name FlagFill
-   * @private
-   * @function
-   * @description Cached method to let {@link Two.Path} know the fill has changed.
-   */
-  export function FlagFill(): void;
-  export class FlagFill {
-    _flagFill: boolean;
-  }
-  /**
-   * @name FlagFill
-   * @private
-   * @function
-   * @description Cached method to let {@link Two.Path} know the stroke has changed.
-   */
-  export function FlagStroke(): void;
-  export class FlagStroke {
-    _flagStroke: boolean;
-  }
 }

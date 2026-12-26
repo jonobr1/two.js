@@ -74,12 +74,6 @@ declare module 'two.js/src/effects/sprite' {
      */
     private _flagRows;
     /**
-     * @name Two.Sprite#_flagFrameRate
-     * @private
-     * @property {Boolean} - Determines whether the {@link Two.Sprite#flagFrameRate} needs updating.
-     */
-    private _flagFrameRate;
-    /**
      * @name Two.Sprite#_flagIndex
      * @private
      * @property {Boolean} - Determines whether the {@link Two.Sprite#index} needs updating.
@@ -91,12 +85,6 @@ declare module 'two.js/src/effects/sprite' {
      * @property {Number} - Number of frames for a given {@link Two.Sprite}.
      */
     private _amount;
-    /**
-     * @name Two.Sprite#_duration
-     * @private
-     * @property {Number} - Number of milliseconds a {@link Two.Sprite}.
-     */
-    private _duration;
     /**
      * @name Two.Sprite#_startTime
      * @private

@@ -22,6 +22,199 @@ function updateStrokeWidth(shape, changed) {
   }
 }
 
+// The steps below are shared by the shapes and effects. `changed` collects the
+// attributes to write, so that a new element is created with all of them.
+
+function startShape(shape) {
+  const changed = {};
+  if (shape._matrix.manual || shape._flagMatrix) {
+    changed.transform = 'matrix(' + shape._matrix.toString() + ')';
+  }
+  if (shape._flagId) {
+    changed.id = shape._id;
+  }
+  return changed;
+}
+
+function renderEffect(effect, domElement) {
+  const prop = svg.getRendererType(effect._renderer.type);
+  svg[prop].render.call(effect, domElement, true);
+}
+
+function getPaint(paint) {
+  return paint && paint.id ? 'url(#' + paint.id + ')' : paint;
+}
+
+// The events and hooks of an effect can assign another one, so this reads the
+// paints again after each step.
+function updatePaints(shape, changed, domElement) {
+  const renderer = shape._renderer;
+
+  if (shape._fill && shape._fill._renderer) {
+    renderer.hasFillEffect = true;
+    shape._fill._update();
+    renderEffect(shape._fill, domElement);
+  }
+  if (shape._flagFill) {
+    changed.fill = getPaint(shape._fill);
+    if (renderer.hasFillEffect && typeof shape._fill.id === 'undefined') {
+      domElement.defs._flagUpdate = true;
+      delete renderer.hasFillEffect;
+    }
+  }
+
+  if (shape._stroke && shape._stroke._renderer) {
+    renderer.hasStrokeEffect = true;
+    shape._stroke._update();
+    renderEffect(shape._stroke, domElement);
+  }
+  if (shape._flagStroke) {
+    changed.stroke = getPaint(shape._stroke);
+    if (renderer.hasStrokeEffect && typeof shape._stroke.id === 'undefined') {
+      domElement.defs._flagUpdate = true;
+      delete renderer.hasStrokeEffect;
+    }
+  }
+
+  updateStrokeWidth(shape, changed);
+}
+
+function updateElement(shape, tag, changed, domElement) {
+  if (shape._flagClassName) {
+    changed['class'] = shape.classList.join(' ');
+  }
+  if (shape._flagVisible) {
+    changed.visibility = shape._visible ? 'visible' : 'hidden';
+  }
+  if (shape.dashes && shape.dashes.length > 0) {
+    changed['stroke-dasharray'] = shape.dashes.join(' ');
+    changed['stroke-dashoffset'] = shape.dashes.offset || 0;
+  }
+  if (createOrUpdate(shape, tag, changed)) {
+    domElement.appendChild(shape._renderer.elem);
+  }
+}
+
+// Returns whether the element is new.
+function createOrUpdate(object, tag, changed) {
+  if (object._renderer.elem) {
+    svg.setAttributes(object._renderer.elem, changed);
+    return false;
+  }
+  changed.id = object._id;
+  object._renderer.elem = svg.createElement(tag, changed);
+  return true;
+}
+
+function updateClip(shape, domElement) {
+  if (!shape._flagClip) {
+    return;
+  }
+
+  const clip = svg.getClip(shape, domElement);
+  const elem = shape._renderer.elem;
+
+  if (shape._clip) {
+    elem.removeAttribute('id');
+    clip.setAttribute('id', shape.id);
+    clip.appendChild(elem);
+  } else {
+    clip.removeAttribute('id');
+    elem.setAttribute('id', shape.id);
+    shape.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
+  }
+}
+
+function updateMask(shape, domElement) {
+  if (!shape._flagMask) {
+    return;
+  }
+
+  const mask = shape._mask;
+  const elem = shape._renderer.elem;
+
+  if (mask) {
+    const prop = svg.getRendererType(mask._renderer.type);
+    svg[prop].render.call(mask, domElement);
+    elem.setAttribute('clip-path', 'url(#' + shape._mask.id + ')');
+  } else {
+    elem.removeAttribute('clip-path');
+  }
+}
+
+function appendToDefs(effect, domElement) {
+  const parent = effect._renderer.elem.parentNode;
+  if (parent === null || parent._disposed) {
+    domElement.defs.appendChild(effect._renderer.elem);
+  }
+}
+
+function startEffect(effect, silent) {
+  callHook(effect, 'onBeforeRender');
+  if (!silent) {
+    effect._update();
+  }
+  return effect._flagId ? { id: effect._id } : {};
+}
+
+function finishGradient(gradient, tag, changed, domElement) {
+  if (gradient._flagSpread) {
+    changed.spreadMethod = gradient._spread;
+  }
+  if (gradient._flagUnits) {
+    changed.gradientUnits = gradient._units;
+  }
+
+  createOrUpdate(gradient, tag, changed);
+  appendToDefs(gradient, domElement);
+
+  if (gradient._flagStops) {
+    const elem = gradient._renderer.elem;
+    const lengthChanged = elem.childNodes.length !== gradient.stops.length;
+
+    if (lengthChanged) {
+      while (elem.lastChild) {
+        elem.removeChild(elem.lastChild);
+      }
+    }
+
+    for (let i = 0; i < gradient.stops.length; i++) {
+      const stop = gradient.stops[i];
+      const attrs = {};
+
+      if (stop._flagOffset) {
+        attrs.offset = 100 * stop._offset + '%';
+      }
+      if (stop._flagColor) {
+        attrs['stop-color'] = stop._color;
+      }
+      if (stop._flagOpacity) {
+        attrs['stop-opacity'] = stop._opacity;
+      }
+
+      if (!stop._renderer.elem) {
+        stop._renderer.elem = svg.createElement('stop', attrs);
+      } else {
+        svg.setAttributes(stop._renderer.elem, attrs);
+      }
+
+      if (lengthChanged) {
+        elem.appendChild(stop._renderer.elem);
+      }
+      stop.flagReset();
+    }
+  }
+
+  callHook(gradient, 'onAfterRender');
+  return gradient.flagReset();
+}
+
+function callHook(object, name) {
+  if (_.isFunction(object._renderer[name])) {
+    object._renderer[name]();
+  }
+}
+
 const svg = {
   version: 1.1,
 
@@ -335,9 +528,7 @@ const svg = {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
 
@@ -404,47 +595,13 @@ const svg = {
         }
       }
 
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-
-      // if (this._flagClip) {
-
-      //   clip = svg.getClip(this, domElement);
-      //   elem = this._renderer.elem;
-
-      //   if (this._clip) {
-      //     elem.removeAttribute('id');
-      //     clip.setAttribute('id', this.id);
-      //     clip.appendChild(elem);
-      //   } else {
-      //     clip.removeAttribute('id');
-      //     elem.setAttribute('id', this.id);
-      //     this.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
-      //   }
-
-      // }
-
-      if (this._flagMask) {
-        if (this._mask) {
-          const prop = svg.getRendererType(this._mask._renderer.type);
-          svg[prop].render.call(this._mask, domElement);
-          this._renderer.elem.setAttribute(
-            'clip-path',
-            'url(#' + this._mask.id + ')'
-          );
-        } else {
-          this._renderer.elem.removeAttribute('clip-path');
-        }
-      }
+      updateMask(this, domElement);
 
       if (this.dataset) {
         Object.assign(this._renderer.elem.dataset, this.dataset);
       }
 
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -459,24 +616,12 @@ const svg = {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
 
       // Collect any attribute that needs to be changed here
-      const changed = {};
-
-      const flagMatrix = this._matrix.manual || this._flagMatrix;
-
-      if (flagMatrix) {
-        changed.transform = 'matrix(' + this._matrix.toString() + ')';
-      }
-
-      if (this._flagId) {
-        changed.id = this._id;
-      }
+      const changed = startShape(this);
 
       if (this._flagVertices) {
         const vertices = svg.toString(
@@ -486,61 +631,11 @@ const svg = {
         changed.d = vertices;
       }
 
-      if (this._fill && this._fill._renderer) {
-        this._renderer.hasFillEffect = true;
-        this._fill._update();
-        const prop = svg.getRendererType(this._fill._renderer.type);
-        svg[prop].render.call(this._fill, domElement, true);
-      }
-
-      if (this._flagFill) {
-        changed.fill =
-          this._fill && this._fill.id
-            ? 'url(#' + this._fill.id + ')'
-            : this._fill;
-        if (
-          this._renderer.hasFillEffect &&
-          typeof this._fill.id === 'undefined'
-        ) {
-          domElement.defs._flagUpdate = true;
-          delete this._renderer.hasFillEffect;
-        }
-      }
-
-      if (this._stroke && this._stroke._renderer) {
-        this._renderer.hasStrokeEffect = true;
-        this._stroke._update();
-        const prop = svg.getRendererType(this._stroke._renderer.type);
-        svg[prop].render.call(this._stroke, domElement, true);
-      }
-
-      if (this._flagStroke) {
-        changed.stroke =
-          this._stroke && this._stroke.id
-            ? 'url(#' + this._stroke.id + ')'
-            : this._stroke;
-        if (
-          this._renderer.hasStrokeEffect &&
-          typeof this._stroke.id === 'undefined'
-        ) {
-          domElement.defs._flagUpdate = true;
-          delete this._renderer.hasStrokeEffect;
-        }
-      }
-
-      updateStrokeWidth(this, changed);
+      updatePaints(this, changed, domElement);
 
       if (this._flagOpacity) {
         changed['stroke-opacity'] = this._opacity * this._strokeOpacity;
         changed['fill-opacity'] = this._opacity * this._fillOpacity;
-      }
-
-      if (this._flagClassName) {
-        changed['class'] = this.classList.join(' ');
-      }
-
-      if (this._flagVisible) {
-        changed.visibility = this._visible ? 'visible' : 'hidden';
       }
 
       if (this._flagCap) {
@@ -555,58 +650,10 @@ const svg = {
         changed['stroke-miterlimit'] = this._miter;
       }
 
-      if (this.dashes && this.dashes.length > 0) {
-        changed['stroke-dasharray'] = this.dashes.join(' ');
-        changed['stroke-dashoffset'] = this.dashes.offset || 0;
-      }
-
-      // If there is no attached DOM element yet,
-      // create it with all necessary attributes.
-      if (!this._renderer.elem) {
-        changed.id = this._id;
-        this._renderer.elem = svg.createElement('path', changed);
-        domElement.appendChild(this._renderer.elem);
-
-        // Otherwise apply all pending attributes
-      } else {
-        svg.setAttributes(this._renderer.elem, changed);
-      }
-
-      if (this._flagClip) {
-        const clip = svg.getClip(this, domElement);
-        const elem = this._renderer.elem;
-
-        if (this._clip) {
-          elem.removeAttribute('id');
-          clip.setAttribute('id', this.id);
-          clip.appendChild(elem);
-        } else {
-          clip.removeAttribute('id');
-          elem.setAttribute('id', this.id);
-          this.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
-        }
-      }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-
-      if (this._flagMask) {
-        if (this._mask) {
-          const prop = svg.getRendererType(this._mask._renderer.type);
-          svg[prop].render.call(this._mask, domElement);
-          this._renderer.elem.setAttribute(
-            'clip-path',
-            'url(#' + this._mask.id + ')'
-          );
-        } else {
-          this._renderer.elem.removeAttribute('clip-path');
-        }
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      updateElement(this, 'path', changed, domElement);
+      updateClip(this, domElement);
+      updateMask(this, domElement);
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -621,24 +668,12 @@ const svg = {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
 
       // Collect any attribute that needs to be changed here
-      const changed = {};
-
-      const flagMatrix = this._matrix.manual || this._flagMatrix;
-
-      if (flagMatrix) {
-        changed.transform = 'matrix(' + this._matrix.toString() + ')';
-      }
-
-      if (this._flagId) {
-        changed.id = this._id;
-      }
+      const changed = startShape(this);
 
       if (this._flagVertices || this._flagSize || this._flagSizeAttenuation) {
         let size = this._size;
@@ -651,83 +686,15 @@ const svg = {
         changed.d = vertices;
       }
 
-      if (this._fill && this._fill._renderer) {
-        this._renderer.hasFillEffect = true;
-        this._fill._update();
-        const prop = svg.getRendererType(this._fill._renderer.type);
-        svg[prop].render.call(this._fill, domElement, true);
-      }
-
-      if (this._flagFill) {
-        changed.fill =
-          this._fill && this._fill.id
-            ? 'url(#' + this._fill.id + ')'
-            : this._fill;
-        if (
-          this._renderer.hasFillEffect &&
-          typeof this._fill.id === 'undefined'
-        ) {
-          domElement.defs._flagUpdate = true;
-          delete this._renderer.hasFillEffect;
-        }
-      }
-
-      if (this._stroke && this._stroke._renderer) {
-        this._renderer.hasStrokeEffect = true;
-        this._stroke._update();
-        const prop = svg.getRendererType(this._stroke._renderer.type);
-        svg[prop].render.call(this._stroke, domElement, true);
-      }
-
-      if (this._flagStroke) {
-        changed.stroke =
-          this._stroke && this._stroke.id
-            ? 'url(#' + this._stroke.id + ')'
-            : this._stroke;
-        if (
-          this._renderer.hasStrokeEffect &&
-          typeof this._stroke.id === 'undefined'
-        ) {
-          domElement.defs._flagUpdate = true;
-          delete this._renderer.hasStrokeEffect;
-        }
-      }
-
-      updateStrokeWidth(this, changed);
+      updatePaints(this, changed, domElement);
 
       if (this._flagOpacity) {
         changed['stroke-opacity'] = this._opacity;
         changed['fill-opacity'] = this._opacity;
       }
 
-      if (this._flagClassName) {
-        changed['class'] = this.classList.join(' ');
-      }
-
-      if (this._flagVisible) {
-        changed.visibility = this._visible ? 'visible' : 'hidden';
-      }
-
-      if (this.dashes && this.dashes.length > 0) {
-        changed['stroke-dasharray'] = this.dashes.join(' ');
-        changed['stroke-dashoffset'] = this.dashes.offset || 0;
-      }
-
-      // If there is no attached DOM element yet,
-      // create it with all necessary attributes.
-      if (!this._renderer.elem) {
-        changed.id = this._id;
-        this._renderer.elem = svg.createElement('path', changed);
-        domElement.appendChild(this._renderer.elem);
-
-        // Otherwise apply all pending attributes
-      } else {
-        svg.setAttributes(this._renderer.elem, changed);
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      updateElement(this, 'path', changed, domElement);
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -737,17 +704,8 @@ const svg = {
     render: function (domElement) {
       this._update();
 
-      const changed = {};
-
-      const flagMatrix = this._matrix.manual || this._flagMatrix;
-
-      if (flagMatrix) {
-        changed.transform = 'matrix(' + this._matrix.toString() + ')';
-      }
-
-      if (this._flagId) {
-        changed.id = this._id;
-      }
+      // Collect any attribute that needs to be changed here
+      const changed = startShape(this);
 
       if (this._flagFamily) {
         changed['font-family'] = this._family;
@@ -778,101 +736,15 @@ const svg = {
       if (this._flagDirection) {
         changed['direction'] = this._direction;
       }
-      if (this._fill && this._fill._renderer) {
-        this._renderer.hasFillEffect = true;
-        this._fill._update();
-        const prop = svg.getRendererType(this._fill._renderer.type);
-        svg[prop].render.call(this._fill, domElement, true);
-      }
-      if (this._flagFill) {
-        changed.fill =
-          this._fill && this._fill.id
-            ? 'url(#' + this._fill.id + ')'
-            : this._fill;
-        if (
-          this._renderer.hasFillEffect &&
-          typeof this._fill.id === 'undefined'
-        ) {
-          domElement.defs._flagUpdate = true;
-          delete this._renderer.hasFillEffect;
-        }
-      }
-      if (this._stroke && this._stroke._renderer) {
-        this._renderer.hasStrokeEffect = true;
-        this._stroke._update();
-        const prop = svg.getRendererType(this._stroke._renderer.type);
-        svg[prop].render.call(this._stroke, domElement, true);
-      }
-      if (this._flagStroke) {
-        changed.stroke =
-          this._stroke && this._stroke.id
-            ? 'url(#' + this._stroke.id + ')'
-            : this._stroke;
-        if (
-          this._renderer.hasStrokeEffect &&
-          typeof this._stroke.id === 'undefined'
-        ) {
-          domElement.defs._flagUpdate = true;
-          delete this._renderer.hasStrokeEffect;
-        }
-      }
-      updateStrokeWidth(this, changed);
+      updatePaints(this, changed, domElement);
       if (this._flagOpacity) {
         changed.opacity = this._opacity;
         changed['fill-opacity'] = this._fillOpacity;
         changed['stroke-opacity'] = this._strokeOpacity;
       }
-      if (this._flagClassName) {
-        changed['class'] = this.classList.join(' ');
-      }
-      if (this._flagVisible) {
-        changed.visibility = this._visible ? 'visible' : 'hidden';
-      }
-      if (this.dashes && this.dashes.length > 0) {
-        changed['stroke-dasharray'] = this.dashes.join(' ');
-        changed['stroke-dashoffset'] = this.dashes.offset || 0;
-      }
-
-      if (!this._renderer.elem) {
-        changed.id = this._id;
-
-        this._renderer.elem = svg.createElement('text', changed);
-        domElement.appendChild(this._renderer.elem);
-      } else {
-        svg.setAttributes(this._renderer.elem, changed);
-      }
-
-      if (this._flagClip) {
-        const clip = svg.getClip(this, domElement);
-        const elem = this._renderer.elem;
-
-        if (this._clip) {
-          elem.removeAttribute('id');
-          clip.setAttribute('id', this.id);
-          clip.appendChild(elem);
-        } else {
-          clip.removeAttribute('id');
-          elem.setAttribute('id', this.id);
-          this.parent._renderer.elem.appendChild(elem); // TODO: should be insertBefore
-        }
-      }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-
-      if (this._flagMask) {
-        if (this._mask) {
-          const prop = svg.getRendererType(this._mask._renderer.type);
-          svg[prop].render.call(this._mask, domElement);
-          this._renderer.elem.setAttribute(
-            'clip-path',
-            'url(#' + this._mask.id + ')'
-          );
-        } else {
-          this._renderer.elem.removeAttribute('clip-path');
-        }
-      }
+      updateElement(this, 'text', changed, domElement);
+      updateClip(this, domElement);
+      updateMask(this, domElement);
 
       if (this._flagValue) {
         this._renderer.elem.textContent = this._value;
@@ -884,19 +756,7 @@ const svg = {
 
   'linear-gradient': {
     render: function (domElement, silent) {
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
-
-      if (!silent) {
-        this._update();
-      }
-
-      const changed = {};
-
-      if (this._flagId) {
-        changed.id = this._id;
-      }
+      const changed = startEffect(this, silent);
 
       if (this._flagEndPoints) {
         changed.x1 = this.left._x;
@@ -905,90 +765,13 @@ const svg = {
         changed.y2 = this.right._y;
       }
 
-      if (this._flagSpread) {
-        changed.spreadMethod = this._spread;
-      }
-
-      if (this._flagUnits) {
-        changed.gradientUnits = this._units;
-      }
-
-      // If there is no attached DOM element yet,
-      // create it with all necessary attributes.
-      if (!this._renderer.elem) {
-        changed.id = this._id;
-        this._renderer.elem = svg.createElement('linearGradient', changed);
-
-        // Otherwise apply all pending attributes
-      } else {
-        svg.setAttributes(this._renderer.elem, changed);
-      }
-
-      const parent = this._renderer.elem.parentNode;
-      if (parent === null || parent._disposed) {
-        domElement.defs.appendChild(this._renderer.elem);
-      }
-
-      if (this._flagStops) {
-        const lengthChanged =
-          this._renderer.elem.childNodes.length !== this.stops.length;
-
-        if (lengthChanged) {
-          while (this._renderer.elem.lastChild) {
-            this._renderer.elem.removeChild(this._renderer.elem.lastChild);
-          }
-        }
-
-        for (let i = 0; i < this.stops.length; i++) {
-          const stop = this.stops[i];
-          const attrs = {};
-
-          if (stop._flagOffset) {
-            attrs.offset = 100 * stop._offset + '%';
-          }
-          if (stop._flagColor) {
-            attrs['stop-color'] = stop._color;
-          }
-          if (stop._flagOpacity) {
-            attrs['stop-opacity'] = stop._opacity;
-          }
-
-          if (!stop._renderer.elem) {
-            stop._renderer.elem = svg.createElement('stop', attrs);
-          } else {
-            svg.setAttributes(stop._renderer.elem, attrs);
-          }
-
-          if (lengthChanged) {
-            this._renderer.elem.appendChild(stop._renderer.elem);
-          }
-          stop.flagReset();
-        }
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
-
-      return this.flagReset();
+      return finishGradient(this, 'linearGradient', changed, domElement);
     },
   },
 
   'radial-gradient': {
     render: function (domElement, silent) {
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
-
-      if (!silent) {
-        this._update();
-      }
-
-      const changed = {};
-
-      if (this._flagId) {
-        changed.id = this._id;
-      }
+      const changed = startEffect(this, silent);
       if (this._flagCenter) {
         changed.cx = this.center._x;
         changed.cy = this.center._y;
@@ -1000,92 +783,16 @@ const svg = {
       if (this._flagRadius) {
         changed.r = this._radius;
       }
-      if (this._flagSpread) {
-        changed.spreadMethod = this._spread;
-      }
 
-      if (this._flagUnits) {
-        changed.gradientUnits = this._units;
-      }
-
-      // If there is no attached DOM element yet,
-      // create it with all necessary attributes.
-      if (!this._renderer.elem) {
-        changed.id = this._id;
-        this._renderer.elem = svg.createElement('radialGradient', changed);
-
-        // Otherwise apply all pending attributes
-      } else {
-        svg.setAttributes(this._renderer.elem, changed);
-      }
-
-      const parent = this._renderer.elem.parentNode;
-      if (parent === null || parent._disposed) {
-        domElement.defs.appendChild(this._renderer.elem);
-      }
-
-      if (this._flagStops) {
-        const lengthChanged =
-          this._renderer.elem.childNodes.length !== this.stops.length;
-
-        if (lengthChanged) {
-          while (this._renderer.elem.lastChild) {
-            this._renderer.elem.removeChild(this._renderer.elem.lastChild);
-          }
-        }
-
-        for (let i = 0; i < this.stops.length; i++) {
-          const stop = this.stops[i];
-          const attrs = {};
-
-          if (stop._flagOffset) {
-            attrs.offset = 100 * stop._offset + '%';
-          }
-          if (stop._flagColor) {
-            attrs['stop-color'] = stop._color;
-          }
-          if (stop._flagOpacity) {
-            attrs['stop-opacity'] = stop._opacity;
-          }
-
-          if (!stop._renderer.elem) {
-            stop._renderer.elem = svg.createElement('stop', attrs);
-          } else {
-            svg.setAttributes(stop._renderer.elem, attrs);
-          }
-
-          if (lengthChanged) {
-            this._renderer.elem.appendChild(stop._renderer.elem);
-          }
-          stop.flagReset();
-        }
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
-
-      return this.flagReset();
+      return finishGradient(this, 'radialGradient', changed, domElement);
     },
   },
 
   texture: {
     render: function (domElement, silent) {
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
-
-      if (!silent) {
-        this._update();
-      }
-
-      const changed = {};
+      const changed = startEffect(this, silent);
       const styles = { x: 0, y: 0 };
       const image = this.image;
-
-      if (this._flagId) {
-        changed.id = this._id;
-      }
 
       if (this._flagLoaded && this.loaded) {
         switch (image.nodeName.toLowerCase()) {
@@ -1175,10 +882,7 @@ const svg = {
         svg.setAttributes(this._renderer.elem, changed);
       }
 
-      const parent = this._renderer.elem.parentNode;
-      if (parent === null || parent._disposed) {
-        domElement.defs.appendChild(this._renderer.elem);
-      }
+      appendToDefs(this, domElement);
 
       if (
         this._renderer.elem &&
@@ -1189,9 +893,7 @@ const svg = {
         this._renderer.appended = true;
       }
 
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },

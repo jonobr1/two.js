@@ -3,7 +3,12 @@ import { TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -69,9 +74,7 @@ export class Polygon extends Path {
 
     this._renderer.type = 'polygon';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.closed = true;
     this.automatic = false;
@@ -130,13 +133,7 @@ export class Polygon extends Path {
    * @nota-bene Works in conjunction with {@link Two.Polygon#toObject}
    */
   static fromObject(obj) {
-    const polygon = new Polygon().copy(obj);
-
-    if ('id' in obj) {
-      polygon.id = obj.id;
-    }
-
-    return polygon;
+    return restoreId(new Polygon().copy(obj), obj);
   }
 
   /**
@@ -146,16 +143,8 @@ export class Polygon extends Path {
    * @description Copy the properties of one {@link Two.Polygon} onto another.
    */
   copy(polygon) {
-    super.copy.call(this, polygon);
-
-    for (let i = 0; i < Polygon.Properties.length; i++) {
-      const k = Polygon.Properties[i];
-      if (k in polygon && typeof polygon[k] === 'number') {
-        this[k] = polygon[k];
-      }
-    }
-
-    return this;
+    super.copy(polygon);
+    return copyNumbers(this, polygon, Polygon.Properties);
   }
 
   /**
@@ -256,17 +245,26 @@ export class Polygon extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'polygon';
-
-    for (let i = 0; i < Polygon.Properties.length; i++) {
-      const k = Polygon.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'polygon',
+      this,
+      Polygon.Properties
+    );
   }
+}
+
+// The radius follows the larger side.
+function sizeProperty(property) {
+  const { enumerable, get, set } = scalarProperty(property);
+  return {
+    enumerable,
+    get,
+    set: function (value) {
+      set.call(this, value);
+      this._radius = Math.max(this.width, this.height) / 2;
+    },
+  };
 }
 
 const proto = {
@@ -281,33 +279,7 @@ const proto = {
       this.height = v * 2;
     },
   },
-  width: {
-    enumerable: true,
-    get: function () {
-      return this._width;
-    },
-    set: function (v) {
-      if (Object.is(v, this._width)) {
-        return;
-      }
-      this._width = v;
-      this._flagWidth = true;
-      this._radius = Math.max(this.width, this.height) / 2;
-    },
-  },
-  height: {
-    enumerable: true,
-    get: function () {
-      return this._height;
-    },
-    set: function (v) {
-      if (Object.is(v, this._height)) {
-        return;
-      }
-      this._height = v;
-      this._flagHeight = true;
-      this._radius = Math.max(this.width, this.height) / 2;
-    },
-  },
+  width: sizeProperty('width'),
+  height: sizeProperty('height'),
   sides: scalarProperty('sides'),
 };

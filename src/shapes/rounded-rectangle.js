@@ -1,10 +1,11 @@
 import { Commands } from '../utils/path-commands.js';
-import { Events } from '../events.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { flagger, numberOrVectorProperty } from '../utils/properties.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.RoundedRectangle
@@ -72,20 +73,16 @@ export class RoundedRectangle extends Path {
       );
     }
 
-    // points[points.length - 1].command = Two.Commands.close;
-
     super(points);
 
     this._renderer.type = 'rounded-rectangle';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.closed = true;
     this.automatic = false;
 
-    this._renderer.flagRadius = FlagRadius.bind(this);
+    this._renderer.flagRadius = flagger(this, '_flagRadius');
 
     /**
      * @name Two.RoundedRectangle#width
@@ -136,13 +133,7 @@ export class RoundedRectangle extends Path {
    * @nota-bene Works in conjunction with {@link Two.RoundedRectangle#toObject}
    */
   static fromObject(obj) {
-    const rectangle = new RoundedRectangle().copy(obj);
-
-    if ('id' in obj) {
-      rectangle.id = obj.id;
-    }
-
-    return rectangle;
+    return restoreId(new RoundedRectangle().copy(obj), obj);
   }
 
   /**
@@ -352,35 +343,5 @@ export class RoundedRectangle extends Path {
 const proto = {
   width: scalarProperty('width'),
   height: scalarProperty('height'),
-  radius: {
-    enumerable: true,
-    get: function () {
-      return this._radius;
-    },
-    set: function (v) {
-      if (typeof v === 'number' && Object.is(v, this._radius)) {
-        return;
-      }
-      if (this._radius instanceof Vector) {
-        this._radius.unbind(Events.Types.change, this._renderer.flagRadius);
-      }
-
-      this._radius = v;
-
-      if (this._radius instanceof Vector) {
-        this._radius.bind(Events.Types.change, this._renderer.flagRadius);
-      }
-
-      this._flagRadius = true;
-    },
-  },
+  radius: numberOrVectorProperty('radius', 'flagRadius'),
 };
-
-/**
- * @name FlagRadius
- * @private
- * @property {Function} - A convenience function to trigger the flag for radius changing.
- */
-function FlagRadius() {
-  this._flagRadius = true;
-}

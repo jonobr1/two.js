@@ -4,7 +4,8 @@ import { Events } from '../events.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.Rectangle
@@ -29,9 +30,7 @@ export class Rectangle extends Path {
 
     this._renderer.type = 'rectangle';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Rectangle#width
@@ -75,13 +74,7 @@ export class Rectangle extends Path {
    * @nota-bene Works in conjunction with {@link Two.Rectangle#toObject}
    */
   static fromObject(obj) {
-    const rectangle = new Rectangle().copy(obj);
-
-    if ('id' in obj) {
-      rectangle.id = obj.id;
-    }
-
-    return rectangle;
+    return restoreId(new Rectangle().copy(obj), obj);
   }
 
   /**

@@ -46,6 +46,9 @@ function readReference(node, styles, reference = node) {
   }
 }
 
+// How many numbers each path command takes
+const coordinateCounts = { h: 1, v: 1, m: 2, l: 2, t: 2, s: 4, q: 4, c: 6, a: 7 };
+
 // https://github.com/jonobr1/two.js/issues/507#issuecomment-777159213
 const regex = {
   // Accept SVG 1.1 trailing decimal points, including before an exponent.
@@ -638,6 +641,46 @@ function updateDefsCache(node, defsCache) {
   }
 }
 
+function readStops(node, parentStyles) {
+  const stops = [];
+  const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
+  for (let i = 0; i < node.children.length; i++) {
+    const child = node.children[i];
+
+    let offset = child.getAttribute('offset');
+    if (/%/gi.test(offset)) {
+      offset = parseFloat(offset.replace(/%/gi, '')) / 100;
+    }
+    offset = parseFloat(offset);
+
+    let color = child.getAttribute('stop-color');
+    let opacity = child.getAttribute('stop-opacity');
+    let style = child.getAttribute('style');
+
+    let matches;
+    if (color === null) {
+      matches = style ? style.match(/stop-color:\s?([#a-fA-F0-9]*)/) : false;
+      color = matches && matches.length > 1 ? matches[1] : undefined;
+    }
+
+    if (opacity === null) {
+      matches = style ? style.match(/stop-opacity:\s?([0-9.-]*)/) : false;
+      opacity = matches && matches.length > 1 ? parseFloat(matches[1]) : 1;
+    } else {
+      opacity = parseFloat(opacity);
+    }
+
+    if (importedStyles) {
+      const stopStyles = getSvgImportStyles(child, importedStyles, true);
+      color = stopStyles['stop-color'] || '#000';
+      opacity = parseFloat(stopStyles['stop-opacity'] || '1');
+    }
+
+    stops.push(new Stop(offset, color, opacity));
+  }
+  return stops;
+}
+
 /**
  * @name Two.Utils.getScene
  * @param {Two.Shape} node - The currently available object in the scenegraph.
@@ -838,62 +881,20 @@ export const read = {
         const items = command.slice(1).trim().match(regex.number);
         const type = command[0];
         const lower = type.toLowerCase();
-        let bin, j, l, ct, times;
+        const size = coordinateCounts[lower];
         const result = [];
 
         if (i === 0) {
           commands = [];
         }
 
-        switch (lower) {
-          case 'h':
-          case 'v':
-            if (items.length > 1) {
-              bin = 1;
-            }
-            break;
-          case 'm':
-          case 'l':
-          case 't':
-            if (items.length > 2) {
-              bin = 2;
-            }
-            break;
-          case 's':
-          case 'q':
-            if (items.length > 4) {
-              bin = 4;
-            }
-            break;
-          case 'c':
-            if (items.length > 6) {
-              bin = 6;
-            }
-            break;
-          case 'a':
-            if (items.length > 7) {
-              bin = 7;
-            }
-            break;
-        }
-
         // This means we have a polybezier.
-        if (bin) {
-          for (j = 0, l = items.length, times = 0; j < l; j += bin) {
-            ct = type;
-            if (times > 0) {
-              switch (type) {
-                case 'm':
-                  ct = 'l';
-                  break;
-                case 'M':
-                  ct = 'L';
-                  break;
-              }
-            }
-
-            result.push(ct + items.slice(j, j + bin).join(' '));
-            times++;
+        if (size && items.length > size) {
+          for (let j = 0; j < items.length; j += size) {
+            // Further points of a move are lines
+            const isLine = j > 0 && lower === 'm';
+            const name = isLine ? (type === 'm' ? 'l' : 'L') : type;
+            result.push(name + items.slice(j, j + size).join(' '));
           }
 
           commands = Array.prototype.concat.apply(commands, result);
@@ -964,9 +965,6 @@ export const read = {
               result.addSelf(coord);
             }
 
-            // result.controls.left.copy(result);
-            // result.controls.right.copy(result);
-
             coord = result;
             break;
 
@@ -990,9 +988,6 @@ export const read = {
             if (relative) {
               result[a] += coord[a];
             }
-
-            // result.controls.left.copy(result);
-            // result.controls.right.copy(result);
 
             coord = result;
             break;
@@ -1142,11 +1137,7 @@ export const read = {
         }
 
         if (result) {
-          if (Array.isArray(result)) {
-            points = points.concat(result);
-          } else {
-            points.push(result);
-          }
+          points.push(result);
         }
       });
     }
@@ -1302,42 +1293,7 @@ export const read = {
       y2 -= oy;
     }
 
-    const stops = [];
-    const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
-    for (let i = 0; i < node.children.length; i++) {
-      const child = node.children[i];
-
-      let offset = child.getAttribute('offset');
-      if (/%/gi.test(offset)) {
-        offset = parseFloat(offset.replace(/%/gi, '')) / 100;
-      }
-      offset = parseFloat(offset);
-
-      let color = child.getAttribute('stop-color');
-      let opacity = child.getAttribute('stop-opacity');
-      let style = child.getAttribute('style');
-
-      let matches;
-      if (color === null) {
-        matches = style ? style.match(/stop-color:\s?([#a-fA-F0-9]*)/) : false;
-        color = matches && matches.length > 1 ? matches[1] : undefined;
-      }
-
-      if (opacity === null) {
-        matches = style ? style.match(/stop-opacity:\s?([0-9.-]*)/) : false;
-        opacity = matches && matches.length > 1 ? parseFloat(matches[1]) : 1;
-      } else {
-        opacity = parseFloat(opacity);
-      }
-
-      if (importedStyles) {
-        const stopStyles = getSvgImportStyles(child, importedStyles, true);
-        color = stopStyles['stop-color'] || '#000';
-        opacity = parseFloat(stopStyles['stop-opacity'] || '1');
-      }
-
-      stops.push(new Stop(offset, color, opacity));
-    }
+    const stops = readStops(node, parentStyles);
 
     const gradient = new LinearGradient(x1, y1, x2, y2, stops);
 
@@ -1385,42 +1341,7 @@ export const read = {
       fy -= oy;
     }
 
-    const stops = [];
-    const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
-    for (let i = 0; i < node.children.length; i++) {
-      const child = node.children[i];
-
-      let offset = child.getAttribute('offset');
-      if (/%/gi.test(offset)) {
-        offset = parseFloat(offset.replace(/%/gi, '')) / 100;
-      }
-      offset = parseFloat(offset);
-
-      let color = child.getAttribute('stop-color');
-      let opacity = child.getAttribute('stop-opacity');
-      let style = child.getAttribute('style');
-
-      let matches;
-      if (color === null) {
-        matches = style ? style.match(/stop-color:\s?([#a-fA-F0-9]*)/) : false;
-        color = matches && matches.length > 1 ? matches[1] : undefined;
-      }
-
-      if (opacity === null) {
-        matches = style ? style.match(/stop-opacity:\s?([0-9.-]*)/) : false;
-        opacity = matches && matches.length > 1 ? parseFloat(matches[1]) : 1;
-      } else {
-        opacity = parseFloat(opacity);
-      }
-
-      if (importedStyles) {
-        const stopStyles = getSvgImportStyles(child, importedStyles, true);
-        color = stopStyles['stop-color'] || '#000';
-        opacity = parseFloat(stopStyles['stop-opacity'] || '1');
-      }
-
-      stops.push(new Stop(offset, color, opacity));
-    }
+    const stops = readStops(node, parentStyles);
 
     const gradient = new RadialGradient(cx, cy, r, stops, fx, fy);
 

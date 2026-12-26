@@ -1,5 +1,7 @@
 import { _ } from '../utils/underscore.js';
 import { Element } from '../element.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import { copyProperties, restoreId } from '../utils/serialize.js';
 
 /**
  * @name Two.Stop
@@ -56,9 +58,7 @@ export class Stop extends Element {
   constructor(offset, color, opacity) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'stop';
 
@@ -106,13 +106,7 @@ export class Stop extends Element {
    * @nota-bene Works in conjunction with {@link Two.Stop#toObject}
    */
   static fromObject(obj) {
-    const stop = new Stop().copy(obj);
-
-    if ('id' in obj) {
-      stop.id = obj.id;
-    }
-
-    return stop;
+    return restoreId(new Stop().copy(obj), obj);
   }
 
   /**
@@ -122,16 +116,8 @@ export class Stop extends Element {
    * @description Copy the properties of one {@link Two.Stop} onto another.
    */
   copy(stop) {
-    super.copy.call(this, stop);
-
-    for (let i = 0; i < Stop.Properties.length; i++) {
-      const k = Stop.Properties[i];
-      if (k in stop) {
-        this[k] = stop[k];
-      }
-    }
-
-    return this;
+    super.copy(stop);
+    return copyProperties(this, stop, Stop.Properties);
   }
 
   /**
@@ -195,53 +181,24 @@ export class Stop extends Element {
   }
 }
 
+// Changes also mark the stops of the gradient dirty.
+function stopProperty(property) {
+  const { enumerable, get, set } = scalarProperty(property);
+  const key = '_' + property;
+  return {
+    enumerable,
+    get,
+    set: function (value) {
+      if (this.parent && !Object.is(value, this[key])) {
+        this.parent._flagStops = true;
+      }
+      set.call(this, value);
+    },
+  };
+}
+
 const proto = {
-  offset: {
-    enumerable: true,
-    get: function () {
-      return this._offset;
-    },
-    set: function (v) {
-      if (Object.is(v, this._offset)) {
-        return;
-      }
-      this._offset = v;
-      this._flagOffset = true;
-      if (this.parent) {
-        this.parent._flagStops = true;
-      }
-    },
-  },
-  opacity: {
-    enumerable: true,
-    get: function () {
-      return this._opacity;
-    },
-    set: function (v) {
-      if (Object.is(v, this._opacity)) {
-        return;
-      }
-      this._opacity = v;
-      this._flagOpacity = true;
-      if (this.parent) {
-        this.parent._flagStops = true;
-      }
-    },
-  },
-  color: {
-    enumerable: true,
-    get: function () {
-      return this._color;
-    },
-    set: function (v) {
-      if (Object.is(v, this._color)) {
-        return;
-      }
-      this._color = v;
-      this._flagColor = true;
-      if (this.parent) {
-        this.parent._flagStops = true;
-      }
-    },
-  },
+  offset: stopProperty('offset'),
+  opacity: stopProperty('opacity'),
+  color: stopProperty('color'),
 };

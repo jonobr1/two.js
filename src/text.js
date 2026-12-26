@@ -1,11 +1,19 @@
-import { bindEffects, disposeEffects } from './utils/effects.js';
+import { disposeEffects } from './utils/effects.js';
 import { _ } from './utils/underscore.js';
 
 import { Shape } from './shape.js';
 
 import { root } from './utils/root.js';
-import { scalarProperty } from './utils/scalar-property.js';
-import { getEffectFromObject, paintOpacityProperty } from './utils/shape.js';
+import {
+  dashesProperty,
+  flagger,
+  maskProperty,
+  paintProperty,
+  strokeAttenuationProperty,
+} from './utils/properties.js';
+import { defineProperties, scalarProperty } from './utils/scalar-property.js';
+import { restorePaints } from './utils/shape.js';
+import { copyProperties, restoreId, writeProperties } from './utils/serialize.js';
 
 let canvas;
 const min = Math.min,
@@ -283,13 +291,11 @@ export class Text extends Shape {
   constructor(message, x, y, styles) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this._renderer.type = 'text';
-    this._renderer.flagFill = FlagFill.bind(this);
-    this._renderer.flagStroke = FlagStroke.bind(this);
+    this._renderer.flagFill = flagger(this, '_flagFill');
+    this._renderer.flagStroke = flagger(this, '_flagStroke');
 
     this.value = message;
 
@@ -403,19 +409,8 @@ export class Text extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Text#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const text = new Text().copy({ ...obj, fill, stroke });
-
-    if ('id' in obj) {
-      text.id = obj.id;
-    }
-
-    return text;
+    const source = restorePaints(obj);
+    return restoreId(new Text().copy(source), obj);
   }
 
   /**
@@ -425,16 +420,8 @@ export class Text extends Shape {
    * @description Copy the properties of one {@link Two.Text} onto another.
    */
   copy(text) {
-    super.copy.call(this, text);
-
-    for (let i = 0; i < Text.Properties.length; i++) {
-      const k = Text.Properties[i];
-      if (k in text) {
-        this[k] = text[k];
-      }
-    }
-
-    return this;
+    super.copy(text);
+    return copyProperties(this, text, Text.Properties);
   }
 
   /**
@@ -474,15 +461,7 @@ export class Text extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Text.fromObject}
    */
   toObject() {
-    const result = super.toObject.call(this);
-    result.renderer.type = 'text';
-
-    for (let i = 0; i < Text.Properties.length; i++) {
-      const prop = Text.Properties[i];
-      result[prop] = this[prop];
-    }
-
-    return result;
+    return writeProperties(super.toObject(), 'text', this, Text.Properties);
   }
 
   /**
@@ -638,99 +617,19 @@ const proto = {
   decoration: scalarProperty('decoration'),
   direction: scalarProperty('direction'),
   baseline: scalarProperty('baseline'),
-  fillOpacity: paintOpacityProperty('_fillOpacity'),
-  strokeOpacity: paintOpacityProperty('_strokeOpacity'),
+  fillOpacity: scalarProperty('fillOpacity', '_flagOpacity'),
+  strokeOpacity: scalarProperty('strokeOpacity', '_flagOpacity'),
   opacity: scalarProperty('opacity'),
   visible: scalarProperty('visible'),
-  fill: {
-    enumerable: true,
-    get: function () {
-      return this._fill;
-    },
-    set: function (f) {
-      bindEffects(this, 'fill', [f], this._renderer.flagFill);
-      this._fill = f;
-      this._flagFill = true;
-    },
-  },
-  stroke: {
-    enumerable: true,
-    get: function () {
-      return this._stroke;
-    },
-    set: function (f) {
-      if (typeof f === 'string' && f === this._stroke) {
-        return;
-      }
-      bindEffects(this, 'stroke', [f], this._renderer.flagStroke);
-      this._stroke = f;
-      this._flagStroke = true;
-    },
-  },
-  mask: {
-    enumerable: true,
-    get: function () {
-      return this._mask;
-    },
-    set: function (v) {
-      this._mask = v;
-      this._flagMask = true;
-      if (_.isObject(v) && !v.clip) {
-        v.clip = true;
-      }
-    },
-  },
+  fill: paintProperty('fill', 'flagFill'),
+  stroke: paintProperty('stroke', 'flagStroke'),
+  mask: maskProperty,
   clip: scalarProperty('clip'),
-  dashes: {
-    enumerable: true,
-    get: function () {
-      return this._dashes;
-    },
-    set: function (v) {
-      if (typeof v.offset !== 'number') {
-        v.offset = (this.dashes && this._dashes.offset) || 0;
-      }
-      this._dashes = v;
-    },
-  },
+  dashes: dashesProperty,
   /**
    * @name Two.Text#strokeAttenuation
    * @property {Boolean} - When set to `true`, stroke width scales with transformations (default behavior). When `false`, stroke width remains constant in screen space.
    * @description When `strokeAttenuation` is `false`, the stroke width is automatically adjusted to compensate for the object's world transform scale, maintaining constant visual thickness regardless of zoom level. When `true` (default), stroke width scales normally with transformations.
    */
-  strokeAttenuation: {
-    enumerable: true,
-    get: function () {
-      return this._strokeAttenuation;
-    },
-    set: function (v) {
-      const value = !!v;
-      if (value === this._strokeAttenuation) {
-        return;
-      }
-      this._strokeAttenuation = value;
-      this._flagStrokeAttenuation = true;
-      this._flagLinewidth = true;
-    },
-  },
+  strokeAttenuation: strokeAttenuationProperty,
 };
-
-/**
- * @name Two.Text.FlagFill
- * @function
- * @private
- * @description Cached method to let renderers know the fill property have been updated on a {@link Two.Text}.
- */
-function FlagFill() {
-  this._flagFill = true;
-}
-
-/**
- * @name Two.Text.FlagStroke
- * @function
- * @private
- * @description Cached method to let renderers know the stroke property have been updated on a {@link Two.Text}.
- */
-function FlagStroke() {
-  this._flagStroke = true;
-}

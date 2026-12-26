@@ -4,7 +4,12 @@ import { HALF_PI, TWO_PI } from '../utils/math.js';
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
 import { Constants } from '../constants.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 /**
  * @name Two.ArcSegment
@@ -80,9 +85,7 @@ export class ArcSegment extends Path {
 
     this._renderer.type = 'arc-segment';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.ArcSegment#innerRadius
@@ -141,13 +144,7 @@ export class ArcSegment extends Path {
    * @nota-bene Works in conjunction with {@link Two.ArcSegment#toObject}
    */
   static fromObject(obj) {
-    const segment = new ArcSegment().copy(obj);
-
-    if ('id' in obj) {
-      segment.id = obj.id;
-    }
-
-    return segment;
+    return restoreId(new ArcSegment().copy(obj), obj);
   }
 
   /**
@@ -157,16 +154,8 @@ export class ArcSegment extends Path {
    * @description Copy the properties of one {@link Two.ArcSegment} onto another.
    */
   copy(arcSegment) {
-    super.copy.call(this, arcSegment);
-
-    for (let i = 0; i < ArcSegment.Properties.length; i++) {
-      const k = ArcSegment.Properties[i];
-      if (k in arcSegment && typeof arcSegment[k] === 'number') {
-        this[k] = arcSegment[k];
-      }
-    }
-
-    return this;
+    super.copy(arcSegment);
+    return copyNumbers(this, arcSegment, ArcSegment.Properties);
   }
 
   /**
@@ -385,16 +374,12 @@ export class ArcSegment extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'arc-segment';
-
-    for (let i = 0; i < ArcSegment.Properties.length; i++) {
-      const k = ArcSegment.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'arc-segment',
+      this,
+      ArcSegment.Properties
+    );
   }
 }
 
