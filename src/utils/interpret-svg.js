@@ -67,6 +67,9 @@ const reservedAttributesToRemove = [
   'transform',
   'xmlns',
   'viewBox',
+  // Children don't inherit the position of their group
+  'x',
+  'y',
 ];
 
 const overwriteAttrs = ['x', 'y', 'width', 'height', 'href', 'xlink:href'];
@@ -282,11 +285,15 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     attributes = {},
     extracted = {};
   let i, m, key, value, prop, attr;
-  let transforms, computedTransform, x, y;
+  let transforms, computedTransform, transformed, x, y;
   let id, scene, ref;
   let ca, cb, cc, error;
 
   if (node === null) {
+    // Paths can be read from a string
+    if (normalization) {
+      elem.translation.addSelf(normalization);
+    }
     return styles;
   }
 
@@ -421,21 +428,17 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
         // Decompose and infer Two.js related properties.
         transforms = decomposeMatrix(m);
 
-        elem.translation.set(transforms.translateX, transforms.translateY);
+        // The position is inside of the transform, so it is rotated and scaled
+        x = (parseFloat(styles.x) || 0) + (normalization ? normalization.x : 0);
+        y = (parseFloat(styles.y) || 0) + (normalization ? normalization.y : 0);
+        elem.translation.set(
+          m.a * x + m.c * y + m.e,
+          m.b * x + m.d * y + m.f
+        );
+        transformed = true;
+
         elem.rotation = Math.PI * (transforms.rotation / 180);
         elem.scale = new Vector(transforms.scaleX, transforms.scaleY);
-
-        x = parseFloat((styles.x + '').replace('px'));
-        y = parseFloat((styles.y + '').replace('px'));
-
-        // Override based on attributes.
-        if (x) {
-          elem.translation.x = x;
-        }
-
-        if (y) {
-          elem.translation.y = y;
-        }
 
         break;
       case 'visible':
@@ -564,7 +567,9 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
           );
           console.warn(error.name, error.message);
         }
-        elem.translation[key] = parseFloat(value);
+        if (!transformed) {
+          elem.translation[key] = parseFloat(value);
+        }
         break;
       case 'font-family':
         if (elem instanceof Text) {
@@ -607,13 +612,15 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
 
   if (Object.keys(node.dataset).length) elem.dataset = node.dataset;
 
+  // Readers center geometry around the origin and pass on that local offset
+  if (normalization && !transformed) {
+    elem.translation.addSelf(normalization);
+  }
+
   if (elem._matrix && elem._matrix.manual) {
-    // Readers center geometry around the origin. Manual matrices must apply
-    // that local offset after the SVG transform, including its scale/skew.
-    elem._matrix.translate(
-      elem.translation.x + (normalization ? normalization.x : 0),
-      elem.translation.y + (normalization ? normalization.y : 0)
-    );
+    // Manual matrices must apply the position after the SVG transform,
+    // including its scale/skew.
+    elem._matrix.translate(elem.translation.x, elem.translation.y);
   }
 
   return styles;
@@ -735,18 +742,41 @@ export const read = {
 
     const template = read.defs.current.get(id);
     const fullNode = template.cloneNode(true);
+    // The position of the <use /> is outside of the template's own transform
+    const isOutside = template.hasAttribute('transform');
 
     for (let i = 0; i < node.attributes.length; i++) {
       const attr = node.attributes[i];
       if (attr.nodeName === 'href' || attr.nodeName === 'xlink:href') continue;
       const ca = overwriteAttrs.includes(attr.nodeName);
       const cb = !fullNode.hasAttribute(attr.nodeName);
+      if (attr.nodeName === 'x' || attr.nodeName === 'y') {
+        if (isOutside) continue;
+        if (!cb) {
+          // Both positions add up
+          const own = parseFloat(fullNode.getAttribute(attr.nodeName)) || 0;
+          fullNode.setAttribute(attr.nodeName, own + (parseFloat(attr.value) || 0));
+          continue;
+        }
+      }
       if (ca || cb) {
         fullNode.setAttribute(attr.nodeName, attr.value);
       }
     }
 
-    return readReference.call(this, fullNode, styles, template);
+    const object = readReference.call(this, fullNode, styles, template);
+
+    if (isOutside && object) {
+      const x = parseFloat(node.getAttribute('x')) || 0;
+      const y = parseFloat(node.getAttribute('y')) || 0;
+      object.translation.addSelf(x, y);
+      if (object._matrix.manual) {
+        object._matrix.elements[2] += x;
+        object._matrix.elements[5] += y;
+      }
+    }
+
+    return object;
   },
 
   g: function (node, parentStyles) {
@@ -1170,8 +1200,6 @@ export const read = {
 
     applySvgAttributes.call(this, node, path, parentStyles, rect.centroid);
 
-    path.translation.addSelf(rect.centroid);
-
     return path;
   },
 
@@ -1185,9 +1213,6 @@ export const read = {
     circle.fill = 'black';
 
     applySvgAttributes.call(this, node, circle, parentStyles, { x, y });
-
-    circle.translation.x = x;
-    circle.translation.y = y;
 
     return circle;
   },
@@ -1203,9 +1228,6 @@ export const read = {
     ellipse.fill = 'black';
 
     applySvgAttributes.call(this, node, ellipse, parentStyles, { x, y });
-
-    ellipse.translation.x = x;
-    ellipse.translation.y = y;
 
     return ellipse;
   },
@@ -1228,12 +1250,9 @@ export const read = {
     rect.stroke = 'none';
     rect.fill = 'black';
 
-    applySvgAttributes.call(this, node, rect, parentStyles, { x: w2, y: h2 });
-
     // For rectangles, (x, y) is the center of the shape rather than the top
     // left corner.
-    rect.translation.x += w2;
-    rect.translation.y += h2;
+    applySvgAttributes.call(this, node, rect, parentStyles, { x: w2, y: h2 });
 
     return rect;
   },
@@ -1253,12 +1272,9 @@ export const read = {
     rect.stroke = 'none';
     rect.fill = 'black';
 
-    applySvgAttributes.call(this, node, rect, parentStyles, { x: w2, y: h2 });
-
     // For rectangles, (x, y) is the center of the shape rather than the top
     // left corner.
-    rect.translation.x += w2;
-    rect.translation.y += h2;
+    applySvgAttributes.call(this, node, rect, parentStyles, { x: w2, y: h2 });
 
     return rect;
   },

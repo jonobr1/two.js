@@ -1686,6 +1686,123 @@
     );
   });
 
+  QUnit.test('Two.interpret positions with a transform', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+    // Rotates by 90 degrees and scales by 2.
+    var transform = 'transform="matrix(0 2 -2 0 100 50)"';
+    // Where that transform moves a point to.
+    var move = function (x, y) {
+      return [100 - 2 * y, 50 + 2 * x];
+    };
+
+    var center = function (markup) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg">' + markup + '</svg>'
+      )[0];
+      var shape = two.interpret(svg.firstElementChild, false, false);
+      shape._update();
+      return Array.prototype.slice
+        .call(shape.matrix.multiply(0, 0, 1))
+        .slice(0, 2)
+        .map(Math.round);
+    };
+
+    [
+      ['circle', 'cx="10" cy="20" r="5"', 10, 20],
+      ['ellipse', 'cx="10" cy="20" rx="5" ry="6"', 10, 20],
+      ['rect', 'x="10" y="20" width="30" height="40"', 25, 40],
+      ['rect', 'width="30" height="40"', 15, 20],
+      ['rect', 'x="10" y="20" width="30" height="40" rx="3" ry="3"', 25, 40],
+      ['path', 'd="M10 20 h30 v40 h-30 z"', 25, 40],
+      ['text', 'x="10" y="20"', 10, 20],
+    ].forEach(function (c) {
+      var shape = '<' + c[0] + ' ' + c[1];
+      var end = '>.</' + c[0] + '>';
+      assert.deepEqual(
+        center(shape + end),
+        [c[2], c[3]],
+        shape + ' without a transform'
+      );
+      // The order of the attributes doesn't matter
+      assert.deepEqual(
+        center(shape + ' ' + transform + end),
+        move(c[2], c[3]),
+        shape + ' before a transform'
+      );
+      assert.deepEqual(
+        center('<' + c[0] + ' ' + transform + ' ' + c[1] + end),
+        move(c[2], c[3]),
+        shape + ' after a transform'
+      );
+    });
+
+    var path = Two.Utils.read.path.call(two, 'M10 20 h30 v40 h-30 z');
+    assert.deepEqual([path.translation.x, path.translation.y], [25, 40], 'A string');
+
+    var svg = QUnit.Utils.textToDOM(
+      '<svg xmlns="http://www.w3.org/2000/svg"><defs><g id="shapes">' +
+        '<circle cx="10" cy="10" r="5" /><path d="M5 5 h10 v10 h-10 z" />' +
+        '</g></defs><use href="#shapes" x="100" y="50" /></svg>'
+    )[0];
+    var group = two.interpret(svg, false, false).children[0];
+    group.children.forEach(function (child) {
+      assert.deepEqual(
+        [group.translation.x + child.translation.x, group.translation.y + child.translation.y],
+        [110, 60],
+        'Shapes in a reused group'
+      );
+    });
+
+    var place = function (template, use) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><defs>' + template + '</defs>' +
+          '<use href="#it" ' + use + ' /></svg>'
+      )[0];
+      var shape = two.interpret(svg, false, false).children[0];
+      shape._update();
+      return Array.prototype.slice
+        .call(shape.matrix.multiply(0, 0, 1))
+        .slice(0, 2)
+        .map(Math.round);
+    };
+    [true, false].forEach(function (automatic) {
+      var previous = Two.AutoCalculateImportedMatrices;
+      Two.AutoCalculateImportedMatrices = automatic;
+      try {
+        assert.deepEqual(
+          place('<g id="it" transform="scale(2)"><circle r="5" /></g>', 'x="60" y="40"'),
+          [60, 40],
+          'The position of a use is outside of the transform of its group'
+        );
+        assert.deepEqual(
+          place('<circle id="it" cx="10" r="5" transform="rotate(90)" />', 'x="60" y="40"'),
+          [60, 50],
+          'The same for a circle'
+        );
+        assert.deepEqual(
+          place('<rect id="it" x="5" width="10" height="10" transform="rotate(90)" />', 'x="60" y="40"'),
+          [55, 50],
+          'The same for a rect'
+        );
+        assert.deepEqual(
+          place('<rect id="it" x="5" width="10" height="10" />', 'x="60" transform="translate(-5 0)"'),
+          [65, 5],
+          'It adds to the position of a rect'
+        );
+        assert.deepEqual(
+          place('<circle id="it" r="5" />', 'x="60" y="40" transform="scale(2)"'),
+          [120, 80],
+          'It is inside of its own transform'
+        );
+      } finally {
+        Two.AutoCalculateImportedMatrices = previous;
+      }
+    });
+  });
+
   QUnit.test('Two.interpret display and visibility', function (assert) {
     var two = new Two({
       width: 400,
