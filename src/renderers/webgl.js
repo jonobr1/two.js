@@ -391,9 +391,9 @@ const webgl = {
         ctx.globalAlpha = opacity * elem._fillOpacity;
         isOffset = fill._renderer && fill._renderer.offset;
         if (isOffset) {
-          CanvasUtils.fillTransformedPath(ctx, fill);
+          CanvasUtils.fillTransformedPath(ctx, fill, elem._fillRule);
         } else {
-          ctx.fill();
+          ctx.fill(elem._fillRule);
         }
       }
 
@@ -553,6 +553,7 @@ const webgl = {
         this._flagCap ||
         this._flagJoin ||
         this._flagMiter ||
+        this._flagFillRule ||
         this._flagScale ||
         (this.dashes && this.dashes.length > 0) ||
         !this._renderer.texture;

@@ -283,7 +283,7 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
   return { polygons, segments };
 }
 
-function pointInPolygons(polygons, x, y) {
+function pointInPolygons(polygons, x, y, fillRule) {
   let winding = 0;
 
   for (let i = 0; i < polygons.length; i++) {
@@ -315,7 +315,8 @@ function pointInPolygons(polygons, x, y) {
     }
   }
 
-  return winding !== 0;
+  // Every crossing adds or subtracts one, so an odd sum means an odd count.
+  return fillRule === 'evenodd' ? winding % 2 !== 0 : winding !== 0;
 }
 
 function distanceToSegmentSquared(x, y, a, b) {

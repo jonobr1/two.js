@@ -262,6 +262,50 @@ function getManualTransform(node, computedTransform) {
   return matrix;
 }
 
+// Read `fill-rule` or `clip-rule`, which are both inherited
+function getRule(node, name, fallback) {
+  let value;
+  if (isSvgImport(node)) {
+    value = getSvgImportStyles(node)[name];
+  } else if (isInPage(node)) {
+    value = root.getComputedStyle(node)[name];
+  } else {
+    // Computed styles are missing or wrong for nodes outside of the page
+    for (let n = node; !value && n && n.style; n = n.parentElement) {
+      value = getOwnRule(n, name);
+    }
+  }
+  return /evenodd/i.test(value || fallback) ? 'evenodd' : 'nonzero';
+}
+
+function isInPage(node) {
+  return node.isConnected && node.ownerDocument === root.document;
+}
+
+function getOwnRule(node, name) {
+  const value = node.style[name] || node.getAttribute(name);
+  return /inherit/i.test(value) ? null : value;
+}
+
+// The rule that the page gives to an element itself, and not to its parents
+function getPageRule(node, name) {
+  if (!isInPage(node) || !node.parentElement) return null;
+  const value = root.getComputedStyle(node)[name];
+  return value === root.getComputedStyle(node.parentElement)[name] ? null : value;
+}
+
+function getClipRule(node) {
+  if (getTagName(node.nodeName) === 'use') {
+    // The rule of a reused shape comes before the ones around its <use />
+    const href = node.getAttribute('href') || node.getAttribute('xlink:href');
+    const target = href && read.defs.current && read.defs.current.get(href.slice(1));
+    const value = target
+      && (getPageRule(target, 'clip-rule') || getOwnRule(target, 'clip-rule'));
+    if (value) return /evenodd/i.test(value) ? 'evenodd' : 'nonzero';
+  }
+  return getRule(node, 'clip-rule');
+}
+
 function getImportOpacity(value) {
   const number = parseFloat(value);
   if (!Number.isFinite(number)) return 1;
@@ -352,6 +396,10 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
       typeof styles.visibility !== 'undefined' &&
       /hidden/i.test(styles.visibility)
     );
+
+  if (elem instanceof Path) {
+    elem.fillRule = getRule(node, 'fill-rule', styles['fill-rule']);
+  }
 
   // Now iterate the whole thing
   for (key in styles) {
@@ -500,6 +548,10 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
               ref = ref.children[0];
               elem.mask = readReference.call(this, ref, {});
               if (!elem.mask) break;
+              if (elem.mask instanceof Path) {
+                // Clipping has its own rule in SVG
+                elem.mask.fillRule = getClipRule(ref);
+              }
               switch (elem._renderer.type) {
                 case 'text':
                 case 'path':
