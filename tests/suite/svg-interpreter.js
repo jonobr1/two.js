@@ -1686,6 +1686,59 @@
     );
   });
 
+  QUnit.test('Two.interpret viewBox', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var interpret = function (viewBox) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="' +
+          viewBox +
+          '"><circle cx="60" cy="70" r="5" /></svg>'
+      )[0];
+      var group = two.interpret(svg, false, false);
+      var circle = group.children[0];
+      return {
+        circle: [circle.translation.x, circle.translation.y],
+        scale: [group.scale.x, group.scale.y],
+        mask: [group.mask.width, group.mask.height],
+      };
+    };
+
+    // The offset moves the content, also when only one of its axes is set
+    [
+      ['0 0 100 50', [60, 70]],
+      ['10 20 100 50', [50, 50]],
+      ['10 0 100 50', [50, 70]],
+      ['0 20 100 50', [60, 50]],
+      ['-10 0 100 50', [70, 70]],
+    ].forEach(function (c) {
+      assert.deepEqual(
+        interpret(c[0]).circle,
+        c[1],
+        'viewBox="' + c[0] + '" offsets the content.'
+      );
+    });
+
+    // The numbers are separated by white space, a comma, or both
+    var expected = { circle: [50, 50], scale: [2, 2], mask: [100, 50] };
+    [
+      '10 20 100 50',
+      '10,20,100,50',
+      '10, 20, 100, 50',
+      ' 10  20  100  50 ',
+      '10 , 20 , 1e2 , 50',
+    ].forEach(function (viewBox) {
+      assert.deepEqual(
+        interpret(viewBox),
+        expected,
+        'viewBox="' + viewBox + '" is read as four numbers.'
+      );
+    });
+  });
+
   QUnit.test('Two.interpret display and visibility', function (assert) {
     var two = new Two({
       width: 400,
