@@ -115,6 +115,82 @@
     );
   });
 
+  QUnit.test('Nested masks narrow each other', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 100, height: 40, ratio: 1 });
+    var gl = two.renderer.ctx;
+
+    var alphas = function () {
+      two.update();
+      return [10, 30, 50, 70, 90].map(function (x) {
+        var pixel = new window.Uint8Array(4);
+        gl.readPixels(x, 20, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return pixel[3];
+      });
+    };
+    // A filled shape or mask from one x coordinate to another.
+    var bar = function (from, to, y) {
+      var rect = new Two.Rectangle((from + to) / 2, y, to - from, 40);
+      rect.fill = 'red';
+      rect.noStroke();
+      return rect;
+    };
+
+    var inner = new Two.Group(bar(0, 100, 20));
+    inner.mask = bar(0, 40, 20);
+    var sibling = bar(60, 100, 20);
+    var outer = new Two.Group(inner, sibling);
+    outer.mask = bar(20, 80, 20);
+    two.add(outer);
+
+    assert.deepEqual(
+      alphas(),
+      [0, 255, 0, 255, 0],
+      'The outer mask applies inside and after the inner one.'
+    );
+    assert.deepEqual(alphas(), [0, 255, 0, 255, 0], 'The next frame matches.');
+
+    inner.mask = null;
+    sibling.remove();
+    var path = bar(0, 100, 20);
+    // The mask of a path is relative to that path, which is centered on 50, 20.
+    path.mask = bar(-10, 50, 0);
+    inner.remove();
+    outer.add(path);
+    assert.deepEqual(alphas(), [0, 0, 255, 255, 0], 'Masked path in a group.');
+
+    path.mask = null;
+    outer.mask.mask = bar(-30, -10, 0);
+    assert.deepEqual(alphas(), [0, 255, 0, 0, 0], 'A mask can have a mask.');
+
+    outer.mask = null;
+    assert.deepEqual(alphas(), [255, 255, 255, 255, 255], 'No mask remains.');
+
+    path.remove();
+    outer.mask = bar(20, 100, 20);
+    var deepest = outer;
+    for (var i = 0; i < 40; i++) {
+      var group = new Two.Group();
+      group.mask = bar(0, 60, 20);
+      deepest.add(group);
+      deepest = group;
+    }
+    deepest.add(bar(0, 100, 20));
+    outer.add(bar(60, 100, 20));
+    assert.deepEqual(
+      alphas(),
+      [0, 255, 255, 255, 255],
+      'Masks nested too deep leave the others alone.'
+    );
+
+    outer.mask._renderer.onBeforeRender = function () {
+      delete this.onBeforeRender;
+      throw new Error('Interrupted');
+    };
+    assert.throws(alphas, /Interrupted/);
+    assert.deepEqual(alphas(), [0, 255, 255, 255, 255], 'Recovers from an error.');
+    assert.strictEqual(gl.getError(), gl.NO_ERROR);
+  });
+
   QUnit.test('Two.makeCircle', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

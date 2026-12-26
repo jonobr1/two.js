@@ -140,23 +140,7 @@ const webgl = {
       }
 
       if (this._mask) {
-        // Stencil away everything that isn't rendered by the mask
-        gl.clear(gl.STENCIL_BUFFER_BIT);
-        gl.enable(gl.STENCIL_TEST);
-
-        gl.stencilFunc(gl.ALWAYS, 1, 0);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-        // Don't draw the element onto the canvas, only onto the stencil buffer
-        gl.colorMask(false, false, false, false);
-
-        const prop = CanvasRenderer.Utils.getRendererType(
-          this._mask._renderer.type,
-        );
-        webgl[prop].render.call(this._mask, gl, programs, this);
-
-        gl.stencilFunc(gl.EQUAL, 1, 0xff);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-        gl.colorMask(true, true, true, true);
+        webgl.mask.begin(gl, programs, this);
       }
 
       this._flagOpacity = parent._flagOpacity || this._flagOpacity;
@@ -179,7 +163,7 @@ const webgl = {
       }
 
       if (this._mask) {
-        gl.disable(gl.STENCIL_TEST);
+        webgl.mask.end(gl, programs);
       }
 
       if (_.isFunction(this._renderer.onAfterRender)) {
@@ -188,6 +172,73 @@ const webgl = {
 
       return this.flagReset();
     },
+  },
+
+  // Every level of nested masks owns one bit of the stencil buffer, so an inner
+  // mask narrows the outer one instead of replacing it.
+  mask: {
+    begin: function (gl, programs, elem) {
+      const stencil = programs.stencil;
+      const level = stencil.depth++;
+
+      if (level >= webgl.mask.levels) {
+        return;
+      }
+
+      const bit = 1 << level;
+
+      // An element can be masked while it is itself drawn as a mask
+      const writing = stencil.writing;
+
+      // Only clears the bit of this level
+      gl.stencilMask(bit);
+      gl.clear(gl.STENCIL_BUFFER_BIT);
+
+      stencil.writing = bit;
+      webgl.mask.apply(gl, stencil);
+
+      const prop = CanvasRenderer.Utils.getRendererType(
+        elem._mask._renderer.type,
+      );
+      webgl[prop].render.call(elem._mask, gl, programs, elem);
+
+      stencil.writing = writing;
+      stencil.active |= bit;
+      webgl.mask.apply(gl, stencil);
+    },
+
+    end: function (gl, programs) {
+      const stencil = programs.stencil;
+      const level = --stencil.depth;
+
+      if (level >= webgl.mask.levels) {
+        return;
+      }
+
+      stencil.active &= ~(1 << level);
+      webgl.mask.apply(gl, stencil);
+    },
+
+    apply: function (gl, stencil) {
+      const { active, writing } = stencil;
+
+      if (active || writing) {
+        gl.enable(gl.STENCIL_TEST);
+      } else {
+        gl.disable(gl.STENCIL_TEST);
+      }
+
+      // Only draw where every active mask has drawn
+      gl.stencilFunc(gl.EQUAL, active | writing, active);
+      gl.stencilOp(gl.KEEP, gl.KEEP, writing ? gl.REPLACE : gl.KEEP);
+      gl.stencilMask(writing || 0xff);
+
+      // Draw masks onto the stencil buffer, but not onto the canvas
+      gl.colorMask(!writing, !writing, !writing, !writing);
+    },
+
+    // WebGL stencil buffers have 8 bits. Masks nested deeper are ignored.
+    levels: 8,
   },
 
   path: {
@@ -591,26 +642,6 @@ const webgl = {
         }
       }
 
-      if (this._mask) {
-        // Stencil away everything that isn't rendered by the mask
-        gl.clear(gl.STENCIL_BUFFER_BIT);
-        gl.enable(gl.STENCIL_TEST);
-
-        gl.stencilFunc(gl.ALWAYS, 1, 0);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-        // Don't draw the element onto the canvas, only onto the stencil buffer
-        gl.colorMask(false, false, false, false);
-
-        const prop = CanvasRenderer.Utils.getRendererType(
-          this._mask._renderer.type,
-        );
-        webgl[prop].render.call(this._mask, gl, programs, this);
-
-        gl.stencilFunc(gl.EQUAL, 1, 0xff);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-        gl.colorMask(true, true, true, true);
-      }
-
       if (flagTexture) {
         if (!this._renderer.rect) {
           this._renderer.rect = {};
@@ -638,6 +669,10 @@ const webgl = {
 
       if ((this._clip && !forcedParent) || !this._renderer.texture) {
         return this;
+      }
+
+      if (this._mask) {
+        webgl.mask.begin(gl, programs, this);
       }
 
       if (programs.current !== program) {
@@ -677,7 +712,7 @@ const webgl = {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       if (this._mask) {
-        gl.disable(gl.STENCIL_TEST);
+        webgl.mask.end(gl, programs);
       }
 
       if (_.isFunction(this._renderer.onAfterRender)) {
@@ -1350,26 +1385,6 @@ const webgl = {
         }
       }
 
-      if (this._mask) {
-        // Stencil away everything that isn't rendered by the mask
-        gl.clear(gl.STENCIL_BUFFER_BIT);
-        gl.enable(gl.STENCIL_TEST);
-
-        gl.stencilFunc(gl.ALWAYS, 1, 0);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-        // Don't draw the element onto the canvas, only onto the stencil buffer
-        gl.colorMask(false, false, false, false);
-
-        const prop = CanvasRenderer.Utils.getRendererType(
-          this._mask._renderer.type,
-        );
-        webgl[prop].render.call(this._mask, gl, programs, this);
-
-        gl.stencilFunc(gl.EQUAL, 1, 0xff);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-        gl.colorMask(true, true, true, true);
-      }
-
       if (flagTexture) {
         if (!this._renderer.rect) {
           this._renderer.rect = {};
@@ -1393,6 +1408,10 @@ const webgl = {
 
       if ((this._clip && !forcedParent) || !this._renderer.texture) {
         return this;
+      }
+
+      if (this._mask) {
+        webgl.mask.begin(gl, programs, this);
       }
 
       if (programs.current !== program) {
@@ -1432,7 +1451,7 @@ const webgl = {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       if (this._mask) {
-        gl.disable(gl.STENCIL_TEST);
+        webgl.mask.end(gl, programs);
       }
 
       if (_.isFunction(this._renderer.onAfterRender)) {
@@ -1813,6 +1832,11 @@ export class Renderer extends Events {
         ratio: 1,
         flagged: false,
       },
+      stencil: {
+        depth: 0,
+        active: 0,
+        writing: 0,
+      },
     };
 
     program = this.programs.path = webgl.program.create(gl, [vs, fs]);
@@ -1966,6 +1990,13 @@ export class Renderer extends Events {
       return this;
     }
     const gl = this.ctx;
+    const stencil = this.programs.stencil;
+
+    if (stencil.depth > 0) {
+      // An error interrupted the last frame while it was drawing a mask
+      stencil.depth = stencil.active = stencil.writing = 0;
+      webgl.mask.apply(gl, stencil);
+    }
 
     if (!this.overdraw) {
       gl.clear(gl.COLOR_BUFFER_BIT);
