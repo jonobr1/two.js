@@ -5,6 +5,7 @@ import { Renderer as CanvasRenderer } from 'two.js/src/renderers/canvas';
 import { Renderer as SVGRenderer } from 'two.js/src/renderers/svg';
 import { Renderer as WebGLRenderer } from 'two.js/src/renderers/webgl';
 import { Group } from 'two.js/src/group';
+import { getArcBoundingBox } from 'two.js/src/utils/curves';
 
 const two = new Two({
   fullscreen: true,
@@ -88,6 +89,10 @@ new CanvasRenderer();
 new SVGRenderer();
 // @ts-expect-error Renderer constructors require a parameter object.
 new WebGLRenderer();
+
+const arcBounds = getArcBoundingBox(0, 0, new Two.Anchor(10, 0));
+const arcWidth: number = arcBounds.max.x - arcBounds.min.x;
+void arcWidth;
 
 void hasPolygon;
 void releasedScene;

@@ -1794,6 +1794,65 @@ QUnit.test('Two.Text strokeAttenuation', function (assert) {
   );
 });
 
+QUnit.test('Two.Path bounding box includes arcs', function (assert) {
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+  [
+    // rx, ry, rotation, large arc, sweep, x, y
+    [50, 50, 0, 0, 1, 100, 0],
+    [50, 50, 0, 0, 0, 100, 0],
+    [80, 80, 0, 0, 1, 100, 0],
+    [80, 80, 0, 1, 1, 100, 0],
+    [80, 80, 0, 1, 0, 100, 0],
+    [70, 30, 30, 1, 1, 60, 20],
+    [70, 30, 30, 1, 0, 60, 20],
+    [70, 30, 30, 0, 1, 60, 20],
+    [70, 30, -75, 0, 0, -60, 20],
+    [10, 5, 45, 0, 1, 40, 90],
+    [-50, 50, 0, 0, 1, 100, 0],
+    [0, 50, 0, 0, 1, 100, 10],
+  ].forEach(function (arc) {
+    var anchor = new Two.Anchor(arc[5], arc[6]);
+    anchor.command = Two.Commands.arc;
+    anchor.rx = arc[0];
+    anchor.ry = arc[1];
+    anchor.xAxisRotation = arc[2];
+    anchor.largeArcFlag = arc[3];
+    anchor.sweepFlag = arc[4];
+    var path = new Two.Path([new Two.Anchor(0, 0), anchor], false, false, true);
+    path.noStroke();
+    svg.setAttribute('d', 'M0 0 A' + arc.join(' '));
+
+    [
+      [0, 1, 1],
+      [0.7, 2, 0.5],
+      [2.5, -1, 1],
+    ].forEach(function (transform) {
+      path.rotation = transform[0];
+      path.scale = new Two.Vector(transform[1], transform[2]);
+
+      var rect = path.getBoundingClientRect(true);
+      var expected = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      var length = svg.getTotalLength();
+      for (var i = 0; i <= 1000; i++) {
+        var point = svg.getPointAtLength((length * i) / 1000);
+        var p = path.matrix.multiply(point.x, point.y, 1);
+        expected.left = Math.min(expected.left, p[0]);
+        expected.top = Math.min(expected.top, p[1]);
+        expected.right = Math.max(expected.right, p[0]);
+        expected.bottom = Math.max(expected.bottom, p[1]);
+      }
+
+      assert.ok(
+        Object.keys(expected).every(function (side) {
+          return Math.abs(rect[side] - expected[side]) < 0.1;
+        }),
+        'A' + arc.join(' ') + ' with rotation and scale ' + transform.join(' ')
+      );
+    });
+  });
+});
+
 QUnit.test('Two.Path samples and trims line segments by distance', function (assert) {
   var line = new Two.Line(0, 0, 100, 0);
   var reversed = new Two.Line(100, 0, 0, 0);

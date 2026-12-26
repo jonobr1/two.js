@@ -1,9 +1,11 @@
-import { mod, HALF_PI } from './math.js';
+import { mod, HALF_PI, TWO_PI } from './math.js';
 import { Commands } from './path-commands.js';
 
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
 import { Constants } from '../constants.js';
+
+const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /**
  * @name Two.Utils.Curve
@@ -280,6 +282,92 @@ function getCurveBoundingBox(x1, y1, x2, y2, x3, y3, x4, y4) {
 }
 
 /**
+ * @name Two.Utils.getArcBoundingBox
+ * @function
+ * @param {Number} x1 - x position of the point the arc starts from.
+ * @param {Number} y1 - y position of the point the arc starts from.
+ * @param {Two.Anchor} arc - The anchor the arc ends on, with its radii, rotation and flags.
+ * @param {Number[]} [e] - The elements of a {@link Two.Matrix} to apply to the arc.
+ * @returns {Object} Object contains min and max `x` / `y` bounds.
+ * @see {@link https://www.w3.org/TR/SVG11/implnote.html#ArcConversionEndpointToCenter}
+ */
+function getArcBoundingBox(x1, y1, arc, e = identity) {
+  const x2 = arc.x;
+  const y2 = arc.y;
+  const ax = e[0] * x1 + e[1] * y1 + e[2];
+  const ay = e[3] * x1 + e[4] * y1 + e[5];
+  const bx = e[0] * x2 + e[1] * y2 + e[2];
+  const by = e[3] * x2 + e[4] * y2 + e[5];
+  const min = { x: Math.min(ax, bx), y: Math.min(ay, by) };
+  const max = { x: Math.max(ax, bx), y: Math.max(ay, by) };
+
+  let rx = Math.abs(arc.rx);
+  let ry = Math.abs(arc.ry);
+
+  // Draws a line, or nothing at all
+  if (!rx || !ry || (x1 === x2 && y1 === y2)) {
+    return { min, max };
+  }
+
+  const rotation = (arc.xAxisRotation * Math.PI) / 180;
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+
+  // Half of the chord, in the space where the ellipse is a unit circle
+  const dx = (x1 - x2) / 2;
+  const dy = (y1 - y2) / 2;
+  let px = (cos * dx + sin * dy) / rx;
+  let py = (cos * dy - sin * dx) / ry;
+
+  // Radii that are too small to reach both points grow until they do
+  const size = Math.sqrt(px * px + py * py);
+  if (size > 1) {
+    rx *= size;
+    ry *= size;
+    px /= size;
+    py /= size;
+  }
+
+  // The center is perpendicular to the chord
+  const sweep = !!arc.sweepFlag;
+  const squared = px * px + py * py;
+  const q =
+    Math.sqrt(Math.max(1 - squared, 0) / squared) *
+    (!!arc.largeArcFlag === sweep ? -1 : 1);
+  const ux = q * py;
+  const uy = -q * px;
+
+  const start = Math.atan2(py - uy, px - ux);
+  const end = Math.atan2(-py - uy, -px - ux);
+  const from = sweep ? start : end;
+  const span = mod((sweep ? end : start) - from, TWO_PI);
+
+  // Every point is center + a * cos(angle) + b * sin(angle)
+  const cx = cos * rx * ux - sin * ry * uy + (x1 + x2) / 2;
+  const cy = sin * rx * ux + cos * ry * uy + (y1 + y2) / 2;
+
+  for (let i = 0; i < 2; i++) {
+    const axis = i === 0 ? 'x' : 'y';
+    const m0 = e[i * 3];
+    const m1 = e[i * 3 + 1];
+    const a = (m0 * cos + m1 * sin) * rx;
+    const b = (m1 * cos - m0 * sin) * ry;
+    const center = m0 * cx + m1 * cy + e[i * 3 + 2];
+    const extent = Math.sqrt(a * a + b * b);
+    const angle = Math.atan2(b, a);
+
+    if (mod(angle - from, TWO_PI) < span) {
+      max[axis] = Math.max(max[axis], center + extent);
+    }
+    if (mod(angle + Math.PI - from, TWO_PI) < span) {
+      min[axis] = Math.min(min[axis], center - extent);
+    }
+  }
+
+  return { min, max };
+}
+
+/**
  * @name Two.Utils.integrate
  * @function
  * @param {Function} f
@@ -444,6 +532,7 @@ export {
   subdivide,
   getCurveLength,
   getCurveBoundingBox,
+  getArcBoundingBox,
   integrate,
   getCurveFromPoints,
   getControlPoints,

@@ -105,6 +105,22 @@ declare module 'two.js/src/utils/curves' {
     y4: number
   ): any;
   /**
+   * @name Two.Utils.getArcBoundingBox
+   * @function
+   * @param {Number} x1 - x position of the point the arc starts from.
+   * @param {Number} y1 - y position of the point the arc starts from.
+   * @param {Two.Anchor} arc - The anchor the arc ends on, with its radii, rotation and flags.
+   * @param {Number[]} [e] - The elements of a {@link Two.Matrix} to apply to the arc.
+   * @returns {Object} Object contains min and max `x` / `y` bounds.
+   * @see {@link https://www.w3.org/TR/SVG11/implnote.html#ArcConversionEndpointToCenter}
+   */
+  export function getArcBoundingBox(
+    x1: number,
+    y1: number,
+    arc: Anchor,
+    e?: number[]
+  ): { min: { x: number; y: number }; max: { x: number; y: number } };
+  /**
    * @name Two.Utils.integrate
    * @function
    * @param {Function} f

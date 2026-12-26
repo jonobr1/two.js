@@ -164,6 +164,23 @@
     );
   });
 
+  QUnit.test('Arcs are not cut off', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 100, height: 100, ratio: 1 });
+    var gl = two.renderer.ctx;
+    var arc = new Two.Anchor(90, 60);
+    arc.command = Two.Commands.arc;
+    arc.rx = arc.ry = 40;
+    var path = new Two.Path([new Two.Anchor(10, 60), arc], false, false, true);
+    path.noStroke();
+    path.fill = 'red';
+    two.add(path);
+    two.update();
+
+    var pixel = new window.Uint8Array(4);
+    gl.readPixels(50, two.height - 30, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    assert.deepEqual(Array.prototype.slice.call(pixel), [255, 0, 0, 255]);
+  });
+
   QUnit.test('Two.makePath', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
