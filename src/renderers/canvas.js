@@ -1023,6 +1023,12 @@ const canvas = {
     rx = abs(rx);
     ry = abs(ry);
 
+    // An arc without a radius is a straight line
+    if (!rx || !ry) {
+      ctx.lineTo(x, y);
+      return;
+    }
+
     // Compute (x1′, y1′)
     const dx2 = (ax - x) / 2.0;
     const dy2 = (ay - y) / 2.0;
