@@ -33,7 +33,7 @@ jobs:
     - name: Verify each Dependabot-managed npm directory has package.json and package-lock.json
       shell: bash
       run: |
-        dirs=("." "tests/types" "tests/typescript")
+        dirs=("." "tests/typescript")
         ok=true
         for dir in "${dirs[@]}"; do
           if [ ! -f "$dir/package.json" ]; then

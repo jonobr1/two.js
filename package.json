@@ -74,6 +74,7 @@
     "babel-eslint": "^10.1.0",
     "chalk": "^2.4.2",
     "commander": "^2.20.3",
+    "domutils": "file:utils/domutils-compat",
     "esbuild": "^0.28.2",
     "eslint": "^7.8.1",
     "esm": "^3.2.25",
@@ -91,7 +92,15 @@
     "vuepress": "2.0.0-rc.31"
   },
   "overrides": {
-    "markdown-it": "^14.3.3"
+    "cheerio": {
+      "css-what": "^8.1.0",
+      "domutils": "$domutils",
+      "parse5": "^8.1.1"
+    },
+    "markdown-it": "^14.3.3",
+    "resemblejs": {
+      "canvas": "^3.2.5"
+    }
   },
   "autoupdate": {
     "source": "git",
