@@ -5,7 +5,8 @@
  */
 export class Registry {
 
-  map = {};
+  // Without a prototype, so that names like `constructor` are not found
+  map = Object.create(null);
 
   constructor() {}
 

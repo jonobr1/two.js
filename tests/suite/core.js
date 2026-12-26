@@ -1089,6 +1089,31 @@ QUnit.test('Children adding and removing', function (assert) {
   assert.ok(true, 'Can safely add undefined stuff to group');
 });
 
+QUnit.test('Lookups by id ignore inherited names', function (assert) {
+  var registry = new Two.Registry();
+  var group = new Two.Group(new Two.Group());
+
+  ['constructor', 'toString', 'hasOwnProperty', '__proto__'].forEach(function (
+    name
+  ) {
+    assert.equal(registry.contains(name), false, 'contains ' + name);
+    assert.ok(registry.get(name) === undefined, 'get ' + name);
+    assert.ok(group.getById(name) === null, 'getById ' + name);
+
+    var shape = new Two.Path();
+    shape.id = name;
+    group.children[0].add(shape);
+    registry.add(name, shape);
+
+    assert.equal(registry.contains(name), true, 'contains added ' + name);
+    assert.ok(registry.get(name) === shape, 'get added ' + name);
+    assert.ok(group.getById(name) === shape, 'getById added ' + name);
+
+    registry.remove(name);
+    assert.equal(registry.contains(name), false, 'contains removed ' + name);
+  });
+});
+
 QUnit.test('Two.Registry', function (assert) {
   assert.expect(4);
 
