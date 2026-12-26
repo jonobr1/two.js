@@ -8,6 +8,7 @@ import {
   TWO_PI,
   getEffectiveStrokeWidth,
 } from '../utils/math.js';
+import { getArcBoundingBox } from '../utils/curves.js';
 import { shaders } from '../utils/shaders.js';
 import { Events } from '../events.js';
 import { TwoError } from '../utils/error.js';
@@ -425,7 +426,7 @@ const webgl = {
         width,
         height;
 
-      vertices.forEach(function (v) {
+      vertices.forEach(function (v, i) {
         const x = v.x,
           y = v.y,
           controls = v.controls;
@@ -435,6 +436,18 @@ const webgl = {
         left = Math.min(x, left);
         right = Math.max(x, right);
         bottom = Math.max(y, bottom);
+
+        if (v.command === Commands.arc && i > 0) {
+          const { min, max } = getArcBoundingBox(
+            vertices[i - 1].x,
+            vertices[i - 1].y,
+            v,
+          );
+          top = Math.min(min.y, top);
+          left = Math.min(min.x, left);
+          right = Math.max(max.x, right);
+          bottom = Math.max(max.y, bottom);
+        }
 
         if (!v.controls) {
           return;

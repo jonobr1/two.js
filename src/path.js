@@ -4,6 +4,7 @@ import { Collection } from './collection.js';
 import { lerp, mod, decomposeMatrix } from './utils/math.js';
 import {
   getComponentOnCubicBezier,
+  getArcBoundingBox,
   getCurveBoundingBox,
   getCurveFromPoints,
 } from './utils/curves.js';
@@ -783,7 +784,14 @@ export class Path extends Shape {
       const v1x = e[0] * x1 + e[1] * y1 + e[2];
       const v1y = e[3] * x1 + e[4] * y1 + e[5];
 
-      if (v0.controls && v1.controls) {
+      if (v1.command === Commands.arc && i > 0) {
+        const bb = getArcBoundingBox(x0, y0, v1, e);
+
+        top = min(bb.min.y - border, top);
+        left = min(bb.min.x - border, left);
+        right = max(bb.max.x + border, right);
+        bottom = max(bb.max.y + border, bottom);
+      } else if (v0.controls && v1.controls) {
         let rx = v0.controls.right.x;
         let ry = v0.controls.right.y;
 
