@@ -594,7 +594,10 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
         break;
       case 'text-decoration':
         if (elem instanceof Text) {
-          elem.decoration = value;
+          // Two.js has its own name for this line
+          elem.decoration = /^\s*line-through\s*$/i.test(value)
+            ? 'strikethrough'
+            : value;
         }
         break;
       case 'line-height':

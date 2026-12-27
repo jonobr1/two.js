@@ -550,6 +550,36 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Strikethrough crosses the letters', function (assert) {
+    var two = new Two({
+      type: Two.Types.canvas,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+    var text = two.makeText('xxxx', 50, 50);
+    text.size = 30;
+    text.decoration = 'strikethrough';
+
+    var ctx = two.renderer.ctx;
+    var lineTo = ctx.lineTo;
+    var y;
+    ctx.lineTo = function (a, b) {
+      y = b;
+    };
+    ['middle', 'baseline'].forEach(function (baseline) {
+      text.baseline = baseline;
+      two.update();
+      ctx.font = '30px sans-serif';
+      ctx.textBaseline = Two.CanvasRenderer.Utils.baselines[baseline];
+      var metrics = ctx.measureText('xxxx');
+      var height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+      var position = (y + metrics.actualBoundingBoxAscent) / height;
+      assert.ok(position > 0.2 && position < 0.8, baseline + ' ' + position);
+    });
+    ctx.lineTo = lineTo;
+  });
+
   QUnit.test('two.makeSprite (Simple)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

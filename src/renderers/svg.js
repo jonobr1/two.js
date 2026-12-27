@@ -41,6 +41,10 @@ const svg = {
     baseline: 'alphabetic',
   },
 
+  decorations: {
+    strikethrough: 'line-through',
+  },
+
   // Create an svg namespaced element.
   createElement: function (name, attrs) {
     const tag = name;
@@ -773,7 +777,8 @@ const svg = {
         changed['font-weight'] = this._weight;
       }
       if (this._flagDecoration) {
-        changed['text-decoration'] = this._decoration;
+        changed['text-decoration'] =
+          svg.decorations[this._decoration] || this._decoration;
       }
       if (this._flagDirection) {
         changed['direction'] = this._direction;
