@@ -652,6 +652,23 @@ function getScene(node) {
   return node.scene;
 }
 
+// Both transforms apply when a <use /> and its template have one, so read it like
+// a group with the transform of the <use /> around another <use /> without it.
+function readNestedTransform(node, styles) {
+  const outside = node.ownerDocument.createElementNS(node.namespaceURI, 'g');
+  outside.setAttribute('transform', node.getAttribute('transform'));
+  const inside = node.cloneNode(true);
+  inside.removeAttribute('transform');
+
+  const group = new Group();
+  applySvgAttributes.call(this, outside, group, {});
+  const object = read.use.call(this, inside, styles);
+  if (object) {
+    group.add(object);
+  }
+  return group;
+}
+
 /**
  * @name Two.Utils.read
  * @property {Object} read - A map of functions to read any number of SVG node types and create Two.js equivalents of them. Primarily used by the {@link Two#interpret} method.
@@ -734,6 +751,9 @@ export const read = {
     }
 
     const template = read.defs.current.get(id);
+    if (node.hasAttribute('transform') && template.hasAttribute('transform')) {
+      return readNestedTransform.call(this, node, styles);
+    }
     const fullNode = template.cloneNode(true);
 
     for (let i = 0; i < node.attributes.length; i++) {

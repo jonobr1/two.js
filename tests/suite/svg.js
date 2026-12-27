@@ -383,6 +383,38 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Imported use elements keep both transforms', function (assert) {
+    var defs =
+      '<defs><circle id="circle" r="10" transform="scale(2)" stroke-width="0" />' +
+      '<g id="group" transform="scale(2)"><circle cx="20" r="10" stroke-width="0" /></g></defs>';
+
+    [
+      ['circle', 'transform="translate(30 10)"', [10, -10, 50, 30]],
+      ['circle', 'transform="scale(0.5)"', [-10, -10, 10, 10]],
+      ['circle', '', [-20, -20, 20, 20]],
+      ['group', 'transform="translate(30 10)"', [50, -10, 90, 30]],
+      ['group', 'transform="scale(0.5)"', [10, -10, 30, 10]],
+      ['group', 'transform="rotate(90)"', [-20, 20, 20, 60]],
+      ['group', '', [20, -20, 60, 20]],
+    ].forEach(function (test) {
+      var two = new Two({ type: Two.Types.svg, width: 100, height: 100 });
+      var use = '<use href="#' + test[0] + '" ' + test[1] + ' />';
+      var holder = document.createElement('div');
+      holder.innerHTML = '<svg>' + defs + use + '</svg>';
+      var svg = two.interpret(holder.firstChild);
+      two.update();
+      assert.equal(svg.children.length, 1, use + ' is one object');
+      var rect = svg.children[0].getBoundingClientRect();
+      assert.deepEqual(
+        [rect.left, rect.top, rect.right, rect.bottom].map(function (n) {
+          return Math.round(n) + 0;
+        }),
+        test[2],
+        use
+      );
+    });
+  });
+
   QUnit.test('Two.makeCurve', function (assert) {
     assert.expect(1);
 
