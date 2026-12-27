@@ -1616,6 +1616,43 @@
     })();
   });
 
+  QUnit.test('Two.interpret compact arc flags', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var arcs = function (d) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '" /></svg>'
+      )[0];
+      var path = two.interpret(svg.firstElementChild, false, false);
+      return path.vertices.map(function (v) {
+        return [
+          v.command, v.x, v.y, v.rx, v.ry,
+          v.xAxisRotation, v.largeArcFlag, v.sweepFlag,
+        ];
+      });
+    };
+
+    // Each case draws the same arcs, with and without separators after the flags
+    var cases = [
+      ['M0 0a5 5 0 0 1 10 0', 'M0 0a5 5 0 0110 0', 2],
+      ['M0 0a5 5 0 1 0 .5 .5', 'M0 0a5 5 0 10.5.5', 2],
+      ['M0 0a5 5 0 1 1 -3 4', 'M0 0a5 5 0 11-3 4', 2],
+      ['M0 0A5 5 0 0 1 10 0', 'M0 0A5 5 0 0 110 0', 2],
+      ['M0 0A5 5 0 0 1 10 0', 'M0 0A5 5 0 01 10 0', 2],
+      ['M0 0a5 5 0 0 1 10 0 5 5 0 0 0 -10 0', 'M0 0a5 5 0 0110 0 5 5 0 00-10 0', 3],
+      ['M0 0a5 5 0 0 1 10 0', 'M0 0a5 5 0 0.0 1.0 10 0', 2],
+    ];
+
+    cases.forEach(function (c) {
+      var expected = arcs(c[0]);
+      assert.equal(expected.length, c[2], c[0] + ' has ' + c[2] + ' vertices.');
+      assert.deepEqual(arcs(c[1]), expected, c[1] + ' reads like ' + c[0]);
+    });
+  });
+
   QUnit.test('Two.interpret number lists', function (assert) {
     var two = new Two({
       width: 400,
@@ -1736,6 +1773,50 @@
         expected,
         'viewBox="' + viewBox + '" is read as four numbers.'
       );
+    });
+  });
+
+  QUnit.test('Two.interpret subpaths after repeated coordinates', function (assert) {
+    var two = new Two({
+      width: 400,
+      height: 400,
+    });
+
+    var vertices = function (d) {
+      var svg = QUnit.Utils.textToDOM(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path d="' + d + '" /></svg>'
+      )[0];
+      var path = two.interpret(svg.firstElementChild, false, false);
+      return path.vertices.map(function (v) {
+        return [v.command, v.x, v.y];
+      });
+    };
+
+    // Each case draws the same two closed subpaths, with one command for each
+    // point and with coordinates that share a command
+    var cases = [
+      [
+        'M8 4 L4 7 L0 4 z m-4 8 l4 -2 l4 2 z',
+        'M8 4 4 7 0 4zm-4 8 4-2 4 2z',
+      ],
+      [
+        'M0 0 h10 v10 z m20 0 h10 v10 z',
+        'M0 0 10 0 10 10zm20 0 10 0 0 10z',
+      ],
+      [
+        'M0 0 c0 5 5 5 5 0 c0 -5 5 -5 5 0 c0 5 5 5 5 0 z m20 0 l5 5 l5 -5 z',
+        'M0 0c0 5 5 5 5 0 0-5 5-5 5 0 0 5 5 5 5 0zm20 0 5 5 5-5z',
+      ],
+    ];
+
+    cases.forEach(function (c) {
+      var expected = vertices(c[0]);
+      assert.equal(
+        expected.filter(function (v) { return v[0] === Two.Commands.close; }).length,
+        1,
+        c[0] + ' closes its first subpath.'
+      );
+      assert.deepEqual(vertices(c[1]), expected, c[1] + ' reads like ' + c[0]);
     });
   });
 

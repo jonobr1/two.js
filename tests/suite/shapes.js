@@ -259,6 +259,97 @@ QUnit.test('Two.ArcSegment only draws radial lines on partial turns', function (
   assert.ok(/^MC+ZMC+Z$/.test(commands(ring)), 'Reverse full turn clears both seams');
 });
 
+QUnit.test('Two.ArcSegment follows its radii at any resolution', function (assert) {
+  var resolutions = [12, 13, 24, 25, Two.Resolution * 3];
+  var sweeps = [Math.PI / 2, Math.PI, Math.PI * 1.5, Math.PI * 2, -Math.PI];
+  assert.expect(resolutions.length * 2 + 1);
+
+  function bezier(t, a, b, c, d) {
+    var u = 1 - t;
+    return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+  }
+
+  // Largest distance between the curves of an arc segment and its closest radius
+  function getDeviation(innerRadius, sweep, resolution) {
+    var arc = new Two.ArcSegment(0, 0, innerRadius, 100, 0.3, 0.3 + sweep, resolution);
+    arc._update();
+    var result = 0;
+    for (var i = 1; i < arc.vertices.length; i++) {
+      var a = arc.vertices[i - 1];
+      var b = arc.vertices[i];
+      if (b.command !== Two.Commands.curve) {
+        continue;
+      }
+      for (var t = 0; t <= 1; t += 0.05) {
+        var x = bezier(t, a.x, a.x + a.controls.right.x, b.x + b.controls.left.x, b.x);
+        var y = bezier(t, a.y, a.y + a.controls.right.y, b.y + b.controls.left.y, b.y);
+        var radius = Math.sqrt(x * x + y * y);
+        result = Math.max(
+          result,
+          Math.min(Math.abs(radius - innerRadius), Math.abs(radius - 100))
+        );
+      }
+    }
+    return result;
+  }
+
+  resolutions.forEach(function (resolution) {
+    [0, 60].forEach(function (innerRadius) {
+      var deviations = sweeps.map(function (sweep) {
+        return getDeviation(innerRadius, sweep, resolution);
+      });
+      assert.ok(
+        Math.max.apply(Math, deviations) < 0.5,
+        'inner radius ' + innerRadius + ', resolution ' + resolution
+      );
+    });
+  });
+
+  var ring = new Two.ArcSegment(0, 0, 60, 100, 0, Math.PI, 9);
+  assert.equal(
+    ring.vertices
+      .map(function (v) {
+        return v.command;
+      })
+      .join(''),
+    'MCCCCLCCL',
+    'uses every vertex of an odd resolution'
+  );
+});
+
+QUnit.test('Two.ArcSegment updates to the same shape as a new one', function (assert) {
+  assert.expect(4);
+
+  function getShape(arc) {
+    arc._update();
+    return {
+      bounds: arc.getBoundingClientRect(true),
+      vertices: arc.vertices.map(function (v) {
+        return v.toObject();
+      }),
+    };
+  }
+
+  [0, 5].forEach(function (innerRadius) {
+    [Math.PI / 2, Math.PI * 2].forEach(function (endAngle) {
+      var arc = new Two.ArcSegment(
+        0,
+        0,
+        innerRadius,
+        10,
+        0,
+        endAngle === Math.PI / 2 ? Math.PI * 2 : Math.PI / 2
+      );
+      arc.endAngle = endAngle;
+      assert.deepEqual(
+        getShape(arc),
+        getShape(new Two.ArcSegment(0, 0, innerRadius, 10, 0, endAngle)),
+        'inner radius ' + innerRadius + ', changed to end at ' + endAngle
+      );
+    });
+  });
+});
+
 QUnit.test('Two.Path.smooth assigns handles', function (assert) {
   assert.expect(5);
 

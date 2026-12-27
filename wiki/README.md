@@ -34,6 +34,10 @@ Node.js Version with npm:
 npm install --save two.js@latest
 ```
 
+::: tip
+Using React 19 or later? [react-two.js](https://github.com/jonobr1/react-two.js) is the official way to use Two.js in React.
+:::
+
 ## Overview
 
 <h3 class="visible"><a href="#overview">Overview</a></h3>
@@ -181,7 +185,7 @@ function update(frameCount) {
 
 ### Next Steps
 
-Now that you got a quick glimpse into some of the functionality two.js offers, check out the [official](/examples/#official-examples) and [community](/examples/#community-examples) examples to see what else you can do. These examples range from showing off specific features of the library to using the library in other environments, like [React](/examples/#react) and [Angular](/examples/#angular).
+Now that you got a quick glimpse into some of the functionality two.js offers, check out the [official](/examples/#official-examples) and [community](/examples/#community-examples) examples to see what else you can do. These examples range from showing off specific features of the library to using the library in other environments, like [React](https://github.com/jonobr1/react-two.js) and [Angular](/examples/#angular).
 
 Looking for more information on a specific property? Then head over to the [documentation](/docs/two/) which outlines all of the library's public features.
 

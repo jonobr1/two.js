@@ -653,6 +653,20 @@ function getScene(node) {
   return node.scene;
 }
 
+// The two flags of an arc are single digits, so the next number can follow
+// without a separator: `a2 2 0 012 2` is the same as `a2 2 0 0 1 2 2`.
+function splitArcFlags(items) {
+  // `1.0` is not a valid flag, but it stays readable when no number is missing.
+  const packed = items.length % 7 ? /^[01]./ : /^[01](?!\.0*$)./;
+
+  for (let i = 0; i < items.length; i++) {
+    const index = i % 7;
+    if ((index === 3 || index === 4) && packed.test(items[i])) {
+      items.splice(i, 1, items[i][0], items[i].slice(1));
+    }
+  }
+}
+
 /**
  * @name Two.Utils.read
  * @property {Object} read - A map of functions to read any number of SVG node types and create Two.js equivalents of them. Primarily used by the {@link Two#interpret} method.
@@ -831,7 +845,6 @@ export const read = {
       let coord = new Anchor();
       let control, coords;
       let commands = path.match(/[a-df-z][^a-df-z]*/gi);
-      const last = commands.length - 1;
 
       // Split up polybeziers
 
@@ -872,7 +885,8 @@ export const read = {
             }
             break;
           case 'a':
-            if (items.length > 7) {
+            splitArcFlags(items);
+            if (items.length >= 7) {
               bin = 7;
             }
             break;
@@ -902,6 +916,8 @@ export const read = {
           commands.push(command);
         }
       });
+
+      const last = commands.length - 1;
 
       // Create the vertices for our Two.Path
 

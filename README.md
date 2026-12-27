@@ -48,6 +48,51 @@ Here is boilerplate html in order to draw a spinning rectangle in two.js:
 </html>
 ```
 
+## Using two.js with AI agents
+
+Paste this prompt into your coding agent, then describe what you want to make:
+
+```text
+Use two.js (npm package "two.js", v0.8) to draw and animate in the browser.
+- Read the API docs at https://two.js.org/docs/two/ or, once installed, the type definitions in node_modules/two.js/src/. Only use methods that exist there.
+- Create one Two instance, append it to the page, and build shapes with the two.make* methods.
+- Animate by changing translation, rotation, scale, or vertices in the "update" event. Do not redraw by hand or recreate shapes every frame.
+- Call two.dispose() when the drawing is removed from the page.
+- In a React 19 or later app, use the official react-two.js package instead: https://github.com/jonobr1/react-two.js
+Make this:
+```
+
+This is a complete animation. Save it as an `.html` file and open it in a browser:
+
+```html
+<!doctype html>
+<html>
+  <body>
+    <script src="https://cdn.jsdelivr.net/npm/two.js@0.8/build/two.min.js"></script>
+    <script>
+      const two = new Two({ fullscreen: true, autostart: true }).appendTo(document.body);
+
+      const planet = two.makeCircle(0, 0, 50);
+      planet.fill = '#ff8000';
+      const moon = two.makeCircle(120, 0, 15);
+      moon.fill = '#0080ff';
+
+      // Shapes in a group move together, around the group's center.
+      const system = two.makeGroup(planet, moon);
+      system.noStroke();
+      system.translation.set(two.width / 2, two.height / 2);
+
+      // timeDelta is the number of milliseconds since the last frame.
+      two.bind('update', (frameCount, timeDelta) => {
+        system.rotation += timeDelta * 0.001;
+      });
+    </script>
+  </body>
+</html>
+```
+
+Read the [documentation](https://two.js.org/docs/two/) and the [examples](https://two.js.org/examples/) for more. To change two.js itself, point your agent at [AGENTS.md](./AGENTS.md).
+
 ## Loading SVG
 
 `two.load()` imports a sanitized SVG drawing format. Stylesheets and active content are removed; external images require an explicit option. `two.interpret()` accepts trusted DOM nodes without sanitizing them. See the [SVG import contract and migration guide](./wiki/svg-import/README.md).
@@ -69,6 +114,37 @@ node ./utils/build
 And the resulting `/build/two.js` and `/build/two.min.js` will be updated to your specification.
 
 ---
+
+### Using React
+
+[react-two.js](https://github.com/jonobr1/react-two.js) is the official way to use Two.js in React. It provides Two.js shapes as React components and needs React 19 or later:
+
+```
+npm install react-two.js react react-dom two.js
+```
+
+```jsx
+import { useRef } from "react";
+import { Canvas, Rectangle, useFrame } from "react-two.js";
+
+function Square() {
+  const ref = useRef(null);
+  useFrame((elapsed) => {
+    ref.current.rotation = elapsed;
+  });
+  return <Rectangle ref={ref} x={200} y={150} width={50} height={50} />;
+}
+
+export default function App() {
+  return (
+    <Canvas width={400} height={300} autostart>
+      <Square />
+    </Canvas>
+  );
+}
+```
+
+For earlier versions of React, or to manage the Two.js instance yourself, see the example in the next section.
 
 ### Using ES6 Imports
 
