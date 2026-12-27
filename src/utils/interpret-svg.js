@@ -69,6 +69,17 @@ const reservedAttributesToRemove = [
   'viewBox',
 ];
 
+// These only apply to the element that has them
+const notInherited = [
+  'opacity',
+  'clip-path',
+  'display',
+  'x',
+  'y',
+  'width',
+  'height',
+];
+
 const overwriteAttrs = ['x', 'y', 'width', 'height', 'href', 'xlink:href'];
 
 /**
@@ -177,6 +188,16 @@ function getSvgAttributes(node) {
   }
 
   return attributes;
+}
+
+// The styles that a group passes on to its children. The browser knows them for
+// nodes in the page, and has none for the others.
+function getInheritedStyles(node, parentStyles) {
+  const styles = getSvgStyles(node);
+  for (let i = 0; i < notInherited.length; i++) {
+    delete styles[notInherited[i]];
+  }
+  return _.defaults(styles, parentStyles || {});
 }
 
 /**
@@ -318,15 +339,6 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
     } else {
       attributes[attr.nodeName] = attr.value;
     }
-  }
-
-  // Getting the correct opacity is a bit tricky, since SVG path elements don't
-  // support opacity as an attribute, but you can apply it via CSS.
-  // So we take the opacity and set (stroke/fill)-opacity to the same value.
-  if (typeof styles.opacity !== 'undefined') {
-    styles['stroke-opacity'] = styles.opacity;
-    styles['fill-opacity'] = styles.opacity;
-    delete styles.opacity;
   }
 
   // Merge attributes and applied styles (attributes take precedence)
@@ -476,20 +488,12 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
       case 'opacity':
       case 'stroke-opacity':
       case 'fill-opacity':
-        if (isSvgImport(node)) {
-          if (key === 'opacity') {
-            elem.opacity = getImportOpacity(value);
-          } else if (elem instanceof Path || elem instanceof Text) {
-            const paint = key === 'fill-opacity' ? 'fillOpacity' : 'strokeOpacity';
-            elem[paint] = getImportOpacity(value);
-          }
-          break;
+        if (key === 'opacity') {
+          elem.opacity = getImportOpacity(value);
+        } else if (elem instanceof Path || elem instanceof Text) {
+          const paint = key === 'fill-opacity' ? 'fillOpacity' : 'strokeOpacity';
+          elem[paint] = getImportOpacity(value);
         }
-        if (elem instanceof Group) {
-          elem._opacity = parseFloat(value);
-          break;
-        }
-        elem.opacity = parseFloat(value);
         break;
       case 'clip-path':
         if (regex.cssBackgroundImage.test(value)) {
@@ -760,7 +764,7 @@ export const read = {
     // Switched up order to inherit more specific styles
     const styles = isSvgImport(node)
       ? getSvgImportStyles(node, parentStyles)
-      : getSvgStyles.call(this, node);
+      : getInheritedStyles(node, parentStyles);
 
     for (let i = 0, l = node.childNodes.length; i < l; i++) {
       const n = node.childNodes[i];
