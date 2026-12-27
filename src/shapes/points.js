@@ -16,7 +16,7 @@ import {
   FlagStroke,
 } from '../path.js';
 
-import { getEffectFromObject } from '../utils/shape.js';
+import { getEffectFromObject, getEffectsFromObject } from '../utils/shape.js';
 import { scalarProperty } from '../utils/scalar-property.js';
 
 const ceil = Math.ceil,
@@ -192,13 +192,7 @@ export class Points extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Points#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const points = new Points().copy({ ...obj, fill, stroke });
+    const points = new Points().copy({ ...obj, ...getEffectsFromObject(obj) });
 
     if ('id' in obj) {
       points.id = obj.id;
@@ -216,19 +210,26 @@ export class Points extends Shape {
   copy(points) {
     super.copy.call(this, points);
 
-    for (let j = 0; j < points.vertices.length; j++) {
-      const v = points.vertices[j];
-      if (v instanceof Anchor) {
-        this.vertices.push(points.vertices[j].clone());
-      } else {
-        this.vertices.push(new Anchor().copy(v));
+    if (points.vertices) {
+      for (let j = 0; j < points.vertices.length; j++) {
+        const v = points.vertices[j];
+        if (v instanceof Anchor) {
+          this.vertices.push(points.vertices[j].clone());
+        } else {
+          this.vertices.push(new Anchor().copy(v));
+        }
       }
     }
 
     for (let i = 0; i < Points.Properties.length; i++) {
       const k = Points.Properties[i];
       if (k in points) {
-        this[k] = points[k];
+        const value = points[k];
+        // Effects can be in object notation
+        this[k] =
+          value && value.renderer && !value._renderer
+            ? getEffectFromObject(value)
+            : value;
       }
     }
 

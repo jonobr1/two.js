@@ -337,8 +337,7 @@ export class Group extends Shape {
       const k = Group.Properties[i];
       if (k in obj) {
         if (/(fill|stroke)/i.test(k)) {
-          group[k] =
-            typeof obj[k] === 'string' ? obj[k] : getEffectFromObject(obj[k]);
+          group[k] = getEffectFromObject(obj[k]);
         } else {
           group[k] = obj[k];
         }
@@ -352,7 +351,9 @@ export class Group extends Shape {
       group.id = obj.id;
     }
 
-    group.children = obj.children.map(getShapeFromObject);
+    if (obj.children) {
+      group.children = obj.children.map(getShapeFromObject);
+    }
 
     return group;
 
@@ -392,6 +393,9 @@ export class Group extends Shape {
             return Star.fromObject(child);
           case 'text':
             return Text.fromObject(child);
+          default:
+            // Gradients and textures can be children too
+            return getEffectFromObject(child);
         }
       }
       // Commonly null for empty set

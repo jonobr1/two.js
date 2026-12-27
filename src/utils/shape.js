@@ -118,7 +118,7 @@ function getSubdivisions(a, b, limit) {
 }
 
 function getEffectFromObject(obj) {
-  switch (obj.renderer.type) {
+  switch (obj && obj.renderer && obj.renderer.type) {
     case 'texture':
       return Texture.fromObject(obj);
     case 'gradient':
@@ -129,6 +129,18 @@ function getEffectFromObject(obj) {
       return RadialGradient.fromObject(obj);
   }
   return obj;
+}
+
+// The fill and stroke of an object notation, without the ones that are missing
+function getEffectsFromObject(obj) {
+  const effects = {};
+  if ('fill' in obj) {
+    effects.fill = getEffectFromObject(obj.fill);
+  }
+  if ('stroke' in obj) {
+    effects.stroke = getEffectFromObject(obj.stroke);
+  }
+  return effects;
 }
 
 // Fill and stroke alpha share the existing opacity invalidation in every renderer.
@@ -152,6 +164,7 @@ export {
   paintOpacityProperty,
   contains,
   getEffectFromObject,
+  getEffectsFromObject,
   getIdByLength,
   getCurveLength,
   getSubdivisions,
