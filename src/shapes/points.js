@@ -1,5 +1,6 @@
 import { bindEffects, disposeEffects } from '../utils/effects.js';
 import { subdivide } from '../utils/curves.js';
+import { decomposeMatrix, getEffectiveStrokeWidth } from '../utils/math.js';
 import { getIdByLength } from '../utils/shape.js';
 import { _ } from '../utils/underscore.js';
 
@@ -377,7 +378,59 @@ export class Points extends Shape {
    * @returns {Object} - Returns object with top, left, right, bottom, width, height attributes.
    * @description Return an object with top, left, right, bottom, width, and height parameters of the path.
    */
-  getBoundingClientRect = Path.prototype.getBoundingClientRect;
+  getBoundingClientRect(shallow) {
+    this._update(true);
+
+    const e = (shallow ? this.matrix : this.worldMatrix).elements;
+    const points = this._renderer.collection;
+
+    if (points.length <= 0) {
+      return {
+        width: 0,
+        height: 0,
+      };
+    }
+
+    let radius = this._size / 2;
+    if (!this._sizeAttenuation) {
+      const m = this.worldMatrix.elements;
+      const { scaleX, scaleY } = decomposeMatrix(m[0], m[3], m[1], m[4], m[2], m[5]);
+      // A shape with a scale of 0 has no size either
+      radius /= Math.max(scaleX, scaleY) || 1;
+    }
+    if (this._stroke && !/(transparent|none)/i.test(this._stroke)) {
+      radius += getEffectiveStrokeWidth(this) / 2;
+    }
+
+    // Each point is a circle, which the matrix can turn into an ellipse
+    const rx = radius * Math.sqrt(e[0] * e[0] + e[1] * e[1]);
+    const ry = radius * Math.sqrt(e[3] * e[3] + e[4] * e[4]);
+
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity;
+
+    for (let i = 0; i < points.length; i++) {
+      const { x, y } = points[i];
+      const px = e[0] * x + e[1] * y + e[2];
+      const py = e[3] * x + e[4] * y + e[5];
+
+      left = Math.min(px - rx, left);
+      right = Math.max(px + rx, right);
+      top = Math.min(py - ry, top);
+      bottom = Math.max(py + ry, bottom);
+    }
+
+    return {
+      top,
+      left,
+      right,
+      bottom,
+      width: right - left,
+      height: bottom - top,
+    };
+  }
 
   /**
    * @name Two.Points#subdivide

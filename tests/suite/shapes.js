@@ -101,6 +101,69 @@ QUnit.test('Two.Points', function (assert) {
   two.update();
 });
 
+QUnit.test('Two.Points.getBoundingClientRect surrounds the points', function (assert) {
+  function check(shape, expected, message) {
+    var rect = shape.getBoundingClientRect();
+    ['left', 'top', 'right', 'bottom'].forEach(function (side, i) {
+      assert.ok(
+        Math.abs(rect[side] - expected[i]) < 1e-6,
+        message + ', ' + side + ' ' + rect[side] + ' is ' + expected[i]
+      );
+    });
+    assert.ok(
+      Math.abs(rect.width - (rect.right - rect.left)) < 1e-6 &&
+        Math.abs(rect.height - (rect.bottom - rect.top)) < 1e-6,
+      message + ', width and height'
+    );
+  }
+
+  var points = new Two.Points([new Two.Vector(20, 20), new Two.Vector(60, 70)]);
+  points.size = 10;
+  check(points, [14.5, 14.5, 65.5, 75.5], 'with a stroke');
+
+  points.noStroke();
+  check(points, [15, 15, 65, 75], 'without a stroke');
+
+  points.sizeAttenuation = true;
+  points.position.set(100, 0);
+  points.scale = 2;
+  check(points, [130, 30, 230, 150], 'moved and scaled');
+
+  points.rotation = Math.PI / 2;
+  check(points, [-50, 30, 70, 130], 'rotated');
+  assert.ok(points.contains(60, 40), 'contains a point');
+  assert.notOk(points.contains(100, 0), 'does not contain its own origin');
+
+  var group = new Two.Group(points);
+  group.scale = 0.5;
+  check(points, [-25, 15, 35, 65], 'in a scaled group');
+  check(group, [-25, 15, 35, 65], 'the bounds of the group');
+
+  points.sizeAttenuation = false;
+  check(points, [-25, 15, 35, 65], 'with a constant size');
+  points.scale = 4;
+  check(points, [-95, 35, 15, 125], 'with a constant size, scaled');
+
+  points.ending = 0;
+  points.sizeAttenuation = true;
+  points.scale = 1;
+  points.rotation = 0;
+  check(points, [57.5, 7.5, 62.5, 12.5], 'only the first point is drawn');
+
+  points.sizeAttenuation = false;
+  points.scale = 0;
+  points.position.set(5, 5);
+  check(points, [2.5, 2.5, 2.5, 2.5], 'with a scale of 0');
+
+  var empty = new Two.Points().getBoundingClientRect();
+  assert.deepEqual(empty, { width: 0, height: 0 }, 'without points');
+
+  points = new Two.Points([new Two.Vector(20, 20), new Two.Vector(60, 70)]);
+  points.center();
+  points.noStroke();
+  check(points, [-20.5, -25.5, 20.5, 25.5], 'centered');
+});
+
 QUnit.test('Two.Points Object Conversion', function (assert) {
   assert.expect(7);
 
