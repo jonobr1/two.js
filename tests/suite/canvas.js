@@ -299,6 +299,61 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Imported shapes are clipped at the right place', function (assert) {
+    function read(two, x, y) {
+      var data = two.renderer.ctx.getImageData(x, y, 1, 1).data;
+      return data[3] > 0;
+    }
+
+    [
+      ['rect', '<rect x="20" y="20" width="60" height="60" CLIP />'],
+      ['rounded rect', '<rect x="20" y="20" width="60" height="60" rx="2" CLIP />'],
+      ['circle', '<circle cx="50" cy="50" r="40" CLIP />'],
+      ['circle in an svg with an x', '<g transform="translate(-10 0)"><svg x="10" width="90" height="100"><defs><clipPath id="clip"><circle cx="40" cy="40" r="15" /></clipPath></defs><circle cx="50" cy="50" r="40" CLIP /></svg></g>'],
+      ['path in a use with an x', '<defs><path id="p" d="M20 20 H80 V80 H20 Z" CLIP /></defs><g transform="translate(-10 -5)"><use href="#p" x="10" y="5" /></g>'],
+      ['rect in a use with an x', '<defs><rect id="p" width="80" height="80" CLIP /></defs><g transform="translate(-10 -5)"><use href="#p" x="10" y="5" /></g>'],
+      ['ellipse', '<ellipse cx="50" cy="50" rx="40" ry="35" CLIP />'],
+      ['path', '<path d="M20 20 H80 V80 H20 Z" CLIP />'],
+      ['polygon', '<polygon points="20,20 80,20 80,80 20,80" CLIP />'],
+      ['group', '<g CLIP><rect x="20" y="20" width="60" height="60" /></g>'],
+      ['line', '<line x1="20" y1="40" x2="80" y2="40" stroke="black" stroke-width="40" CLIP />'],
+      ['text', '<text x="10" y="80" font-size="100" CLIP>&#9608;&#9608;</text>'],
+    ].forEach(function (test) {
+      var two = new Two({
+        type: Two.Types.canvas,
+        width: 100,
+        height: 100,
+        ratio: 1,
+      });
+      // The clipping circle is around (40, 40) in the coordinates of the page
+      var circle = '<circle cx="40" cy="40" r="15" />';
+      var holder = document.createElement('div');
+      holder.innerHTML =
+        '<svg width="100" height="100"><defs><clipPath id="clip">' +
+        circle +
+        '</clipPath></defs>' +
+        test[1].replace('CLIP', 'clip-path="url(#clip)"') +
+        '</svg>';
+      two.interpret(holder.firstChild);
+      two.update();
+
+      assert.deepEqual(
+        [
+          read(two, 40, 40),
+          read(two, 28, 40),
+          read(two, 52, 40),
+          read(two, 40, 52),
+          read(two, 22, 40),
+          read(two, 58, 40),
+          read(two, 58, 58),
+          read(two, 70, 70),
+        ],
+        [true, true, true, true, false, false, false, false],
+        test[0]
+      );
+    });
+  });
+
   QUnit.test('two.makeImage (Mode: fit)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
