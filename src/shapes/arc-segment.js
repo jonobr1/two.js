@@ -216,9 +216,7 @@ export class ArcSegment extends Path {
         length -= 2;
       }
 
-      /**
-       * Outer Circle
-       */
+      // Outer circle
       last = length - 1;
       amp = or * getHandleRatio(sweep, last);
 
@@ -267,9 +265,7 @@ export class ArcSegment extends Path {
           subpathStart = vertices[id];
         }
 
-        /**
-         * Inner Circle
-         */
+        // Inner circle
         length = Math.floor(vertices.length / 2) - 1;
         last = length - 1;
         amp = ir * getHandleRatio(sweep, last);
