@@ -997,6 +997,36 @@ QUnit.test('Two.Shape', function (assert) {
   );
 });
 
+QUnit.test('Two.Group.length follows its children', function (assert) {
+  var line = new Two.Line(0, 0, 10, 0);
+  var inner = new Two.Group(line);
+  var group = new Two.Group(inner);
+  assert.equal(group.length, 10, 'one line in a nested group');
+
+  var second = new Two.Line(0, 0, 20, 0);
+  inner.add(second);
+  assert.equal(inner.length, 30, 'after adding a line');
+  assert.equal(group.length, 30, 'after adding a line to a nested group');
+
+  line.vertices[1].x = 15;
+  assert.equal(group.length, 35, 'after changing a line in a nested group');
+
+  // The group is 35 long, so this trims 20 from its start
+  group.beginning = 20 / 35;
+  group._update();
+  inner._update();
+  assert.equal(line.beginning, 1, 'the first line is trimmed');
+  assert.ok(Math.abs(second.beginning - 0.25) < 1e-6, 'and part of the second');
+
+  inner.add(new Two.Text('Two.js', 0, 0));
+  assert.equal(group.length, 35, 'text has no length');
+
+  inner.remove(second);
+  assert.equal(group.length, 15, 'after removing a line');
+  inner.remove(line);
+  assert.equal(group.length, 0, 'without children');
+});
+
 QUnit.test('Children adding and removing', function (assert) {
   assert.expect(28);
 
