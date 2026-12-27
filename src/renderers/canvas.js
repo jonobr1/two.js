@@ -848,7 +848,7 @@ const canvas = {
 
       this._update();
 
-      const box = canvas.getGradientBox(this, parent);
+      const box = canvas.getGradientBox(this, parent, ctx);
 
       if (
         !this._renderer.effect ||
@@ -899,7 +899,7 @@ const canvas = {
 
       this._update();
 
-      const box = canvas.getGradientBox(this, parent);
+      const box = canvas.getGradientBox(this, parent, ctx);
 
       if (
         !this._renderer.effect ||
@@ -1016,7 +1016,7 @@ const canvas = {
 
   // The box that objectBoundingBox units refer to, in the coordinates of the
   // shape. So it includes neither the stroke nor the transformation of a path.
-  getGradientBox: function (gradient, shape) {
+  getGradientBox: function (gradient, shape, ctx) {
     if (!/objectBoundingBox/i.test(gradient._units)) {
       return null;
     }
@@ -1039,15 +1039,42 @@ const canvas = {
     }
 
     if (!renderer.bounds) {
-      // The renderers center the gradients of text and points on their origin
-      const { width, height } =
-        renderer.type === 'text'
-          ? Text.Measure(shape)
-          : shape._measure(identity, shape._linewidth / 2);
-      renderer.bounds = { left: -width / 2, top: -height / 2, width, height };
+      if (renderer.type === 'text') {
+        renderer.bounds = canvas.getTextBox(shape, ctx);
+      } else {
+        // The renderers center the gradients of points on their origin
+        const { width, height } = shape._measure(identity, shape._linewidth / 2);
+        renderer.bounds = { left: -width / 2, top: -height / 2, width, height };
+      }
     }
 
     return renderer.bounds;
+  },
+
+  // Where a text is drawn, with the font, alignment and baseline of the context
+  getTextBox: function (text, ctx) {
+    const { width, height } = Text.Measure(text);
+    const ascent = ctx.measureText(text.value).actualBoundingBoxAscent;
+    const top = typeof ascent === 'number' ? -ascent : -height / 2;
+    const isRightToLeft = text._direction === 'rtl';
+    let left = -width / 2;
+
+    switch (ctx.textAlign) {
+      case 'left':
+        left = 0;
+        break;
+      case 'right':
+        left = -width;
+        break;
+      case 'start':
+        left = isRightToLeft ? -width : 0;
+        break;
+      case 'end':
+        left = isRightToLeft ? 0 : -width;
+        break;
+    }
+
+    return { left, top, width, height };
   },
 
   isSameBox: function (a, b) {

@@ -608,7 +608,10 @@ export class Text extends Shape {
       this._flagFamily ||
       this._flagSize ||
       this._flagStyle ||
-      this._flagWeight
+      this._flagWeight ||
+      this._flagAlignment ||
+      this._flagBaseline ||
+      this._flagDirection
     ) {
       this._renderer.bounds = null;
     }

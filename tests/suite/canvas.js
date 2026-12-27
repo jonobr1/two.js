@@ -544,6 +544,64 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Gradients follow the alignment and baseline of text', function (assert) {
+    var two = new Two({
+      type: Two.Types.canvas,
+      width: 200,
+      height: 100,
+      ratio: 1,
+    });
+    var text = two.makeText('\u2588\u2588', 100, 50);
+    var stops = [
+      new Two.Stop(0, 'red'),
+      new Two.Stop(0.5, 'red'),
+      new Two.Stop(0.5, 'blue'),
+      new Two.Stop(1, 'blue'),
+    ];
+    text.size = 40;
+    text.fill = new Two.LinearGradient(0, 0, 1, 0, stops);
+
+    // Counts the pixels of both colors, and where they are
+    function measure() {
+      two.update();
+      var data = two.renderer.ctx.getImageData(0, 0, 200, 100).data;
+      var red = 0,
+        blue = 0;
+      for (var i = 0; i < data.length; i += 4) {
+        if (data[i + 3] === 255) {
+          red += data[i] === 255 ? 1 : 0;
+          blue += data[i + 2] === 255 ? 1 : 0;
+        }
+      }
+      return red > 100 && Math.abs(red - blue) / red < 0.15;
+    }
+
+    ['ltr', 'rtl'].forEach(function (direction) {
+      text.direction = direction;
+      ['left', 'center', 'right'].forEach(function (alignment) {
+        text.alignment = alignment;
+        assert.ok(measure(), alignment + ', ' + direction);
+      });
+    });
+
+    text.direction = 'ltr';
+    text.alignment = 'center';
+    text.fill = new Two.LinearGradient(0, 0, 0, 1, stops);
+    ['top', 'middle', 'bottom', 'baseline'].forEach(function (baseline) {
+      text.baseline = baseline;
+      assert.ok(measure(), baseline);
+    });
+
+    text.fill = new Two.RadialGradient(0.5, 0.5, 0.5, [
+      new Two.Stop(0, 'red'),
+      new Two.Stop(1, 'red'),
+    ]);
+    text.alignment = 'left';
+    two.update();
+    var middle = two.renderer.ctx.getImageData(120, 40, 1, 1).data;
+    assert.equal(middle[0], 255, 'a radial gradient');
+  });
+
   QUnit.test('two.makeImage (Mode: tile)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

@@ -1455,7 +1455,7 @@ const webgl = {
 
       this._update();
 
-      const box = CanvasUtils.getGradientBox(this, parent);
+      const box = CanvasUtils.getGradientBox(this, parent, ctx);
 
       if (
         !this._renderer.effect ||
@@ -1506,7 +1506,7 @@ const webgl = {
 
       this._update();
 
-      const box = CanvasUtils.getGradientBox(this, parent);
+      const box = CanvasUtils.getGradientBox(this, parent, ctx);
 
       if (
         !this._renderer.effect ||
