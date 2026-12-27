@@ -768,8 +768,8 @@ const canvas = {
             y2 = metrics.actualBoundingBoxDescent;
             break;
           case 'strikethrough':
-            y1 = 0;
-            y2 = 0;
+            // Imported text sits on its baseline, and the line belongs above it
+            y1 = y2 = baseline === 'alphabetic' ? -this._size * 0.3 : 0;
             scalar = 0.5;
             break;
         }

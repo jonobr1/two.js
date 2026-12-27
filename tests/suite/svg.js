@@ -254,6 +254,48 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Text decorations have their CSS names', function (assert) {
+    var two = new Two({ type: Two.Types.svg, width: 100, height: 100 });
+    var text = two.makeText('Two.js', 50, 50);
+    var fixture = document.querySelector('#qunit-fixture') || document.body;
+    two.appendTo(fixture);
+
+    var decorations = {
+      strikethrough: 'line-through',
+      'line-through': 'line-through',
+      underline: 'underline',
+      none: 'none',
+    };
+
+    Object.keys(decorations).forEach(function (decoration) {
+      text.decoration = decoration;
+      two.update();
+      assert.equal(
+        getComputedStyle(text._renderer.elem).textDecorationLine,
+        decorations[decoration],
+        decoration
+      );
+    });
+
+    var holder = document.createElement('div');
+    holder.innerHTML =
+      '<svg><text text-decoration="line-through">Two.js</text></svg>';
+    var imported = two.interpret(holder.firstChild).children[0];
+    assert.equal(imported.decoration, 'strikethrough', 'imported');
+
+    holder.innerHTML =
+      '<svg><text text-decoration="underline line-through">Two.js</text></svg>';
+    imported = two.interpret(holder.firstChild).children[0];
+    two.update();
+    assert.equal(
+      getComputedStyle(imported._renderer.elem).textDecorationLine,
+      'underline line-through',
+      'two lines stay as they are'
+    );
+
+    fixture.removeChild(two.renderer.domElement);
+  });
+
   QUnit.test('Two.makeRectangle', function (assert) {
     assert.expect(1);
 
