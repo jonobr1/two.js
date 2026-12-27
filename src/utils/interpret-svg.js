@@ -39,6 +39,7 @@ function readReference(node, styles, reference = node) {
     throw new TwoError('Circular SVG reference.');
   }
   references.add(reference);
+  templates.set(node, reference);
   try {
     return read[tag].call(this, node, styles);
   } finally {
@@ -70,6 +71,45 @@ const reservedAttributesToRemove = [
 ];
 
 const overwriteAttrs = ['x', 'y', 'width', 'height', 'href', 'xlink:href'];
+
+// Gradients in user space are relative to the origin of the shape in Two.js, so
+// each shape needs its own one.
+function moveGradient(gradient, origin) {
+  if (
+    !(gradient instanceof Gradient) ||
+    !/userSpaceOnUse/i.test(gradient.units) ||
+    (!origin.x && !origin.y)
+  ) {
+    return gradient;
+  }
+  // Gradient#clone would take the stops away from the original
+  const stops = gradient.stops.map((stop) => stop.clone());
+  let copy;
+  if (gradient instanceof RadialGradient) {
+    const { center, focal, radius } = gradient;
+    copy = new RadialGradient(
+      center.x - origin.x,
+      center.y - origin.y,
+      radius,
+      stops,
+      focal.x - origin.x,
+      focal.y - origin.y
+    );
+  } else {
+    const { left, right } = gradient;
+    copy = new LinearGradient(
+      left.x - origin.x,
+      left.y - origin.y,
+      right.x - origin.x,
+      right.y - origin.y,
+      stops
+    );
+  }
+  copy.spread = gradient.spread;
+  copy.units = gradient.units;
+  copy.className = gradient.className;
+  return copy;
+}
 
 /**
  * @name Two.Utils.getAlignment
@@ -104,6 +144,28 @@ function applyTransformsToVector(transforms, vector) {
     vector.x = l * Math.cos(transforms.rotation);
     vector.y = l * Math.sin(transforms.rotation);
   }
+}
+
+// The elements that <use /> elements refer to, by the copies that are read
+const templates = new WeakMap();
+
+// Two.js draws most shapes around their own center. This is where that origin is
+// in the coordinates of the SVG, before the transform of the shape. The position
+// of a <use /> or <svg /> around it also moves its gradients and clipping paths.
+function getOrigin(node, elem, normalization) {
+  const origin = new Vector();
+  if (!(elem instanceof Group)) {
+    const own = templates.get(node) || node;
+    origin.set(
+      parseFloat(own.getAttribute('x')) || 0,
+      parseFloat(own.getAttribute('y')) || 0
+    );
+  }
+  if (normalization) {
+    // A <rect /> can lack a size
+    origin.addSelf(normalization.x || 0, normalization.y || 0);
+  }
+  return origin;
 }
 
 /**
@@ -534,7 +596,9 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
             scene = getScene(this);
             ref = scene.getById(id);
           }
-          if (ref) elem[prop] = ref;
+          if (ref) {
+            elem[prop] = moveGradient(ref, getOrigin(node, elem, normalization));
+          }
         } else {
           elem[prop] = value;
         }
@@ -1347,16 +1411,6 @@ export const read = {
     let x2 = getGradientValue(node, 'x2', '100%', units);
     let y2 = getGradientValue(node, 'y2', '0%', units);
 
-    const ox = (x2 + x1) / 2;
-    const oy = (y2 + y1) / 2;
-
-    if (/userSpaceOnUse/i.test(units)) {
-      x1 -= ox;
-      y1 -= oy;
-      x2 -= ox;
-      y2 -= oy;
-    }
-
     const stops = [];
     const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
     for (let i = 0; i < node.children.length; i++) {
@@ -1422,16 +1476,6 @@ export const read = {
     // Without a focal point the gradient starts at its center
     let fx = node.hasAttribute('fx') ? getGradientValue(node, 'fx', '50%', units) : cx;
     let fy = node.hasAttribute('fy') ? getGradientValue(node, 'fy', '50%', units) : cy;
-
-    const ox = Math.abs(cx + fx) / 2;
-    const oy = Math.abs(cy + fy) / 2;
-
-    if (/userSpaceOnUse/i.test(units)) {
-      cx -= ox;
-      cy -= oy;
-      fx -= ox;
-      fy -= oy;
-    }
 
     const stops = [];
     const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;

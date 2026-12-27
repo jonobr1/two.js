@@ -1531,8 +1531,8 @@
                 ],
                 spread: 'pad',
                 radius: 100,
-                center: { x: 0, y: 0 },
-                focal: { x: 0, y: 0 },
+                center: { x: 200, y: 200 },
+                focal: { x: 200, y: 200 },
               },
               {
                 vertices: [

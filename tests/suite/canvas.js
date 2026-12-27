@@ -339,6 +339,137 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Imported gradients in user space stay at their place', function (assert) {
+    var stops =
+      '<stop offset="0.5" stop-color="red" /><stop offset="0.5" stop-color="blue" />';
+    var gradients = [
+      '<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">',
+      // The color changes 50 to the right of the center
+      '<radialGradient id="a" gradientUnits="userSpaceOnUse" cx="0" cy="40" r="100">',
+      '<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0%" y1="0%" x2="100%" y2="0%">',
+    ];
+    var shapes = [
+      '<rect x="5" y="5" width="70" height="70" FILL />',
+      '<circle cx="45" cy="40" r="35" FILL />',
+      '<path d="M20 10 H90 V70 H20 Z" FILL />',
+      '<polygon points="20,10 90,10 90,70 20,70" FILL />',
+      '<g FILL><rect x="20" y="10" width="70" height="60" /></g>',
+      // The circle must not use the x of the svg around it
+      '<g transform="translate(-10 0)"><svg x="10" width="100" height="100">GRADIENT<circle cx="50" cy="40" r="30" FILL /></svg></g>',
+      '<defs><path id="p" d="M20 10 H90 V70 H20 Z" FILL /></defs><g transform="translate(-10 -5)"><use href="#p" x="10" y="5" /></g>',
+      '<defs><rect id="p" width="80" height="80" FILL /></defs><g transform="translate(-10 -5)"><use href="#p" x="10" y="5" /></g>',
+      '<path d="M-90 -90 H90 V90 H-90 Z" transform="scale(0.5)" FILL />',
+    ];
+
+    gradients.forEach(function (gradient) {
+      shapes.forEach(function (shape) {
+        var two = new Two({
+          type: Two.Types.canvas,
+          width: 100,
+          height: 100,
+          ratio: 1,
+        });
+        // In a scaled shape, the gradient is scaled as well
+        var scale = /scale.*FILL/.test(shape) ? 0.5 : 1;
+        var defs =
+          '<defs>' +
+          gradient +
+          stops +
+          (/linear/.test(gradient) ? '</linearGradient>' : '</radialGradient>') +
+          '</defs>';
+        var holder = document.createElement('div');
+        holder.innerHTML =
+          '<svg width="100" height="100">' +
+          defs +
+          shape.replace('GRADIENT', defs).replace('FILL', 'fill="url(#a)"') +
+          '</svg>';
+        two.interpret(holder.firstChild);
+        two.update();
+
+        function read(x) {
+          return Array.prototype.join.call(
+            two.renderer.ctx.getImageData(x * scale, 40 * scale, 1, 1).data
+          );
+        }
+        var message = gradient + shape;
+        assert.equal(read(46), '255,0,0,255', message + ' before the edge');
+        assert.equal(read(54), '0,0,255,255', message + ' after the edge');
+      });
+    });
+
+    // A rect without a height is not drawn, and does not stop the update
+    var two = new Two({ type: Two.Types.canvas, width: 100, height: 100, ratio: 1 });
+    var holder = document.createElement('div');
+    holder.innerHTML =
+      '<svg><defs>' +
+      gradients[0] +
+      stops +
+      '</linearGradient></defs><rect width="40" fill="url(#a)" />' +
+      '<rect width="40" height="40" fill="red" /></svg>';
+    two.interpret(holder.firstChild);
+    two.update();
+    assert.equal(
+      Array.prototype.join.call(two.renderer.ctx.getImageData(20, 20, 1, 1).data),
+      '255,0,0,255',
+      'the shape after a rect without a height'
+    );
+
+    // Shapes that share a gradient do not change each other's copy
+    gradients.forEach(function (gradient) {
+      ['svg', 'canvas'].forEach(function (type) {
+        var two = new Two({ type: Two.Types[type], width: 100, height: 100 });
+        var holder = document.createElement('div');
+        holder.innerHTML =
+          '<svg width="100" height="100"><defs>' +
+          gradient +
+          stops +
+          (/linear/.test(gradient) ? '</linearGradient>' : '</radialGradient>') +
+          '</defs>' +
+          '<rect x="10" y="0" width="20" height="20" fill="url(#a)" />' +
+          '<rect x="50" y="60" width="20" height="20" fill="url(#a)" />' +
+          '<polygon points="0,0 9,0 9,9" fill="url(#a)" /></svg>';
+        var fills = two.interpret(holder.firstChild).children.map(function (rect) {
+          return rect.fill;
+        });
+        two.update();
+
+        fills.slice(0, 2).forEach(function (fill, i) {
+          var start = fill.left || fill.center;
+          var end = fill.right || fill.focal;
+          var top = fill.left ? 0 : 40;
+          var message = type + gradient + i;
+          assert.deepEqual(
+            [start.x, start.y, end.x, end.y],
+            [
+              i ? -60 : -20,
+              top - (i ? 70 : 10),
+              (fill.left ? 100 : 0) - (i ? 60 : 20),
+              top - (i ? 70 : 10),
+            ],
+            message
+          );
+        });
+
+        // The polygon uses the original
+        fills.forEach(function (fill) {
+          fill.stops[0].color = 'lime';
+        });
+        two.update();
+        if (type === 'svg') {
+          fills.forEach(function (fill, i) {
+            var colors = Array.prototype.map.call(
+              fill._renderer.elem.childNodes,
+              function (stop) {
+                return stop.getAttribute('stop-color');
+              }
+            );
+            assert.deepEqual(colors, ['lime', 'blue'], gradient + i + ' stops');
+          });
+        }
+      });
+    });
+  });
+
   QUnit.test('two.makeImage (Mode: fill)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
