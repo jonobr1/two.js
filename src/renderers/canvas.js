@@ -65,6 +65,35 @@ const canvas = {
     ctx.restore();
   },
 
+  fillPath: function (ctx, fill) {
+    const box = fill._renderer && fill._renderer.box;
+
+    if (
+      !box ||
+      fill._renderer.type !== 'radial-gradient' ||
+      !box.width ||
+      !box.height ||
+      box.width === box.height
+    ) {
+      ctx.fill();
+      return;
+    }
+
+    // A canvas only has circular gradients. The path is already defined, so
+    // stretching the context around the center of the circle turns the gradient
+    // into an ellipse and leaves the path alone.
+    const size = Math.min(box.width, box.height);
+    const x = box.left + fill.center._x * box.width;
+    const y = box.top + fill.center._y * box.height;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(box.width / size, box.height / size);
+    ctx.translate(-x, -y);
+    ctx.fill();
+    ctx.restore();
+  },
+
   group: {
     renderChild: function (child) {
       const prop = canvas.getRendererType(child._renderer.type);
@@ -398,7 +427,7 @@ const canvas = {
           if (isOffset) {
             canvas.fillTransformedPath(ctx, fill);
           } else {
-            ctx.fill();
+            canvas.fillPath(ctx, fill);
           }
         }
         if (!canvas.isHidden.test(stroke)) {

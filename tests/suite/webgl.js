@@ -588,6 +588,67 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Radial gradients are ellipses on wide and tall paths', function (assert) {
+    var two = new Two({
+      type: Two.Types.webgl,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+
+    function read(points) {
+      two.update();
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return points.map(function (point) {
+        var data = ctx.getImageData(point[0], point[1], 1, 1).data;
+        return data[3] < 255 ? 'none' : data[0] > data[2] ? 'red' : 'blue';
+      });
+    }
+
+    var stops = [
+      new Two.Stop(0, 'red'),
+      new Two.Stop(0.99, 'red'),
+      new Two.Stop(1, 'blue'),
+    ];
+    var rect = two.makeRectangle(50, 50, 90, 30);
+    rect.noStroke();
+    rect.fill = new Two.RadialGradient(0.5, 0.5, 0.5, stops);
+    assert.deepEqual(
+      read([[50, 50], [10, 50], [90, 50], [50, 38], [10, 38], [90, 62], [2, 50], [50, 30]]),
+      ['red', 'red', 'red', 'red', 'blue', 'blue', 'none', 'none'],
+      'wide'
+    );
+
+    rect.width = 30;
+    rect.height = 90;
+    assert.deepEqual(
+      read([[50, 50], [50, 10], [50, 90], [38, 50], [38, 10], [62, 90]]),
+      ['red', 'red', 'red', 'red', 'blue', 'blue'],
+      'tall, after a change'
+    );
+
+    // The center of the ellipse is on the left side
+    rect.width = 90;
+    rect.height = 30;
+    rect.fill.center.x = rect.fill.focal.x = 0;
+    assert.deepEqual(
+      read([[8, 50], [45, 50], [55, 50], [8, 38], [40, 38]]),
+      ['red', 'red', 'blue', 'red', 'blue'],
+      'with another center'
+    );
+
+    rect.fill.units = 'userSpaceOnUse';
+    rect.fill.radius = 20;
+    assert.deepEqual(
+      read([[50, 50], [68, 50], [72, 50]]),
+      ['red', 'red', 'blue'],
+      'still a circle in user space'
+    );
+  });
+
   QUnit.test('two.makeImage (Mode: crop)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

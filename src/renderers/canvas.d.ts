@@ -21,6 +21,7 @@ declare module 'two.js/src/renderers/canvas' {
         middle: string;
         right: string;
       };
+      fillPath: (ctx: any, fill: any) => void;
       group: {
         renderChild: (child: any) => void;
         render: (ctx: any) => any;

@@ -393,7 +393,7 @@ const webgl = {
         if (isOffset) {
           CanvasUtils.fillTransformedPath(ctx, fill);
         } else {
-          ctx.fill();
+          CanvasUtils.fillPath(ctx, fill);
         }
       }
 
