@@ -374,6 +374,84 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Shapes stay sharp when their parents or the ratio change', function (assert) {
+    var two = new Two({
+      type: Two.Types.webgl,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+    var gl = two.renderer.ctx;
+    var texImage2D = gl.texImage2D;
+    var uploads = 0;
+    gl.texImage2D = function () {
+      uploads++;
+      return texImage2D.apply(gl, arguments);
+    };
+
+    function add() {
+      two.clear();
+      var circle = new Two.Circle(-2, 0, 2);
+      var text = new Two.Text('a', 2, 0);
+      circle.fill = text.fill = 'red';
+      circle.noStroke();
+      text.size = 4;
+      var outer = two.makeGroup(new Two.Group(circle, text));
+      outer.position.set(50, 50);
+      return outer;
+    }
+
+    function read() {
+      two.update();
+      var canvas = document.createElement('canvas');
+      canvas.width = two.renderer.domElement.width;
+      canvas.height = two.renderer.domElement.height;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return Array.prototype.join.call(
+        ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      );
+    }
+
+    add().scale = 10;
+    var scaled = read();
+    add().scale = new Two.Vector(10, 5);
+    var stretched = read();
+
+    var group = add();
+    two.update();
+    group.scale = 10;
+    assert.ok(read() === scaled, 'after the scale of a parent changed');
+    group.scale = new Two.Vector(10, 5);
+    assert.ok(read() === stretched, 'after it changed to two numbers');
+
+    uploads = 0;
+    group.position.x = 40;
+    group.rotation = 1;
+    two.update();
+    assert.equal(uploads, 0, 'Moving and rotating keeps the textures.');
+
+    [
+      add,
+      function () {
+        two.clear();
+        two.makePoints(50, 50).size = 10;
+      },
+    ].forEach(function (create, i) {
+      two.renderer.setSize(100, 100, 2);
+      create();
+      var sharp = read();
+      two.renderer.setSize(100, 100, 1);
+      create();
+      two.update();
+      two.renderer.setSize(100, 100, 2);
+      assert.ok(
+        read() === sharp,
+        'after the ratio changed, ' + (i ? 'points' : 'path and text')
+      );
+    });
+  });
+
   QUnit.test('two.makeImage (Mode: fill)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
