@@ -5,7 +5,11 @@ import { Shape } from './shape.js';
 
 import { root } from './utils/root.js';
 import { scalarProperty } from './utils/scalar-property.js';
-import { getEffectFromObject, paintOpacityProperty } from './utils/shape.js';
+import {
+  getEffectFromObject,
+  getEffectsFromObject,
+  paintOpacityProperty,
+} from './utils/shape.js';
 
 let canvas;
 const min = Math.min,
@@ -403,13 +407,7 @@ export class Text extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Text#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const text = new Text().copy({ ...obj, fill, stroke });
+    const text = new Text().copy({ ...obj, ...getEffectsFromObject(obj) });
 
     if ('id' in obj) {
       text.id = obj.id;
@@ -430,7 +428,12 @@ export class Text extends Shape {
     for (let i = 0; i < Text.Properties.length; i++) {
       const k = Text.Properties[i];
       if (k in text) {
-        this[k] = text[k];
+        const value = text[k];
+        // Effects are plain objects in the result of `toObject`
+        this[k] =
+          value && value.renderer && !value._renderer
+            ? getEffectFromObject(value)
+            : value;
       }
     }
 

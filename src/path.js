@@ -14,6 +14,7 @@ import {
   getSubdivisions,
   paintOpacityProperty,
   getEffectFromObject,
+  getEffectsFromObject,
 } from './utils/shape.js';
 import { _ } from './utils/underscore.js';
 
@@ -472,13 +473,7 @@ export class Path extends Shape {
    * @nota-bene Works in conjunction with {@link Two.Path#toObject}
    */
   static fromObject(obj) {
-    const fill =
-      typeof obj.fill === 'string' ? obj.fill : getEffectFromObject(obj.fill);
-    const stroke =
-      typeof obj.stroke === 'string'
-        ? obj.stroke
-        : getEffectFromObject(obj.stroke);
-    const path = new Path().copy({ ...obj, fill, stroke });
+    const path = new Path().copy({ ...obj, ...getEffectsFromObject(obj) });
 
     if ('id' in obj) {
       path.id = obj.id;
@@ -511,7 +506,12 @@ export class Path extends Shape {
     for (let i = 0; i < Path.Properties.length; i++) {
       const k = Path.Properties[i];
       if (k in path) {
-        this[k] = path[k];
+        const value = path[k];
+        // Effects can be in object notation
+        this[k] =
+          value && value.renderer && !value._renderer
+            ? getEffectFromObject(value)
+            : value;
       }
     }
 

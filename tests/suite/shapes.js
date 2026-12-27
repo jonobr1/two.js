@@ -464,6 +464,28 @@ QUnit.test('Two.Circle', function (assert) {
   );
 });
 
+QUnit.test('fromObject keeps the defaults of missing properties', function (assert) {
+  ['Path', 'Points', 'Text', 'Line', 'Group', 'Rectangle'].forEach(function (
+    name
+  ) {
+    var fallback = new Two[name]();
+    var shape = Two[name].fromObject({});
+    assert.equal(shape.fill, fallback.fill, 'Two.' + name + ' fill');
+    assert.equal(shape.stroke, fallback.stroke, 'Two.' + name + ' stroke');
+    assert.equal(
+      Two[name].fromObject({ fill: 'red' }).fill,
+      'red',
+      'Two.' + name + ' with only a fill'
+    );
+  });
+
+  var texture = Two.Texture.fromObject({});
+  var defaults = new Two.Texture();
+  assert.equal(texture.scale, defaults.scale, 'Two.Texture scale');
+  assert.equal(texture.repeat, defaults.repeat, 'Two.Texture repeat');
+  assert.equal(texture.offset.x, defaults.offset.x, 'Two.Texture offset');
+});
+
 QUnit.test('Two.Circle Object Conversion', function (assert) {
   assert.expect(8);
 
@@ -558,6 +580,52 @@ QUnit.test('Two.Ellipse', function (assert) {
     true,
     'Ellipse has standardized vertex generation when shape is not closed'
   );
+});
+
+QUnit.test('fromObject and copy restore gradients and textures', function (assert) {
+  var linear = new Two.LinearGradient(0, 0, 1, 0, [
+    new Two.Stop(0, 'red'),
+    new Two.Stop(1, 'blue'),
+  ]).toObject();
+  linear.renderer = { type: 'linear-gradient' };
+  var texture = new Two.Texture().toObject();
+
+  [
+    'Path',
+    'Points',
+    'Text',
+    'Rectangle',
+    'RoundedRectangle',
+    'Circle',
+    'Ellipse',
+    'Star',
+    'Polygon',
+    'ArcSegment',
+  ].forEach(function (name) {
+    var object = new Two[name]().toObject();
+    object.fill = linear;
+    object.stroke = texture;
+
+    [Two[name].fromObject(object), new Two[name]().copy(object)].forEach(
+      function (shape, i) {
+        var message = 'Two.' + name + (i ? '#copy' : '.fromObject');
+        assert.ok(shape.fill instanceof Two.LinearGradient, message + ' fill');
+        assert.ok(shape.stroke instanceof Two.Texture, message + ' stroke');
+        assert.equal(shape.fill.stops[1].color, 'blue', message + ' stops');
+      }
+    );
+
+    var original = new Two[name]();
+    original.fill = new Two.LinearGradient();
+    assert.ok(
+      new Two[name]().copy(original).fill === original.fill,
+      'Two.' + name + '#copy keeps an instance'
+    );
+  });
+
+  var group = Two.Group.fromObject({ children: [linear, texture] });
+  assert.ok(group.children[0] instanceof Two.LinearGradient, 'child gradient');
+  assert.ok(group.children[1] instanceof Two.Texture, 'child texture');
 });
 
 QUnit.test('Two.Ellipse Object Conversion', function (assert) {

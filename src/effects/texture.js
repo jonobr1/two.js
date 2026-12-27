@@ -478,16 +478,24 @@ export class Texture extends Element {
    * @description Copy the properties of one {@link Two.Texture} onto another.
    */
   copy(texture) {
-    this.src = texture.src;
-    this.repeat = texture.repeat;
-    this.offset =
-      typeof texture.offset === 'number' || texture.offset instanceof Vector
-        ? texture.offset
-        : new Vector().copy(texture.offset);
-    this.scale =
-      typeof texture.scale === 'number' || texture.scale instanceof Vector
-        ? texture.scale
-        : new Vector().copy(texture.scale);
+    if ('src' in texture) {
+      this.src = texture.src;
+    }
+    if ('repeat' in texture) {
+      this.repeat = texture.repeat;
+    }
+    if ('offset' in texture) {
+      this.offset =
+        typeof texture.offset === 'number' || texture.offset instanceof Vector
+          ? texture.offset
+          : new Vector().copy(texture.offset);
+    }
+    if ('scale' in texture) {
+      this.scale =
+        typeof texture.scale === 'number' || texture.scale instanceof Vector
+          ? texture.scale
+          : new Vector().copy(texture.scale);
+    }
     return this;
   }
 
