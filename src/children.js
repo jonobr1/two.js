@@ -13,7 +13,8 @@ export class Children extends Collection {
    * @property {Object} - Map of all elements in the list keyed by `id`s.
    */
   // N.B: Technique to disable enumeration on object
-  #ids = {};
+  // Without a prototype, so that names like `constructor` are not found
+  #ids = Object.create(null);
   get ids() {
     return this.#ids;
   }
