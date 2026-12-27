@@ -604,6 +604,10 @@ export class Path extends Shape {
     // Call parent dispose to preserve renderer type and unbind events
     super.dispose();
 
+    // The renderers read these when the shape is still in a scene
+    this._renderer.vertices = [];
+    this._renderer.collection = [];
+
     // Unbind vertices collection events
     if (this.vertices && typeof this.vertices.unbind === 'function') {
       try {

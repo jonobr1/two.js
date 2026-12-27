@@ -126,6 +126,9 @@ export class Element extends Events {
         this._renderer.elem.parentNode.removeChild(this._renderer.elem);
         delete this._renderer.elem;
       }
+      if (this._renderer.clip && this._renderer.clip.parentNode) {
+        this._renderer.clip.parentNode.removeChild(this._renderer.clip);
+      }
 
       // WebGL resource cleanup
       const gl = this._renderer.gl;
