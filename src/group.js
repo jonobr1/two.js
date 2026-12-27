@@ -116,13 +116,6 @@ export class Group extends Shape {
   _flagEnding = false;
 
   /**
-   * @name Two.Group#_flagLength
-   * @private
-   * @property {Boolean} - Determines whether the {@link Two.Group#length} needs updating.
-   */
-  _flagLength = false;
-
-  /**
    * @name Two.Group#_flagMask
    * @private
    * @property {Boolean} - Determines whether the {@link Two.Group#mask} needs updating.
@@ -1164,14 +1157,12 @@ const proto = {
   length: {
     enumerable: true,
     get: function () {
-      if (this._flagLength || this._length <= 0) {
+      if (this.children) {
+        // Paths keep their own length, so this only adds up the numbers
         this._length = 0;
-        if (!this.children) {
-          return this._length;
-        }
         for (let i = 0; i < this.children.length; i++) {
           const child = this.children[i];
-          this._length += child.length;
+          this._length += child.length || 0;
         }
       }
       return this._length;

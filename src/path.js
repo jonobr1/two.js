@@ -1881,9 +1881,6 @@ const proto = {
 function FlagVertices() {
   this._flagVertices = true;
   this._flagLength = true;
-  if (this.parent) {
-    this.parent._flagLength = true;
-  }
 }
 
 /**

@@ -106,12 +106,6 @@ declare module 'two.js/src/group' {
      */
     private _flagEnding;
     /**
-     * @name Two.Group#_flagLength
-     * @private
-     * @property {Boolean} - Determines whether the {@link Two.Group#length} needs updating.
-     */
-    private _flagLength;
-    /**
      * @name Two.Group#_flagMask
      * @private
      * @property {Boolean} - Determines whether the {@link Two.Group#mask} needs updating.
