@@ -231,6 +231,33 @@
     );
   });
 
+  QUnit.test('Smooth curves only reflect the curve before them', function (assert) {
+    var two = new Two({ type: Two.Types.svg, width: 100, height: 100 });
+
+    // The path up to the smooth curve, and the first control point of that curve
+    // relative to the point it starts from
+    var paths = {
+      'M10 30 C10 5 40 5 40 30': [0, 25],
+      'M10 30 S10 5 40 30': [30, 25],
+      'M10 30 C10 5 40 5 40 30 S50 60 60 30': [10, -30],
+      'M10 30 C10 5 40 5 40 30 H60': [0, 0],
+      'M10 30 C10 5 40 5 40 30 V60': [0, 0],
+      'M10 30 C10 5 40 5 40 30 L60 60': [0, 0],
+      'M10 30 Q10 5 40 30': [0, 0],
+      'M10 30 Q10 5 40 30 T60 60': [0, 0],
+    };
+
+    Object.keys(paths).forEach(function (start) {
+      ['S90 90 90 50', 's50 60 50 20'].forEach(function (curve) {
+        var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', start + ' ' + curve);
+        var vertices = two.interpret(path).vertices;
+        var control = vertices[vertices.length - 2].controls.right;
+        assert.deepEqual([control.x, control.y], paths[start], start + ' ' + curve);
+      });
+    });
+  });
+
   QUnit.test('Two.makeLine', function (assert) {
     assert.expect(1);
 

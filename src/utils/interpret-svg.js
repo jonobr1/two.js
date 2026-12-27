@@ -1002,8 +1002,9 @@ export const read = {
             x1 = coord.x;
             y1 = coord.y;
 
-            if (!control) {
-              control = new Vector(); //.copy(coord);
+            // Without a cubic curve before it, S has nothing to reflect
+            if (!control || i === 0 || !/[cs]/i.test(commands[i - 1][0])) {
+              control = new Vector();
             }
 
             if (/c/i.test(lower)) {
