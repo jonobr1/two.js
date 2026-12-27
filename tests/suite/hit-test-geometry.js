@@ -28,6 +28,73 @@ QUnit.test('A ray through a polygon vertex counts each crossing once', function 
   assert.notOk(pointInPolygons([triangle], -10, 0), 'A tangent leaves the winding unchanged.');
 });
 
+QUnit.test('The outline of a polygon is inside it', function (assert) {
+  var triangle = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }];
+  [[50, 0], [100, 25], [50, 25], [0, 0], [100, 0], [100, 50]].forEach(function (point) {
+    assert.ok(pointInPolygons([triangle], point[0], point[1]), 'Contains ' + point + '.');
+  });
+  [[150, 0], [-50, 0], [100, 51], [50, 25.01], [100.01, 25]].forEach(function (point) {
+    assert.notOk(pointInPolygons([triangle], point[0], point[1]), 'Excludes ' + point + '.');
+  });
+  assert.ok(pointInPolygons([triangle], 100.01, 25, 0.02), 'Tolerance widens the outline.');
+  assert.notOk(pointInPolygons([triangle], 100.03, 25, 0.02), 'Tolerance stays bounded.');
+});
+
+QUnit.test('Open contours are filled without a stroke across the gap', function (assert) {
+  function build(closed) {
+    return buildPathHitParts({
+      vertices: [
+        { x: 0, y: 0, command: 'M' }, { x: 100, y: 0, command: 'L' },
+        { x: 100, y: 100, command: 'L' }, { x: 0, y: 100, command: 'L' },
+        { x: 200, y: 0, command: 'M' }, { x: 300, y: 0, command: 'L' },
+        { x: 300, y: 100, command: 'L' }, { x: 200, y: 100, command: 'L' },
+      ],
+      closed: closed,
+    });
+  }
+  var open = build(false);
+  assert.ok(pointInPolygons(open.polygons, 50, 50), 'The first contour is filled.');
+  assert.ok(pointInPolygons(open.polygons, 250, 50), 'The last contour is filled.');
+  assert.ok(pointInPolygons(open.polygons, 0, 50), 'The implicit edge bounds the fill.');
+  assert.strictEqual(open.segments.length, 6, 'Only drawn edges are stroked.');
+  assert.strictEqual(distanceToSegments(open.segments, 0, 50), 50, 'The first gap has no stroke.');
+  assert.strictEqual(distanceToSegments(open.segments, 200, 50), 50, 'The last gap has no stroke.');
+
+  var closed = build(true);
+  assert.strictEqual(distanceToSegments(closed.segments, 0, 50), 50,
+    'A closed path leaves earlier contours open.');
+  assert.strictEqual(distanceToSegments(closed.segments, 200, 50), 0,
+    'A closed path strokes its last closing edge.');
+
+  var explicit = buildPathHitParts({
+    vertices: [
+      { x: 0, y: 0, command: 'M' }, { x: 100, y: 0, command: 'L' },
+      { x: 100, y: 100, command: 'L' }, { x: 0, y: 0, command: 'Z' },
+      { x: 200, y: 0, command: 'M' }, { x: 300, y: 0, command: 'L' },
+    ],
+  });
+  assert.strictEqual(distanceToSegments(explicit.segments, 50, 50), 0,
+    'An explicit close strokes its closing edge.');
+});
+
+QUnit.test('Degenerate contours enclose nothing', function (assert) {
+  var polygons = buildPathHitParts({
+    vertices: [
+      { x: 500, y: 500, command: 'M' }, { x: 0, y: 0, command: 'M' },
+      { x: 100, y: 0, command: 'L' }, { x: 100, y: 0, command: 'L' },
+      { x: 100, y: 100, command: 'L' }, { x: 200, y: 0, command: 'M' },
+      { x: 300, y: 100, command: 'L' }, { x: 400, y: 0, command: 'M' },
+      { x: 400, y: 0, command: 'L' }, { x: 600, y: 600, command: 'M' },
+    ],
+  }).polygons;
+  assert.ok(pointInPolygons(polygons, 75, 25), 'A repeated point leaves the triangle filled.');
+  assert.ok(pointInPolygons(polygons, 50, 50), 'Its implicit edge is inside.');
+  assert.notOk(pointInPolygons(polygons, 250, 50), 'A single line has no fill.');
+  assert.notOk(pointInPolygons(polygons, 400, 0), 'A zero-length line has no fill.');
+  assert.notOk(pointInPolygons(polygons, 500, 500), 'A leading move has no fill.');
+  assert.notOk(pointInPolygons(polygons, 600, 600), 'A trailing move has no fill.');
+});
+
 QUnit.test('Cubic hit geometry supports absolute and relative controls', function (assert) {
   [true, false].forEach(function (relative) {
     var path = {

@@ -2241,6 +2241,55 @@ QUnit.test('Two.Path closed beginning / ending trims', function (assert) {
   );
 });
 
+QUnit.test('Two.Path trims both ends inside one curve', function (assert) {
+  function curve(relative) {
+    var start = new Two.Anchor(0, 0, 0, 0, 30, 80, 'M');
+    var end = new Two.Anchor(100, 0, -20, -90, 0, 0, 'C');
+    if (!relative) {
+      end.controls.left.set(80, -90);
+      end.controls.right.set(100, 0);
+    }
+    start.relative = end.relative = relative;
+    return new Two.Path([start, end], false, false, true);
+  }
+
+  // Halfway along the rendered piece lies halfway between the trimmed `t`s.
+  function check(path, beginning, ending, label) {
+    path.beginning = beginning;
+    path.ending = ending;
+    path._update();
+
+    var vertices = path._renderer.vertices;
+    var from = path.getPointAt(beginning, new Two.Anchor()).t;
+    var to = path.getPointAt(ending, new Two.Anchor()).t;
+    var t = (from + to) / 2;
+    var a = vertices[0];
+    var b = vertices[1];
+    var right = a.controls.right.clone();
+    var left = b.controls.left.clone();
+    if (a.relative) {
+      right.addSelf(a);
+      left.addSelf(b);
+    }
+
+    ['x', 'y'].forEach(function (axis) {
+      var full = axis === 'x' ? [0, 30, 80, 100] : [0, 80, -90, 0];
+      var expected = Two.Utils.getComponentOnCubicBezier.apply(null, [t].concat(full));
+      var actual = Two.Utils.getComponentOnCubicBezier(
+        0.5, a[axis], right[axis], left[axis], b[axis]);
+      assert.ok(Math.abs(actual - expected) < 1e-3,
+        label + ' ' + beginning + ' to ' + ending + ' on ' + axis);
+    });
+    assert.equal(vertices.length, 2, label + ' renders one curve.');
+  }
+
+  [true, false].forEach(function (relative) {
+    var label = relative ? 'Relative' : 'Absolute';
+    check(curve(relative), 0.2, 0.7, label);
+    check(curve(relative), 0.3, 0.4, label);
+  });
+});
+
 QUnit.test('Two.Path compound explicit close length', function (assert) {
   assert.expect(7);
 
