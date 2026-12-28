@@ -6,9 +6,21 @@ import { CanvasPolyfill } from '../utils/canvas-polyfill.js';
 
 import { Vector } from '../vector.js';
 import { Registry } from '../registry.js';
+import { Constants } from '../constants.js';
 import { scalarProperty } from '../utils/scalar-property.js';
 
 let legacyAnchor;
+const canvasKeys = new WeakMap();
+let canvasKeyCount = 0;
+
+function getCanvasKey(image) {
+  let key = canvasKeys.get(image);
+  if (!key) {
+    key = '#' + Constants.Identifier + 'canvas-' + canvasKeyCount++;
+    canvasKeys.set(image, key);
+  }
+  return key;
+}
 
 const regex = {
   video: /\.(mp4|webm|ogg)$/i,
@@ -316,7 +328,7 @@ export class Texture extends Element {
    */
   static Register = {
     canvas: function (texture, callback) {
-      texture._src = '#' + texture.id;
+      texture._src = getCanvasKey(texture.image);
       Texture.ImageRegistry.add(texture.src, texture.image);
       if (typeof callback === 'function') {
         callback();
@@ -599,14 +611,14 @@ const proto = {
 
       switch (tag) {
         case 'canvas':
-          index = '#' + image.id;
+          index = getCanvasKey(image);
           break;
         default:
           index = image.src;
       }
 
       if (Texture.ImageRegistry.contains(index)) {
-        this._image = Texture.ImageRegistry.get(image.src);
+        this._image = Texture.ImageRegistry.get(index);
       } else {
         this._image = image;
       }
