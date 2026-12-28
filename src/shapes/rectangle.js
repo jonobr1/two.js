@@ -189,7 +189,7 @@ export class Rectangle extends Path {
    * @description Create a new instance of {@link Two.Rectangle} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Rectangle()._copyForClone(this);
+    const clone = new Rectangle().copy(this);
 
     if (parent) {
       parent.add(clone);

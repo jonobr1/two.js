@@ -222,7 +222,7 @@ export class Star extends Path {
    * @description Create a new instance of {@link Two.Star} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Star()._copyForClone(this);
+    const clone = new Star().copy(this);
 
     if (parent) {
       parent.add(clone);

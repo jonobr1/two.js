@@ -343,7 +343,7 @@ export class ArcSegment extends Path {
    * @description Create a new instance of {@link Two.ArcSegment} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new ArcSegment()._copyForClone(this);
+    const clone = new ArcSegment().copy(this);
 
     if (parent) {
       parent.add(clone);

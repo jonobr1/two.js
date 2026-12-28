@@ -298,7 +298,7 @@ export class RoundedRectangle extends Path {
    * @description Create a new instance of {@link Two.RoundedRectangle} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new RoundedRectangle()._copyForClone(this);
+    const clone = new RoundedRectangle().copy(this);
 
     if (parent) {
       parent.add(clone);

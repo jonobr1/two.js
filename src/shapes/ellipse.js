@@ -202,7 +202,7 @@ export class Ellipse extends Path {
    * @description Create a new instance of {@link Two.Ellipse} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Ellipse()._copyForClone(this);
+    const clone = new Ellipse().copy(this);
 
     if (parent) {
       parent.add(clone);

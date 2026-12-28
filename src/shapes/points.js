@@ -243,7 +243,7 @@ export class Points extends Shape {
    * @description Create a new instance of {@link Two.Points} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Points()._copyForClone(this, super.copy);
+    const clone = super.copy.call(new Points(), this);
 
     for (let j = 0; j < this.vertices.length; j++) {
       clone.vertices.push(this.vertices[j].clone());

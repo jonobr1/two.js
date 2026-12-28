@@ -328,7 +328,7 @@ export class Sprite extends Rectangle {
    * @description Create a new instance of {@link Two.Sprite} with the same properties of the current sprite.
    */
   clone(parent) {
-    const clone = new Sprite()._copyForClone(this);
+    const clone = new Sprite().copy(this);
 
     if (this._playing) {
       clone.play(this._firstFrame, this._lastFrame);

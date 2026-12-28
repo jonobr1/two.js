@@ -526,7 +526,7 @@ export class Path extends Shape {
    * @description Create a new instance of {@link Two.Path} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Path()._copyForClone(this);
+    const clone = new Path().copy(this);
 
     if (parent) {
       parent.add(clone);

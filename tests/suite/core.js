@@ -1708,6 +1708,33 @@ QUnit.test('Two.Shape clones keep transforms and styles', function (assert) {
   );
 });
 
+QUnit.test('Two.Shape.copy copies position and scale by value', function (assert) {
+  var names = ['Shape', 'Path', 'Points', 'Text', 'Rectangle', 'Image'];
+
+  assert.expect(names.length * 2);
+
+  names.forEach(function (name) {
+    var shape = new Two[name]();
+    shape.position.set(12, 34);
+    shape.scale = new Two.Vector(2, 3);
+
+    var copy = new Two[name]().copy(shape);
+    copy.position.set(56, 78);
+    copy.scale.set(4, 5);
+
+    assert.deepEqual(
+      [shape.position.x, shape.position.y],
+      [12, 34],
+      'Two.' + name + '.copy does not share the position vector'
+    );
+    assert.deepEqual(
+      [shape.scale.x, shape.scale.y],
+      [2, 3],
+      'Two.' + name + '.copy does not share the scale vector'
+    );
+  });
+});
+
 QUnit.test('Two.Group strokeAttenuation', function (assert) {
   assert.expect(4);
 

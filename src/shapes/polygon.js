@@ -223,7 +223,7 @@ export class Polygon extends Path {
    * @description Create a new instance of {@link Two.Polygon} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Polygon()._copyForClone(this);
+    const clone = new Polygon().copy(this);
 
     if (parent) {
       parent.add(clone);

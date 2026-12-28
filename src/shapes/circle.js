@@ -177,7 +177,7 @@ export class Circle extends Path {
    * @description Create a new instance of {@link Two.Circle} with the same properties of the current path.
    */
   clone(parent) {
-    const clone = new Circle()._copyForClone(this);
+    const clone = new Circle().copy(this);
 
     if (parent) {
       parent.add(clone);

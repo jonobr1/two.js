@@ -277,20 +277,16 @@ export class Shape extends Element {
     // `toObject` writes `translation`, an alias of `position`
     const position = 'position' in shape ? shape.position : shape.translation;
     if (position) {
-      if (position instanceof Vector) {
-        this.position = position;
-      } else {
-        this.position.copy(position);
-      }
+      this.position.copy(position);
     }
     if ('rotation' in shape) {
       this.rotation = shape.rotation;
     }
     if ('scale' in shape) {
       this.scale =
-        typeof shape.scale === 'number' || shape.scale instanceof Vector
+        typeof shape.scale === 'number'
           ? shape.scale
-          : new Vector(shape.scale.x, shape.scale.y);
+          : new Vector().copy(shape.scale);
     }
     if ('skewX' in shape) {
       this.skewX = shape.skewX;
@@ -308,21 +304,6 @@ export class Shape extends Element {
   }
 
   /**
-   * @private
-   * @description Copy onto a new shape with independent transform vectors.
-   */
-  _copyForClone(shape, copy = this.copy) {
-    copy.call(this, shape);
-
-    this.position = this.position.clone();
-    if (this.scale instanceof Vector) {
-      this.scale = this.scale.clone();
-    }
-
-    return this;
-  }
-
-  /**
    * @name Two.Shape#clone
    * @function
    * @param {Two.Group} [parent] - Optional argument to automatically add the shape to a scenegraph.
@@ -330,7 +311,7 @@ export class Shape extends Element {
    * @description Create a new {@link Two.Shape} with the same values as the current shape.
    */
   clone(parent) {
-    const clone = new Shape()._copyForClone(this);
+    const clone = new Shape().copy(this);
 
     if (parent) {
       parent.add(clone);

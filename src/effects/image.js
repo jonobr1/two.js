@@ -148,7 +148,7 @@ export class Image extends Rectangle {
    * @description Create a new instance of {@link Two.Image} with the same properties of the current image.
    */
   clone(parent) {
-    const clone = new Image()._copyForClone(this);
+    const clone = new Image().copy(this);
 
     if (parent) {
       parent.add(clone);

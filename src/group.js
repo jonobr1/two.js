@@ -540,7 +540,7 @@ export class Group extends Shape {
     //  * be rethought and fixed.
     //  */
 
-    const clone = new Group()._copyForClone(this, super.copy);
+    const clone = super.copy.call(new Group(), this);
     const children = this.children.map(function (child) {
       return child.clone();
     });
