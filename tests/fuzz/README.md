@@ -72,8 +72,11 @@ Triage the property and its preconditions before changing production code. Repro
 npm run build
 npm run test:qunit
 BROWSER=firefox npm run test:qunit
+WEBGPU=software npm run test:qunit
 ```
 
 The runner uses the original interactive test page, replaces CDN references with locked local QUnit/resemblejs/underscore assets, waits for QUnit completion, reports assertions/page errors, and exits nonzero on failures. Reports are saved under `.fuzz-artifacts/browser-suite-...`. The interactive HTML remains usable as before.
 
-CI runs this suite in Chromium and uploads the QUnit report. Fit-mode image comparisons use references with transparent letterboxing, and rotated text bounds use font metrics from the current browser.
+`WEBGPU=software` runs the WebGPU tests in Chromium without a graphics card and fails if no adapter is available. Without it, a browser that has no adapter passes those tests without drawing anything.
+
+CI runs this suite in Chromium with software WebGPU and uploads the QUnit report. Fit-mode image comparisons use references with transparent letterboxing, and rotated text bounds use font metrics from the current browser.

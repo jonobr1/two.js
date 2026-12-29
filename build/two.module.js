@@ -30,6 +30,7 @@ var __propIsEnum = Object.prototype.propertyIsEnumerable;
 var __typeError = (msg) => {
   throw TypeError(msg);
 };
+var __pow = Math.pow;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __spreadValues = (a, b) => {
   for (var prop in b || (b = {}))
@@ -52,6 +53,26 @@ var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot
 var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
 var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
 var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
 
 // src/events.js
 var Events = class {
@@ -496,21 +517,21 @@ var floor = Math.floor;
 function toFixed(v) {
   return floor(v * 1e6) / 1e6;
 }
-function getEffectiveStrokeWidth(object, worldMatrix) {
+function getEffectiveStrokeWidth(object, worldMatrix2) {
   const linewidth = object._linewidth;
   if (object.strokeAttenuation) {
     return linewidth;
   }
-  if (!worldMatrix) {
-    worldMatrix = object.worldMatrix || getComputedMatrix(object);
+  if (!worldMatrix2) {
+    worldMatrix2 = object.worldMatrix || getComputedMatrix(object);
   }
   const decomposed = decomposeMatrix(
-    worldMatrix.elements[0],
-    worldMatrix.elements[3],
-    worldMatrix.elements[1],
-    worldMatrix.elements[4],
-    worldMatrix.elements[2],
-    worldMatrix.elements[5]
+    worldMatrix2.elements[0],
+    worldMatrix2.elements[3],
+    worldMatrix2.elements[1],
+    worldMatrix2.elements[4],
+    worldMatrix2.elements[2],
+    worldMatrix2.elements[5]
   );
   const scale = Math.max(Math.abs(decomposed.scaleX), Math.abs(decomposed.scaleY));
   return scale > 0 ? linewidth / scale : linewidth;
@@ -1339,6 +1360,7 @@ var Constants = {
    * @property {Object} - The different rendering types available in the library.
    */
   Types: {
+    webgpu: "WebGPURenderer",
     webgl: "WebGLRenderer",
     svg: "SVGRenderer",
     canvas: "CanvasRenderer"
@@ -1352,7 +1374,7 @@ var Constants = {
    * @name Two.PublishDate
    * @property {String} - The automatically generated publish date in the build process to verify version release candidates.
    */
-  PublishDate: "2026-12-08T20:36:18.939Z",
+  PublishDate: "2026-12-25T21:33:02.669Z",
   /**
    * @name Two.Identifier
    * @property {String} - String prefix for all Two.js object's ids. This trickles down to SVG ids.
@@ -2576,8 +2598,8 @@ __publicField(_Texture, "Register", {
     _Texture.ImageRegistry.add(texture.src, image);
     if (CanvasPolyfill.isHeadless) {
       _Texture.loadHeadlessBuffer(texture, loaded);
-    } else {
-      texture.image.src = texture.src;
+    } else if (!(image.complete && image.naturalWidth > 0 && image.src === texture.src)) {
+      image.src = texture.src;
     }
   },
   video: function(texture, callback) {
@@ -4617,7 +4639,7 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
   return { polygons, segments };
 }
 function pointInPolygons(polygons, x, y) {
-  let inside = false;
+  let winding = 0;
   for (let i = 0; i < polygons.length; i++) {
     const polygon = polygons[i];
     if (!polygon || polygon.length < 3) {
@@ -4627,14 +4649,19 @@ function pointInPolygons(polygons, x, y) {
     for (let j = 0; j < polygon.length; j++) {
       const v0 = polygon[lastIndex];
       const v1 = polygon[j];
-      const intersects = v1.y > y !== v0.y > y && x < (v0.x - v1.x) * (y - v1.y) / (v0.y - v1.y || 1e-12) + v1.x;
-      if (intersects) {
-        inside = !inside;
-      }
       lastIndex = j;
+      if (v0.y > y === v1.y > y) {
+        continue;
+      }
+      const cross2 = (v1.x - v0.x) * (y - v0.y) - (v1.y - v0.y) * (x - v0.x);
+      if (v1.y > y && cross2 > 0) {
+        winding++;
+      } else if (v0.y > y && cross2 < 0) {
+        winding--;
+      }
     }
   }
-  return inside;
+  return winding !== 0;
 }
 function distanceToSegmentSquared(x, y, a, b) {
   const dx = b.x - a.x;
@@ -5579,6 +5606,7 @@ var _Path = class _Path extends Shape {
    */
   getPointAt(t, obj) {
     let ia, ib, result;
+    let linear = false;
     let x, x1, x2, x3, x4, y, y1, y2, y3, y4, left, right;
     let target = this.length * Math.min(Math.max(t, 0), 1);
     const length = this.vertices.length;
@@ -5591,12 +5619,15 @@ var _Path = class _Path extends Shape {
         if (i === length) {
           ia = closingEdgeSubpathStart;
           ib = last;
+          linear = this.vertices[last].command !== Commands.curve;
         } else if (this.vertices[i].command === Commands.close && this._closeSubpathStarts) {
           ia = this._closeSubpathStarts[i];
           ib = Math.max(i - 1, 0);
+          linear = true;
         } else {
           ia = i;
           ib = Math.min(Math.max(i - 1, 0), last);
+          linear = this.vertices[i].command === Commands.line;
         }
         a = this.vertices[ia];
         b = this.vertices[ib];
@@ -5636,8 +5667,17 @@ var _Path = class _Path extends Shape {
       x3 += a.x;
       y3 += a.y;
     }
-    x = getComponentOnCubicBezier(t, x1, x2, x3, x4);
-    y = getComponentOnCubicBezier(t, y1, y2, y3, y4);
+    if (linear) {
+      x2 = lerp(x1, x4, 1 / 3);
+      y2 = lerp(y1, y4, 1 / 3);
+      x3 = lerp(x1, x4, 2 / 3);
+      y3 = lerp(y1, y4, 2 / 3);
+      x = lerp(x1, x4, t);
+      y = lerp(y1, y4, t);
+    } else {
+      x = getComponentOnCubicBezier(t, x1, x2, x3, x4);
+      y = getComponentOnCubicBezier(t, y1, y2, y3, y4);
+    }
     const t1x = lerp(x1, x2, t);
     const t1y = lerp(y1, y2, t);
     const t2x = lerp(x2, x3, t);
@@ -5911,14 +5951,13 @@ var _Path = class _Path extends Shape {
         }
         if (a.command === Commands.close) {
           this._closeSubpathStarts[i] = subpathStart;
-          this._lengths[i] = getCurveLength2(
+          this._lengths[i] = Vector.distanceBetween(
             this.vertices[subpathStart],
-            b,
-            limit
+            b
           );
           b = this.vertices[subpathStart];
         } else {
-          this._lengths[i] = getCurveLength2(a, b, limit);
+          this._lengths[i] = a.command === Commands.line ? Vector.distanceBetween(a, b) : getCurveLength2(a, b, limit);
           b = a;
         }
         sum += this._lengths[i];
@@ -5927,11 +5966,9 @@ var _Path = class _Path extends Shape {
     );
     this._closingSubpathStart = subpathStart;
     if (needsImplicitClose) {
-      this._lengths[length] = getCurveLength2(
-        this.vertices[subpathStart],
-        this.vertices[last],
-        limit
-      );
+      const start = this.vertices[subpathStart];
+      const end = this.vertices[last];
+      this._lengths[length] = end.command === Commands.curve ? getCurveLength2(start, end, limit) : Vector.distanceBetween(start, end);
       sum += this._lengths[length];
     }
     this._length = sum;
@@ -7121,7 +7158,8 @@ var _ArcSegment = class _ArcSegment extends Path {
       const ea = this._endAngle;
       const ir = this._innerRadius;
       const or = this._outerRadius;
-      const connected = mod(sa, TWO_PI) === mod(ea, TWO_PI);
+      const sweep = ea - sa;
+      const connected = Math.abs(sweep - Math.round(sweep / TWO_PI) * TWO_PI) <= 8 * Number.EPSILON * Math.max(Math.abs(sa), Math.abs(ea), 1);
       const punctured = ir > 0;
       const vertices = this.vertices;
       let length = punctured ? vertices.length / 2 : vertices.length;
@@ -7166,10 +7204,13 @@ var _ArcSegment = class _ArcSegment extends Path {
         }
         id++;
       }
+      let subpathStart = vertices[0];
       if (punctured) {
         if (connected) {
+          vertices[id].copy(subpathStart);
           vertices[id].command = Commands.close;
           id++;
+          subpathStart = vertices[id];
         } else {
           length--;
           last = length - 1;
@@ -7205,16 +7246,14 @@ var _ArcSegment = class _ArcSegment extends Path {
           }
           id++;
         }
-        vertices[id].copy(vertices[0]);
-        vertices[id].command = Commands.line;
       } else if (!connected) {
         vertices[id].command = Commands.line;
         vertices[id].x = 0;
         vertices[id].y = 0;
         id++;
-        vertices[id].copy(vertices[0]);
-        vertices[id].command = Commands.line;
       }
+      vertices[id].copy(subpathStart);
+      vertices[id].command = connected ? Commands.close : Commands.line;
     }
     super._update.call(this);
     return this;
@@ -12690,7 +12729,7 @@ var canvas2 = {
   },
   path: {
     render: function(ctx, forced, parentClipped) {
-      let matrix, stroke, linewidth, fill, opacity, visible, cap, join, miter, closed, commands, length, last, prev, a, b, c, d, ux, uy, vx, vy, ar, bl, br, cl, x, y, mask, clip, defaultMatrix, isOffset, dashes, po;
+      let matrix, stroke, linewidth, fill, opacity, visible, cap, join2, miter, closed, commands, length, last, prev, a, b, c, d, ux, uy, vx, vy, ar, bl, br, cl, x, y, mask, clip, defaultMatrix, isOffset, dashes, po;
       po = this.parent && this.parent._renderer ? this.parent._renderer.opacity : 1;
       mask = this._mask;
       clip = this._clip;
@@ -12708,7 +12747,7 @@ var canvas2 = {
       linewidth = this._linewidth;
       fill = this._fill;
       cap = this._cap;
-      join = this._join;
+      join2 = this._join;
       miter = this._miter;
       closed = this._renderer.closed;
       commands = this._renderer.vertices;
@@ -12754,8 +12793,8 @@ var canvas2 = {
         if (miter) {
           ctx.miterLimit = miter;
         }
-        if (join) {
-          ctx.lineJoin = join;
+        if (join2) {
+          ctx.lineJoin = join2;
         }
         if (!closed && cap) {
           ctx.lineCap = cap;
@@ -14391,6 +14430,2377 @@ var Renderer2 = class extends Events {
  */
 __publicField(Renderer2, "Utils", svg);
 
+// src/renderers/webgpu/buffer.js
+var instanceStride = 28;
+var StorageBuffer = class {
+  constructor() {
+    this.data = new Float32Array(256);
+    this.ranges = [];
+    this.buffer = null;
+  }
+  reserve(length) {
+    if (length <= this.data.length) return;
+    let capacity = this.data.length;
+    while (capacity < length) capacity *= 2;
+    const next = new Float32Array(capacity);
+    next.set(this.data);
+    this.data = next;
+  }
+  dirty(start, end) {
+    const ranges = this.ranges, last = ranges.length - 1;
+    if (last >= 0 && start <= ranges[last] + 128)
+      ranges[last] = Math.max(ranges[last], end);
+    else ranges.push(start, end);
+  }
+  upload(device, used) {
+    var _a;
+    let bytes = 0;
+    const size = Math.min(
+      this.data.byteLength,
+      device.limits.maxStorageBufferBindingSize,
+      device.limits.maxBufferSize
+    );
+    if (!this.buffer || this.buffer.size < size) {
+      (_a = this.buffer) == null ? void 0 : _a.destroy();
+      this.buffer = device.createBuffer({
+        size,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      });
+      this.ranges.length = 0;
+      if (used) this.ranges.push(0, used);
+    }
+    for (let i = 0; i < this.ranges.length; i += 2) {
+      const start = this.ranges[i], length = this.ranges[i + 1] - start;
+      device.queue.writeBuffer(
+        this.buffer,
+        start * 4,
+        this.data,
+        start,
+        length
+      );
+      bytes += length * 4;
+    }
+    this.ranges.length = 0;
+    return bytes;
+  }
+  dispose() {
+    var _a;
+    (_a = this.buffer) == null ? void 0 : _a.destroy();
+    this.buffer = null;
+    this.ranges.length = 0;
+  }
+};
+
+// src/renderers/webgpu/contour.js
+var maxPoints = 128;
+function append(points, x, y) {
+  const n = points.length;
+  if (n && Math.abs(points[n - 2] - x) + Math.abs(points[n - 1] - y) < 1e-8)
+    return true;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  points.push(x, y);
+  return true;
+}
+function distanceToSegment(x, y, ax, ay, dx, dy, length2) {
+  const t = length2 ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / length2)) : 0;
+  const ex = x - ax - t * dx, ey = y - ay - t * dy;
+  return ex * ex + ey * ey;
+}
+function flatten(points, tolerance2, ax, ay, bx, by, cx, cy, dx, dy, depth) {
+  const vx = dx - ax, vy = dy - ay, len2 = vx * vx + vy * vy;
+  if (distanceToSegment(bx, by, ax, ay, vx, vy, len2) <= tolerance2 && distanceToSegment(cx, cy, ax, ay, vx, vy, len2) <= tolerance2) {
+    return append(points, dx, dy);
+  }
+  if (depth >= 12) return false;
+  const abx = (ax + bx) / 2, aby = (ay + by) / 2, bcx = (bx + cx) / 2, bcy = (by + cy) / 2;
+  const cdx = (cx + dx) / 2, cdy = (cy + dy) / 2;
+  const ex = (abx + bcx) / 2, ey = (aby + bcy) / 2, fx = (bcx + cdx) / 2, fy = (bcy + cdy) / 2;
+  const mx = (ex + fx) / 2, my = (ey + fy) / 2;
+  return flatten(points, tolerance2, ax, ay, abx, aby, ex, ey, mx, my, depth + 1) && flatten(points, tolerance2, mx, my, fx, fy, cdx, cdy, dx, dy, depth + 1);
+}
+function cubic(points, a, b, tolerance2) {
+  const ar = a.controls.right, bl = b.controls.left;
+  return flatten(
+    points,
+    tolerance2,
+    a.x,
+    a.y,
+    ar.x + (a.relative ? a.x : 0),
+    ar.y + (a.relative ? a.y : 0),
+    bl.x + (b.relative ? b.x : 0),
+    bl.y + (b.relative ? b.y : 0),
+    b.x,
+    b.y,
+    0
+  );
+}
+function updateContour(path, cache3, pixelsPerUnit) {
+  const vertices = path._renderer.vertices;
+  const points = cache3.points;
+  points.length = 0;
+  if (!path._renderer.closed || !vertices.length || vertices[0].command !== "M")
+    return false;
+  const first = vertices[0];
+  if (!append(points, first.x, first.y)) return false;
+  cache3.zoom = Math.pow(2, Math.ceil(Math.log2(Math.max(1, pixelsPerUnit))));
+  const tolerance2 = Math.pow(0.2 / cache3.zoom, 2);
+  cache3.curved = false;
+  for (let i = 1; i < vertices.length; i++) {
+    if (points.length > maxPoints * 2) return false;
+    const v = vertices[i];
+    switch (v.command) {
+      case "L":
+        if (!append(points, v.x, v.y)) return false;
+        break;
+      case "C":
+        cache3.curved = true;
+        if (!cubic(points, vertices[i - 1], v, tolerance2)) return false;
+        if (i === vertices.length - 1 && !cubic(points, v, first, tolerance2))
+          return false;
+        break;
+      case "Z":
+        if (i !== vertices.length - 1) return false;
+        break;
+      default:
+        return false;
+    }
+  }
+  let n = points.length;
+  if (Math.abs(points[n - 2] - points[0]) + Math.abs(points[n - 1] - points[1]) < 1e-7) {
+    points.length = n -= 2;
+  }
+  if (n < 6 || n > maxPoints * 2) return false;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (let i = 0; i < n; i += 2) {
+    left = Math.min(left, points[i]);
+    right = Math.max(right, points[i]);
+    top = Math.min(top, points[i + 1]);
+    bottom = Math.max(bottom, points[i + 1]);
+  }
+  cache3.left = left;
+  cache3.top = top;
+  cache3.right = right;
+  cache3.bottom = bottom;
+  return true;
+}
+function cross(ax, ay, bx, by) {
+  return ax * by - ay * bx;
+}
+function simple(points) {
+  const n = points.length;
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n;
+    for (let k = i + 4; k < n; k += 2) {
+      const l = (k + 2) % n;
+      if (l === i) continue;
+      const ax = points[i], ay = points[i + 1], bx = points[j], by = points[j + 1];
+      const cx = points[k], cy = points[k + 1], dx = points[l], dy = points[l + 1];
+      if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx) || Math.max(ay, by) < Math.min(cy, dy) || Math.max(cy, dy) < Math.min(ay, by))
+        continue;
+      if (cross(bx - ax, by - ay, cx - ax, cy - ay) * cross(bx - ax, by - ay, dx - ax, dy - ay) <= 0 && cross(dx - cx, dy - cy, ax - cx, ay - cy) * cross(dx - cx, dy - cy, bx - cx, by - cy) <= 0)
+        return false;
+    }
+  }
+  return true;
+}
+function updateStroke(cache3, join2, limit, half) {
+  const pts = cache3.points, n = pts.length;
+  cache3.outer = cache3.inner = 0;
+  cache3.padding = half;
+  cache3.outline.length = 0;
+  if (!simple(pts)) return false;
+  if (!half || join2 === "round") return true;
+  if (join2 !== "miter" && join2 !== "bevel" || !(limit > 0)) return false;
+  let area = 0;
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n;
+    area += pts[i] * pts[j + 1] - pts[i + 1] * pts[j];
+  }
+  const sign = Math.sign(area);
+  if (!sign) return false;
+  const normals = cache3.normals;
+  let convex = true, minDivisor = 2;
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n;
+    const dx2 = pts[j] - pts[i], dy2 = pts[j + 1] - pts[i + 1];
+    const length = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+    if (!length) return false;
+    normals[i] = sign * dy2 / length;
+    normals[i + 1] = -sign * dx2 / length;
+  }
+  for (let i = 0; i < n; i += 2) {
+    const p = (i + n - 2) % n;
+    if (cross(normals[p], normals[p + 1], normals[i], normals[i + 1]) * sign < 0)
+      convex = false;
+    minDivisor = Math.min(
+      minDivisor,
+      1 + normals[p] * normals[i] + normals[p + 1] * normals[i + 1]
+    );
+  }
+  if (minDivisor < 1e-9) return false;
+  const longest = Math.sqrt(2 / minDivisor);
+  cache3.padding = Math.max(1, Math.min(longest, limit)) * half;
+  if (convex && join2 === "miter" && longest <= limit) {
+    cache3.outer = sign > 0 ? -1 : -2;
+    return true;
+  }
+  const outer = cache3.outerPoints || (cache3.outerPoints = []);
+  const inner = cache3.innerPoints || (cache3.innerPoints = []);
+  outer.length = inner.length = 0;
+  let lastOuter = 0, lastInner = 0;
+  for (let i = 0; i < n; i += 2) {
+    const p = (i + n - 2) % n, x = pts[i], y = pts[i + 1];
+    const nx = normals[p], ny = normals[p + 1], mx = normals[i], my = normals[i + 1];
+    const divisor = 1 + nx * mx + ny * my;
+    const sx = (nx + mx) / divisor, sy = (ny + my) / divisor;
+    const outside = cross(nx, ny, mx, my) * sign >= 0;
+    const bevel = join2 === "bevel" || 2 > limit * limit * divisor;
+    const oi = outer.length, ii = inner.length;
+    if (outside && bevel)
+      outer.push(x + half * nx, y + half * ny, x + half * mx, y + half * my);
+    else outer.push(x + half * sx, y + half * sy);
+    if (!outside && bevel)
+      inner.push(x - half * nx, y - half * ny, x - half * mx, y - half * my);
+    else inner.push(x - half * sx, y - half * sy);
+    const dx2 = x - pts[p], dy2 = y - pts[p + 1];
+    if (i && ((outer[oi] - outer[lastOuter]) * dx2 + (outer[oi + 1] - outer[lastOuter + 1]) * dy2 <= 0 || (inner[ii] - inner[lastInner]) * dx2 + (inner[ii + 1] - inner[lastInner + 1]) * dy2 <= 0))
+      return false;
+    lastOuter = outer.length - 2;
+    lastInner = inner.length - 2;
+  }
+  const dx = pts[0] - pts[n - 2], dy = pts[1] - pts[n - 1];
+  if ((outer[0] - outer[lastOuter]) * dx + (outer[1] - outer[lastOuter + 1]) * dy <= 0 || (inner[0] - inner[lastInner]) * dx + (inner[1] - inner[lastInner + 1]) * dy <= 0 || !simple(outer) || !simple(inner))
+    return false;
+  cache3.outer = outer.length / 2;
+  cache3.inner = inner.length / 2;
+  cache3.outline.push(...outer, ...inner);
+  return true;
+}
+
+// src/renderers/webgpu/edges.js
+function flattenPath(node, zoom) {
+  const vertices = node._renderer.vertices;
+  const result = [];
+  let path, start;
+  const tolerance = __pow(0.04 / zoom, 2);
+  for (let i = 0; i < vertices.length; i++) {
+    const v = vertices[i], a = vertices[i - 1];
+    if (!path || v.command === "M") {
+      start = v;
+      path = { points: [v.x, v.y], closed: false };
+      result.push(path);
+      continue;
+    }
+    const p = path.points;
+    switch (v.command) {
+      case "Z":
+        path.closed = true;
+        break;
+      case "C":
+        if (!cubic(p, a, v, tolerance)) return null;
+        if (i === vertices.length - 1 && node._renderer.closed && !cubic(p, v, start, tolerance))
+          return null;
+        break;
+      case "A":
+        if (!v.rx || !v.ry) p.push(v.x, v.y);
+        else if (a.x !== v.x || a.y !== v.y) {
+          Renderer.Utils.renderSvgArcCommand(
+            {
+              lineTo(x, y) {
+                p.push(x, y);
+              }
+            },
+            a.x,
+            a.y,
+            v.rx,
+            v.ry,
+            v.largeArcFlag,
+            v.sweepFlag,
+            v.xAxisRotation,
+            v.x,
+            v.y
+          );
+        }
+        break;
+      default:
+        p.push(v.x, v.y);
+    }
+    if (path.closed && i + 1 < vertices.length && vertices[i + 1].command !== "M") {
+      path = { points: [start.x, start.y], closed: false };
+      result.push(path);
+    }
+  }
+  if (path && node._renderer.closed) path.closed = true;
+  return result;
+}
+function addEdges(out, p) {
+  if (p.length < 6) return;
+  let x = p[p.length - 2], y = p[p.length - 1];
+  for (let i = 0; i < p.length; i += 2) {
+    if (x !== p[i] || y !== p[i + 1]) out.push(x, y, p[i], p[i + 1]);
+    x = p[i];
+    y = p[i + 1];
+  }
+}
+function normalize(pattern) {
+  if (!pattern.length) return null;
+  let total = 0;
+  const lengths = Array.from(pattern, Number);
+  if (lengths.length % 2) lengths.push(...lengths);
+  for (const d of lengths) {
+    if (!Number.isFinite(d) || d < 0) return null;
+    total += d;
+  }
+  if (!total || !Number.isFinite(total)) return null;
+  return { lengths, offset: ((pattern.offset || 0) % total + total) % total };
+}
+function dash(path, pattern, limit) {
+  const { lengths, offset } = pattern;
+  const p = path.points, n = p.length;
+  let phase = offset, index = 0;
+  while (phase > 0 && phase >= lengths[index]) phase -= lengths[index++];
+  let left = lengths[index] - phase;
+  const runs = [];
+  let run;
+  for (let i = 2; i < n + (path.closed ? 2 : 0); i += 2) {
+    const x = p[i - 2], y = p[i - 1], dx = p[i % n] - x, dy = p[i % n + 1] - y;
+    const length = Math.hypot(dx, dy);
+    if (!Number.isFinite(length)) return null;
+    if (!length) continue;
+    let distance = 0;
+    while (distance < length) {
+      if (--limit < 0) return null;
+      const end = Math.min(distance + left, length);
+      if (!(index % 2)) {
+        if (!run) {
+          run = [x + dx * distance / length, y + dy * distance / length];
+          runs.push(run);
+        }
+        run.push(x + dx * end / length, y + dy * end / length);
+      }
+      left -= end - distance;
+      if (left < 1e-9 || end === distance) {
+        index = (index + 1) % lengths.length;
+        left = lengths[index];
+        if (index % 2 && left) run = null;
+      }
+      distance = end;
+    }
+  }
+  if (path.closed && runs.length) {
+    const first = runs[0], last = runs[runs.length - 1];
+    if (Math.hypot(
+      first[0] - p[0],
+      first[1] - p[1],
+      last[last.length - 2] - p[0],
+      last[last.length - 1] - p[1]
+    ) < 1e-7) {
+      if (first === last) return [{ points: first, closed: true }];
+      runs[0] = runs.pop().concat(first.slice(2));
+    }
+  }
+  return runs.map((points) => ({ points, closed: false }));
+}
+function arc(out, x, y, h, angle, turn, zoom) {
+  const steps = Math.max(
+    1,
+    Math.ceil(
+      Math.abs(turn) / Math.max(0.01, 2 * Math.acos(Math.max(0, 1 - 0.05 / (h * zoom))))
+    )
+  );
+  for (let i = 1; i <= steps; i++) {
+    const a = angle + turn * i / steps;
+    out.push(x + h * Math.cos(a), y + h * Math.sin(a));
+  }
+}
+function join(out, x, y, a, b, h, style, limit, zoom) {
+  const cross2 = a.x * b.y - a.y * b.x;
+  const dot = a.x * b.x + a.y * b.y;
+  const divisor = 1 + dot;
+  out.push(x + h * a.x, y + h * a.y);
+  if (cross2 > 0) {
+    out.push(x, y);
+  } else if (style === "round") {
+    arc(out, x, y, h, Math.atan2(a.y, a.x), Math.atan2(cross2 || -0, dot), zoom);
+    return;
+  } else if (style === "miter" && divisor > 1e-9 && 2 <= limit * limit * divisor) {
+    out.push(x + h * (a.x + b.x) / divisor, y + h * (a.y + b.y) / divisor);
+  }
+  out.push(x + h * b.x, y + h * b.y);
+}
+function strokeEdges(out, path, node, h, zoom) {
+  const p = path.points, closed = path.closed;
+  const cap = node._cap || "butt";
+  const vertices = [];
+  for (let i = 0; i < p.length; i += 2) {
+    const prev = vertices[vertices.length - 1];
+    if (!prev || Math.hypot(prev.x - p[i], prev.y - p[i + 1]) > 1e-8)
+      vertices.push({ x: p[i], y: p[i + 1] });
+  }
+  const first = vertices[0];
+  if (!first) return;
+  const last = vertices[vertices.length - 1];
+  if (closed && vertices.length > 1 && Math.hypot(first.x - last.x, first.y - last.y) < 1e-8)
+    vertices.pop();
+  const n = vertices.length;
+  const side = [];
+  if (n === 1) {
+    if (p.length < 4 || closed) return;
+    const { x, y } = first;
+    if (cap === "round") arc(side, x, y, h, 0, -Math.PI * 2, zoom);
+    else if (cap === "square")
+      side.push(x - h, y - h, x - h, y + h, x + h, y + h, x + h, y - h);
+    addEdges(out, side);
+    return;
+  }
+  for (let k = 0; k < 2; k++) {
+    const normals = [];
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const a = vertices[i], b = vertices[(i + 1) % n];
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+      normals.push({ x: -dy / len, y: dx / len });
+    }
+    for (let i = 0; i < n; i++) {
+      const { x, y } = vertices[i];
+      if (closed || i && i < n - 1) {
+        join(
+          side,
+          x,
+          y,
+          normals[(i + n - 1) % n],
+          normals[i],
+          h,
+          node._join || "miter",
+          node._miter || 10,
+          zoom
+        );
+      } else {
+        const normal = normals[i ? i - 1 : 0];
+        const extra = cap === "square" ? i ? h : -h : 0;
+        side.push(
+          x + h * normal.x + extra * normal.y,
+          y + h * normal.y - extra * normal.x
+        );
+        if (i && cap === "round")
+          arc(side, x, y, h, Math.atan2(normal.y, normal.x), -Math.PI, zoom);
+      }
+    }
+    if (closed || k) {
+      addEdges(out, side);
+      side.length = 0;
+    }
+    vertices.reverse();
+  }
+}
+function circlePaths(collection, radius, zoom) {
+  const paths = [];
+  for (const { x, y } of collection) {
+    const points = [x + radius, y];
+    arc(points, x, y, radius, 0, Math.PI * 2, zoom);
+    paths.push({ points, closed: true });
+  }
+  return paths;
+}
+function updateEdges(node, cache3, zoom, half, paths) {
+  const fill = cache3.points, stroke = cache3.outline;
+  fill.length = stroke.length = 0;
+  const pattern = normalize(node.dashes);
+  if (!paths) return false;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const path of paths) {
+    const p = path.points;
+    if (cache3.fill[3]) addEdges(fill, p);
+    if (half) {
+      const lines = pattern ? dash(path, pattern, 65536) : [path];
+      if (!lines) return false;
+      for (const line of lines) strokeEdges(stroke, line, node, half, zoom);
+    }
+    for (let i = 0; i < p.length; i += 2) {
+      left = Math.min(left, p[i]);
+      right = Math.max(right, p[i]);
+      top = Math.min(top, p[i + 1]);
+      bottom = Math.max(bottom, p[i + 1]);
+    }
+  }
+  for (let i = 0; i < stroke.length; i += 2) {
+    left = Math.min(left, stroke[i]);
+    right = Math.max(right, stroke[i]);
+    top = Math.min(top, stroke[i + 1]);
+    bottom = Math.max(bottom, stroke[i + 1]);
+  }
+  if (!paths.length) left = top = right = bottom = 0;
+  cache3.left = left;
+  cache3.top = top;
+  cache3.right = right;
+  cache3.bottom = bottom;
+  cache3.padding = 0;
+  cache3.outer = -3;
+  cache3.inner = stroke.length / 2;
+  cache3.curved = true;
+  cache3.zoom = zoom;
+  return true;
+}
+
+// src/renderers/webgpu/masks.js
+function worldMatrix(out, p, m) {
+  out[0] = p[0] * m[0] + p[1] * m[3];
+  out[1] = p[0] * m[1] + p[1] * m[4];
+  out[2] = p[0] * m[2] + p[1] * m[5] + p[2];
+  out[3] = p[3] * m[0] + p[4] * m[3];
+  out[4] = p[3] * m[1] + p[4] * m[4];
+  out[5] = p[3] * m[2] + p[4] * m[5] + p[5];
+  return out;
+}
+function maxScale(m) {
+  return Math.max(Math.hypot(m[0], m[3]), Math.hypot(m[1], m[4]));
+}
+var Masks = class extends StorageBuffer {
+  begin() {
+    this.used = 0;
+  }
+  collect(node, parent, previous, renderer) {
+    if (node._mask) {
+      node._update();
+      const matrix = worldMatrix([], parent, node._matrix.elements);
+      previous = this.collect(node._mask, matrix, previous, renderer);
+      if (previous < 0) return -1;
+    }
+    const values = [previous, 0, 0, 0];
+    if (!this.append(node, parent, values, renderer)) return -1;
+    const index = this.used;
+    this.used += values.length;
+    if (this.used * 4 > renderer._storageLimit) return -1;
+    this.reserve(this.used);
+    values[1] = this.used / 4;
+    for (let i = 0; i < values.length; i++) {
+      if (this.data[index + i] !== Math.fround(values[i])) {
+        this.data.set(values, index);
+        this.dirty(index, this.used);
+        break;
+      }
+    }
+    return index / 4 + 1;
+  }
+  append(node, parent, values, renderer) {
+    if (!node.visible) return true;
+    const r = node._renderer;
+    renderer._hook(r, "onBeforeRender");
+    node._update();
+    const m = worldMatrix([], parent, node._matrix.elements);
+    const ratio = renderer.ratio;
+    if (node instanceof Group) {
+      for (const child of node.children)
+        if (!this.append(child, m, values, renderer)) return false;
+    } else if (node instanceof Text) {
+      const run = renderer._text.shape(renderer, node, maxScale(m) * ratio, 0);
+      if (!run || !this.text(run, m, ratio, values, renderer._storageLimit))
+        return false;
+    } else {
+      const scale = maxScale(m), zoom = Math.max(1, scale * ratio);
+      let paths;
+      if (node instanceof Path) paths = flattenPath(node, zoom);
+      else if (node instanceof Points) {
+        const radius = node.size / (node.sizeAttenuation ? 2 : 2 * (scale || 1));
+        paths = circlePaths(r.collection, radius, zoom);
+      }
+      if (!paths) return false;
+      const start = values.length;
+      values.push(0, 0, 0, 0);
+      for (const { points } of paths) {
+        for (let i = 0; i < points.length; i += 2) {
+          const x = points[i], y = points[i + 1];
+          points[i] = ratio * (m[0] * x + m[1] * y + m[2]);
+          points[i + 1] = ratio * (m[3] * x + m[4] * y + m[5]);
+        }
+        addEdges(values, points);
+      }
+      values[start] = (values.length - start) / 4;
+    }
+    renderer._hook(r, "onAfterRender");
+    node.flagReset();
+    return true;
+  }
+  // Store a glyph's coverage once alongside the clip equations. This keeps
+  // nested text masks independent of the object's own texture bindings.
+  text(run, m, ratio, values, limit) {
+    const { width, height, resolution } = run;
+    const determinant = m[0] * m[4] - m[1] * m[3];
+    if (!determinant) return true;
+    const count2 = Math.ceil(width * height / 4);
+    if ((values.length + this.used + 12 + count2 * 4) * 4 > limit) return false;
+    if (!run.coverage) {
+      const pixels = run.page.ctx.getImageData(
+        run.x,
+        run.y,
+        width,
+        height
+      ).data;
+      run.coverage = new Float32Array(count2 * 4);
+      for (let i = 0; i < width * height; i++)
+        run.coverage[i] = pixels[i * 4 + 3] / 255;
+    }
+    const k = resolution / determinant;
+    values.push(
+      3 + count2,
+      width,
+      height,
+      0,
+      m[4] * k / ratio,
+      -m[1] * k / ratio,
+      (m[1] * m[5] - m[4] * m[2]) * k - run.left * resolution,
+      0,
+      -m[3] * k / ratio,
+      m[0] * k / ratio,
+      (m[3] * m[2] - m[0] * m[5]) * k - run.top * resolution,
+      0
+    );
+    for (const alpha of run.coverage) values.push(alpha);
+    return true;
+  }
+};
+var clipShader = `
+@group(0) @binding(4) var<storage,read> clips: array<vec4f>;
+fn clipCoverage(position: vec2f, mask: f32) -> f32 {
+  var link = u32(mask);
+  var alpha = 1.0;
+  while (link > 0u) {
+    let header = clips[link-1];
+    var i = link;
+    var unionAlpha = 0.0;
+    while (i < u32(header.y)) {
+      let end = i + u32(clips[i].x);
+      if (clips[i].y > 0) {
+        let xy = vec3f(position,1);
+        let pixel = vec2f(dot(xy,clips[i+1].xyz),dot(xy,clips[i+2].xyz));
+        if (all(pixel >= vec2f(0)) && all(pixel < clips[i].yz)) {
+          let offset = u32(pixel.y)*u32(clips[i].y) + u32(pixel.x);
+          unionAlpha = max(unionAlpha,clips[i+3+offset/4][offset%4]);
+        }
+        i = end;
+        continue;
+      }
+      var winding = 0i;
+      var dist2 = 1e20;
+      for (i++; i < end; i++) {
+        let edge = clips[i];
+        let d = edge.zw-edge.xy;
+        let p = position-edge.xy;
+        let delta = p-clamp(dot(p,d)/max(dot(d,d),1e-20),0,1)*d;
+        dist2 = min(dist2,dot(delta,delta));
+        let side = d.x*p.y - d.y*p.x;
+        if (p.y >= 0 && position.y < edge.w && side > 0) { winding++; }
+        if (p.y < 0 && position.y >= edge.w && side < 0) { winding--; }
+      }
+      let sd = select(1.0,-1.0,winding != 0)*sqrt(dist2);
+      unionAlpha = max(unionAlpha,clamp(0.5-sd,0,1));
+    }
+    alpha *= unionAlpha;
+    link = u32(header.x);
+  }
+  return alpha;
+}
+`;
+
+// src/renderers/webgpu/points.js
+function pointRadius(node, world) {
+  return node.size / (node.sizeAttenuation ? 2 : 2 * (maxScale(world) || 1));
+}
+function separate(cells, width, height) {
+  for (const { centers } of cells.values()) {
+    for (let i = 2; i < centers.length; i += 2) {
+      for (let j = 0; j < i; j += 2) {
+        if (Math.abs(centers[i] - centers[j]) < width && Math.abs(centers[i + 1] - centers[j + 1]) < height)
+          return false;
+      }
+    }
+  }
+  return true;
+}
+function collectPoints(renderer, node, cache3, alpha, half) {
+  const m = cache3.world;
+  const radius = pointRadius(node, m);
+  if (!(radius > 0)) return true;
+  const det = Math.abs(m[0] * m[4] - m[1] * m[3]) * renderer.ratio;
+  if (!det) return true;
+  const dx = radius + half + (Math.abs(m[4]) + Math.abs(m[1])) / det;
+  const dy = radius + half + (Math.abs(m[0]) + Math.abs(m[3])) / det;
+  const points = node._renderer.collection;
+  const width = dx * 6, height = dy * 6;
+  const cells = /* @__PURE__ */ new Map();
+  for (const { x, y } of points) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const minX = Math.floor((x - dx) / width), maxX = Math.floor((x + dx) / width);
+    const minY = Math.floor((y - dy) / height), maxY = Math.floor((y + dy) / height);
+    if (!Number.isSafeInteger(minX) || !Number.isSafeInteger(minY) || !Number.isSafeInteger(maxX) || !Number.isSafeInteger(maxY))
+      continue;
+    for (let row = minY; row <= maxY; row++) {
+      for (let col = minX; col <= maxX; col++) {
+        const key = row + "," + col;
+        let cell = cells.get(key);
+        if (!cell) {
+          cell = { row, col, centers: [] };
+          cells.set(key, cell);
+        }
+        cell.centers.push(x, y);
+      }
+    }
+  }
+  if (!half && separate(cells, dx * 2, dy * 2)) {
+    for (const { x, y } of points) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (!renderer._quad(
+        cache3,
+        node,
+        alpha,
+        0,
+        x - dx,
+        y - dy,
+        x + dx,
+        y + dy,
+        x,
+        y,
+        -4,
+        radius,
+        0
+      ))
+        return false;
+    }
+    return true;
+  }
+  const geometry = renderer._geometry;
+  for (const { row, col, centers } of cells.values()) {
+    const start = renderer._floats;
+    renderer._floats += centers.length;
+    if (renderer._floats * 4 > renderer._storageLimit) return false;
+    geometry.reserve(renderer._floats);
+    for (let i = 0; i < centers.length; i++) {
+      if (geometry.data[start + i] !== Math.fround(centers[i])) {
+        geometry.data.set(centers, start);
+        geometry.dirty(start, renderer._floats);
+        break;
+      }
+    }
+    if (!renderer._quad(
+      cache3,
+      node,
+      alpha,
+      half,
+      col * width,
+      row * height,
+      (col + 1) * width,
+      (row + 1) * height,
+      start / 2,
+      centers.length / 2,
+      -6,
+      radius,
+      0
+    ))
+      return false;
+  }
+  return true;
+}
+
+// src/renderers/webgpu/text.js
+var TextAtlas = class {
+  constructor() {
+    this.pages = [];
+    this.runs = /* @__PURE__ */ new Map();
+    this.invalidate = () => this.clear();
+  }
+  clear() {
+    this.pages.length = 0;
+    this.runs.clear();
+  }
+  dispose() {
+    var _a, _b;
+    this.clear();
+    (_a = document.fonts) == null ? void 0 : _a.removeEventListener("loadingdone", this.invalidate);
+    (_b = document.fonts) == null ? void 0 : _b.removeEventListener("loadingerror", this.invalidate);
+    this.measure = null;
+  }
+  prune(frame) {
+    for (let i = this.pages.length - 1; i >= 0; i--) {
+      const page = this.pages[i];
+      if (page.frame === frame) continue;
+      for (const key of page.keys) this.runs.delete(key);
+      this.pages.splice(i, 1);
+    }
+  }
+  allocate(width, height, limit) {
+    let page = this.pages[this.pages.length - 1];
+    if (page && page.x + width > page.canvas.width) {
+      page.y += page.row;
+      page.x = page.row = 0;
+    }
+    if (!page || width > page.canvas.width || page.y + height > page.canvas.height) {
+      if (width > limit || height > limit) return null;
+      const canvas3 = document.createElement("canvas");
+      canvas3.width = Math.max(512, width);
+      canvas3.height = Math.max(512, height);
+      page = {
+        canvas: canvas3,
+        ctx: canvas3.getContext("2d"),
+        x: 0,
+        y: 0,
+        row: 0,
+        keys: []
+      };
+      this.pages.push(page);
+    }
+    return page;
+  }
+  shape(renderer, node, scale, half, phase = 0) {
+    var _a, _b;
+    if (!this.measure) {
+      this.measure = document.createElement("canvas").getContext("2d");
+      (_a = document.fonts) == null ? void 0 : _a.addEventListener("loadingdone", this.invalidate);
+      (_b = document.fonts) == null ? void 0 : _b.addEventListener("loadingerror", this.invalidate);
+    }
+    const font = [
+      node.style,
+      node.weight,
+      node.size + "px/" + node.leading + "px",
+      node.family
+    ].join(" ");
+    const align = Renderer.Utils.alignments[node.alignment] || node.alignment;
+    const baseline = Renderer.Utils.baselines[node.baseline] || node.baseline;
+    const direction = node.direction;
+    const resolution = Math.max(1, Math.ceil(scale - 1e-6));
+    const dashes = node.dashes;
+    const key = JSON.stringify([
+      node.value,
+      phase,
+      font,
+      align,
+      baseline,
+      direction,
+      resolution,
+      node.decoration,
+      half,
+      dashes,
+      dashes.offset
+    ]);
+    let run = this.runs.get(key);
+    if (!run) {
+      const style = {
+        font,
+        textAlign: align,
+        textBaseline: baseline,
+        direction
+      };
+      const ctx = this.measure;
+      Object.assign(ctx, style);
+      const metrics = ctx.measureText(node.value);
+      const pad = 2 + Math.ceil(half * 2 * resolution);
+      const decorated = /^(underline|strikethrough)$/.test(node.decoration);
+      const underline = node.decoration === "underline";
+      const decorationWidth = Math.max(Math.floor(node.size / 15), 1);
+      const end = align === "end" && direction !== "rtl" || align === "start" && direction === "rtl" || align === "right";
+      const x = end ? -metrics.width : align === "center" ? -metrics.width / 2 : 0;
+      const y = (underline ? metrics.actualBoundingBoxDescent : 0) + (baseline === "top" ? 1 : baseline === "bottom" ? -1 : 0) * node.size * (underline ? 1 : 0.5);
+      const left = Math.floor(
+        Math.min(-metrics.actualBoundingBoxLeft, decorated ? x : 0) * resolution
+      ) - pad;
+      const top = Math.floor(
+        Math.min(
+          -metrics.actualBoundingBoxAscent,
+          decorated ? y - decorationWidth : 0
+        ) * resolution
+      ) - pad;
+      const width = Math.ceil(
+        Math.max(
+          metrics.actualBoundingBoxRight,
+          decorated ? x + metrics.width : 0
+        ) * resolution
+      ) + pad - left;
+      const height = Math.ceil(
+        Math.max(
+          metrics.actualBoundingBoxDescent,
+          decorated ? y + decorationWidth : 0
+        ) * resolution
+      ) + pad - top;
+      const extent = half ? width * 2 : width;
+      const page = this.allocate(
+        extent,
+        height,
+        renderer._device.limits.maxTextureDimension2D
+      );
+      if (!page) return null;
+      run = {
+        page,
+        x: page.x,
+        y: page.y,
+        width,
+        height,
+        left: (left - phase) / resolution,
+        top: top / resolution,
+        right: (left + width - phase) / resolution,
+        bottom: (top + height) / resolution,
+        stroke: half ? width : 0,
+        resolution
+      };
+      const c = page.ctx;
+      c.save();
+      c.beginPath();
+      c.rect(page.x, page.y, extent, height);
+      c.clip();
+      c.setTransform(
+        resolution,
+        0,
+        0,
+        resolution,
+        page.x - left + phase,
+        page.y - top
+      );
+      Object.assign(c, style);
+      c.fillStyle = c.strokeStyle = "#000";
+      c.setLineDash(dashes);
+      c.lineDashOffset = dashes.offset || 0;
+      c.fillText(node.value, 0, 0);
+      if (decorated) {
+        c.lineWidth = decorationWidth;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + metrics.width, y);
+        c.stroke();
+      }
+      if (half) {
+        c.lineWidth = half * 2;
+        c.strokeText(node.value, width / resolution, 0);
+      }
+      c.restore();
+      const rect = page.dirty || { x: page.x, y: page.y, right: 0, bottom: 0 };
+      rect.x = Math.min(rect.x, page.x);
+      rect.right = Math.max(rect.right, page.x + extent);
+      rect.bottom = Math.max(rect.bottom, page.y + height);
+      page.dirty = rect;
+      page.x += extent;
+      page.row = Math.max(page.row, height);
+      page.keys.push(key);
+      this.runs.set(key, run);
+    }
+    run.page.frame = renderer._frame;
+    return run;
+  }
+  collect(renderer, node, cache3, scale, half) {
+    const m = cache3.world;
+    cache3.hinted = m[1] === 0 && m[3] === 0 && m[0] === m[4] && m[0] > 0 && Number.isInteger(scale);
+    const origin = Math.round(m[2] * renderer.ratio * 4) / 4;
+    const phase = cache3.hinted ? origin - Math.floor(origin) : 0;
+    const run = this.shape(renderer, node, scale, half, phase);
+    if (!run) return null;
+    const page = run.page;
+    const canvas3 = page.canvas;
+    const entry = renderer._images.useSource(
+      canvas3,
+      canvas3.width,
+      canvas3.height,
+      false,
+      renderer._frame
+    );
+    if (page.dirty) {
+      entry.dirty = renderer._images.changed = true;
+      entry.region = page.dirty;
+    }
+    cache3.run = run;
+    return entry;
+  }
+  uploaded(images) {
+    for (const page of this.pages) {
+      if (images.entries.has(page.canvas)) page.dirty = null;
+      else
+        page.dirty = {
+          x: 0,
+          y: 0,
+          right: page.canvas.width,
+          bottom: page.y + page.row
+        };
+    }
+  }
+};
+
+// src/renderers/webgpu/images.js
+var imageShader = `
+${clipShader}
+struct ImageInstance {
+  rowX: vec4f, rowY: vec4f, bounds: vec4f, mapping: vec4f, limits: vec4f, padding: vec4f, style: vec4f,
+}
+@group(0) @binding(0) var<storage, read> items: array<ImageInstance>;
+@group(0) @binding(1) var imageSampler: sampler;
+@group(1) @binding(0) var pixels: texture_2d<f32>;
+
+struct Varyings {
+  @builtin(position) position: vec4f, @location(0) local: vec2f,
+  @location(1) @interpolate(flat) id: u32,
+}
+@vertex fn vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) id: u32) -> Varyings {
+  let corners = array<vec2f,6>(vec2f(0,0), vec2f(1,0), vec2f(0,1), vec2f(0,1), vec2f(1,0), vec2f(1,1));
+  let s = items[id];
+  let p = mix(s.bounds.xy-s.padding.xy, s.bounds.zw+s.padding.xy, corners[v]);
+  return Varyings(vec4f(dot(vec3f(p,1),s.rowX.xyz),dot(vec3f(p,1),s.rowY.xyz),0,1),p,id);
+}
+@fragment fn fragment(in: Varyings) -> @location(0) vec4f {
+  let s = items[in.id];
+  let footprint = max(fwidth(in.local),vec2f(0.000001));
+  let lo = clamp((in.local-s.bounds.xy)/footprint+0.5,vec2f(0),vec2f(1));
+  let hi = clamp((s.bounds.zw-in.local)/footprint+0.5,vec2f(0),vec2f(1));
+  let cover = max(lo+hi-1,vec2f(0));
+  let sourceUV = in.local*s.mapping.xy+s.mapping.zw;
+  let uv = clamp(sourceUV, s.limits.xy, s.limits.zw);
+  // Canvas patterns interpolate transparent black outside a non-repeating
+  // source. Its filter coverage is independent of antialiasing the path.
+  let edge = min(sourceUV,1.0-sourceUV)*vec2f(textureDimensions(pixels));
+  let nearest = select(vec2f(0),vec2f(1),edge >= vec2f(0));
+  let weight = select(nearest,clamp(edge+0.5,vec2f(0),vec2f(1)),s.padding.z != 0);
+  let border = select(vec2f(1),weight,s.limits.xy >= vec2f(0));
+  return textureSampleLevel(pixels,imageSampler,uv,0) * (s.rowY.w*cover.x*cover.y*border.x*border.y) * clipCoverage(in.position.xy,s.style.z);
+}`;
+function isImageQuad(node) {
+  if (!(node instanceof Rectangle) || !(node._fill instanceof Texture) || !node._renderer.closed || node.dashes.length || !/^(none|transparent)$/i.test(node._stroke))
+    return false;
+  const v = node._renderer.vertices;
+  if (v.length !== 4 && v.length !== 5) return false;
+  return v[0].command === "M" && v[1].command === "L" && v[2].command === "L" && v[3].command === "L" && v[0].x === v[3].x && v[1].x === v[2].x && v[0].y === v[1].y && v[2].y === v[3].y && (v.length === 4 || v[4].command === "L" && v[4].x === v[0].x && v[4].y === v[0].y);
+}
+function updateImageSource(paint) {
+  if (!(paint instanceof Texture) || !(paint._flagSrc || paint._flagImage))
+    return;
+  paint._update();
+  paint._flagSrc = paint._flagImage = false;
+}
+var ImageTextures = class {
+  constructor() {
+    this.entries = /* @__PURE__ */ new Map();
+    this.runs = [];
+    this.values = new Float32Array(instanceStride);
+  }
+  begin() {
+    this.runs.length = 0;
+    this.nextRun = 0;
+    this.bytes = 0;
+    this.changed = false;
+  }
+  source(renderer, paint) {
+    var _a;
+    updateImageSource(paint);
+    const source = paint.image;
+    const type = (_a = source == null ? void 0 : source.tagName) == null ? void 0 : _a.toLowerCase();
+    const video = type === "video";
+    const live = type === "canvas" || video;
+    if (!paint.loaded || video && source.readyState < 2 || !live && (type !== "img" || !source.complete))
+      return null;
+    const width = video ? source.videoWidth : live ? source.width : source.naturalWidth;
+    const height = video ? source.videoHeight : live ? source.height : source.naturalHeight;
+    const limit = renderer._device.limits.maxTextureDimension2D;
+    if (!width || !height || width > limit || height > limit) return null;
+    return this.useSource(source, width, height, live, renderer._frame);
+  }
+  collect(renderer, node, cache3, fresh, alpha) {
+    const paint = node._fill;
+    const entry = this.source(renderer, paint);
+    if (!entry || (renderer._count + 1) * instanceStride * 4 > renderer._storageLimit)
+      return false;
+    const { source, width, height } = entry;
+    const scale = paint.scale;
+    const sx = typeof scale === "number" ? scale : scale.x;
+    const sy = typeof scale === "number" ? scale : scale.y;
+    if (!sx || !sy) return false;
+    const v = node._renderer.vertices;
+    const left = Math.min(v[0].x, v[2].x), top = Math.min(v[0].y, v[2].y);
+    const right = Math.max(v[0].x, v[2].x), bottom = Math.max(v[0].y, v[2].y);
+    const ox = (source.width / 2 - paint.offset.x) / width;
+    const oy = (source.height / 2 - paint.offset.y) / height;
+    const repeatX = paint.repeat === "repeat" || paint.repeat === "repeat-x";
+    const repeatY = paint.repeat === "repeat" || paint.repeat === "repeat-y";
+    const w = width * sx, h = height * sy;
+    if (!(right > left && bottom > top)) return false;
+    const slot = renderer._count++, offset = slot * instanceStride;
+    const m = cache3.world, data = this.values, ax = 2 / renderer.width, ay = -2 / renderer.height;
+    const det = Math.abs(m[0] * m[4] - m[1] * m[3]) * renderer.ratio;
+    data[0] = m[0] * ax;
+    data[1] = m[1] * ax;
+    data[2] = m[2] * ax - 1;
+    data[4] = m[3] * ay;
+    data[5] = m[4] * ay;
+    data[6] = m[5] * ay + 1;
+    data[7] = alpha * node._fillOpacity;
+    data[26] = cache3.mask;
+    data[8] = left;
+    data[9] = top;
+    data[10] = right;
+    data[11] = bottom;
+    data[12] = 1 / w;
+    data[13] = 1 / h;
+    data[14] = ox;
+    data[15] = oy;
+    data[16] = repeatX ? -1e20 : 0.5 / width;
+    data[17] = repeatY ? -1e20 : 0.5 / height;
+    data[18] = repeatX ? 1e20 : 1 - 0.5 / width;
+    data[19] = repeatY ? 1e20 : 1 - 0.5 / height;
+    data[20] = det ? (Math.abs(m[4]) + Math.abs(m[1])) / det : 0;
+    data[21] = det ? (Math.abs(m[0]) + Math.abs(m[3])) / det : 0;
+    data[22] = renderer.smoothing ? 1 : 0;
+    const instances = renderer._instances;
+    instances.reserve(offset + instanceStride);
+    for (let i = 0; i < instanceStride; i++) {
+      if (instances.data[offset + i] !== data[i]) {
+        instances.data.set(data, offset);
+        instances.dirty(offset, offset + instanceStride);
+        break;
+      }
+    }
+    if (fresh || cache3.slot !== slot || cache3.image !== entry || entry.dirty)
+      this.changed = true;
+    cache3.image = entry;
+    cache3.slot = slot;
+    const last = this.runs[this.runs.length - 1];
+    if (last && last.end === slot && last.entry === entry) last.end++;
+    else this.runs.push({ start: slot, end: slot + 1, entry });
+    return true;
+  }
+  // Adjacent textured paths can share one binding without reordering the
+  // scene. The same page may contain many independently shaped text runs.
+  patternRun(renderer, cache3, first, atlas) {
+    const fill = cache3.fillImage, stroke = cache3.strokeImage;
+    if (first === renderer._count) return;
+    if (cache3.lastFill !== fill || cache3.lastStroke !== stroke || cache3.atlas !== atlas || (fill || stroke || atlas) && first !== cache3.textureSlot)
+      this.changed = true;
+    cache3.textureSlot = first;
+    cache3.lastFill = fill;
+    cache3.lastStroke = stroke;
+    cache3.atlas = atlas;
+    if (!fill && !stroke && !atlas) return;
+    const last = this.runs[this.runs.length - 1];
+    if (last && !last.entry && last.end === first && last.fill === fill && last.stroke === stroke && last.atlas === atlas)
+      last.end = renderer._count;
+    else
+      this.runs.push({
+        start: first,
+        end: renderer._count,
+        fill,
+        stroke,
+        atlas,
+        cache: cache3
+      });
+  }
+  // Key by decoded source: different Texture wrappers can have independent
+  // offsets, scales and frame indices while referring to the same pixels.
+  useSource(source, width, height, canvas3, frame) {
+    let entry = this.entries.get(source);
+    if (!entry) {
+      entry = { source, dirty: true };
+      entry.invalidate = () => {
+        entry.dirty = true;
+      };
+      if (!canvas3) source.addEventListener("load", entry.invalidate);
+      this.entries.set(source, entry);
+    }
+    const url = canvas3 ? "" : source.currentSrc || source.src;
+    if (entry.width !== width || entry.height !== height || entry.url !== url || canvas3)
+      entry.dirty = true;
+    if (entry.frame !== frame) this.bytes += width * height * 4;
+    if (entry.dirty) this.changed = true;
+    entry.width = width;
+    entry.height = height;
+    entry.url = url;
+    entry.frame = frame;
+    return entry;
+  }
+  prune(frame) {
+    var _a;
+    for (const [source, entry] of this.entries) {
+      if (entry.frame === frame) continue;
+      source.removeEventListener("load", entry.invalidate);
+      (_a = entry.texture) == null ? void 0 : _a.destroy();
+      entry.view = entry.texture = entry.binding = null;
+      this.entries.delete(source);
+    }
+  }
+  upload(device, pipeline, textured, instances, masks, smoothing, stats) {
+    var _a;
+    if (!this.runs.length) return;
+    if (this.buffer !== instances || this.masks !== masks || this.smoothing !== smoothing) {
+      this.masks = masks;
+      this.buffer = instances;
+      this.smoothing = smoothing;
+      const filter = smoothing ? "linear" : "nearest";
+      this.sampler = device.createSampler({
+        magFilter: filter,
+        minFilter: filter,
+        addressModeU: "repeat",
+        addressModeV: "repeat"
+      });
+      this.binding = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: instances } },
+          { binding: 1, resource: this.sampler },
+          { binding: 4, resource: { buffer: masks } }
+        ]
+      });
+    }
+    for (const entry of this.entries.values()) {
+      if (!entry.dirty) continue;
+      const { width, height, source } = entry;
+      if (!entry.texture || entry.texture.width !== width || entry.texture.height !== height) {
+        (_a = entry.texture) == null ? void 0 : _a.destroy();
+        entry.texture = device.createTexture({
+          size: [width, height],
+          format: "rgba8unorm",
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT
+        });
+        entry.view = entry.texture.createView();
+        entry.binding = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(1),
+          entries: [{ binding: 0, resource: entry.view }]
+        });
+      }
+      const region = entry.region;
+      const origin = region ? [region.x, region.y] : [0, 0];
+      const size = region ? [region.right - region.x, region.bottom - region.y] : [width, height];
+      let pixels = source;
+      if (source.tagName === "IMG" && this.entries.size > 1) {
+        pixels = document.createElement("canvas");
+        pixels.width = width;
+        pixels.height = height;
+        pixels.getContext("2d").drawImage(source, 0, 0, width, height);
+      }
+      device.queue.copyExternalImageToTexture(
+        { source: pixels, origin },
+        { texture: entry.texture, origin, premultipliedAlpha: true },
+        size
+      );
+      stats.textureUploads++;
+      stats.textureBytes += size[0] * size[1] * 4;
+      entry.region = null;
+      entry.dirty = false;
+    }
+    for (const run of this.runs) {
+      if (run.entry) continue;
+      const { fill, stroke, atlas, cache: cache3 } = run;
+      const fallback = (fill || stroke || atlas).view;
+      const views = [
+        this.sampler,
+        (fill == null ? void 0 : fill.view) || fallback,
+        (stroke == null ? void 0 : stroke.view) || fallback,
+        (atlas == null ? void 0 : atlas.view) || fallback
+      ];
+      if (!cache3.views || views.some((v, i) => v !== cache3.views[i])) {
+        cache3.views = views;
+        cache3.binding = device.createBindGroup({
+          layout: textured.getBindGroupLayout(1),
+          entries: views.map((resource, binding) => ({ binding, resource }))
+        });
+      }
+      run.binding = cache3.binding;
+    }
+  }
+  dispose() {
+    this.prune(-1);
+    this.begin();
+    this.binding = this.buffer = this.masks = this.sampler = null;
+  }
+};
+
+// src/renderers/webgpu/gradients.js
+var headerSize = 8;
+var stopSize = 5;
+function writeRecord(buffer, start, values) {
+  for (let i = 0; i < values.length; i++) {
+    if (buffer.data[start + i] !== values[i]) {
+      buffer.data.set(values, start);
+      buffer.dirty(start, start + values.length);
+      return;
+    }
+  }
+}
+var GradientPaints = class {
+  constructor() {
+    this.headers = new StorageBuffer();
+    this.stops = new StorageBuffer();
+    this.shared = /* @__PURE__ */ new WeakMap();
+    this.references = [];
+    this.patterns = [];
+    this.frame = 0;
+    this.header = new Float32Array(headerSize);
+    this.stop = new Float32Array(stopSize);
+    this.begin();
+  }
+  begin() {
+    this.frame++;
+    this.headerFloats = this.stopFloats = 0;
+  }
+  collect(renderer, paint, node, cache3) {
+    const radial = paint instanceof RadialGradient;
+    if (!radial && !(paint instanceof LinearGradient)) return null;
+    const box = /objectBoundingBox/i.test(paint.units);
+    let shared = this.shared.get(paint);
+    if (!shared) {
+      shared = {};
+      this.shared.set(paint, shared);
+    }
+    if (shared.frame !== this.frame || paint._flagStops || paint._flagEndPoints || paint._flagFocal || paint._flagRadius || paint._flagCenter || paint._flagSpread || paint._flagUnits) {
+      paint._update();
+      shared.first = this.stopFloats / stopSize;
+      if (!this.collectStops(renderer, paint.stops)) return null;
+      if (paint._flagStops || paint._flagEndPoints || paint._flagCenter || paint._flagRadius || paint._flagFocal || paint._flagUnits)
+        paint._renderer.effect = null;
+      paint.flagReset();
+      shared.count = paint.stops.length;
+      shared.color = null;
+      shared.frame = this.frame;
+    }
+    if (!box && shared.color) return shared.color;
+    if ((this.headerFloats + headerSize) * 4 > renderer._storageLimit)
+      return null;
+    const a = radial ? paint.center : paint.left;
+    const b = radial ? paint.focal : paint.right;
+    let x = a.x, y = a.y, dx = b.x - x, dy = b.y - y;
+    let radius = radial ? paint.radius : -1;
+    if (radial && radius < 0) return null;
+    if (box) {
+      if (cache3.boundsFrame !== renderer._frame) {
+        if (cache3.boundsFrame !== renderer._frame - 1 || node._flagVertices || node._flagMatrix || node._matrix.manual || node._flagLinewidth || node._flagStroke || node._flagValue || node._flagSize || node._flagFamily || node._flagWeight || node._flagStyle || node._flagLeading)
+          cache3.paintBounds = node.getBoundingClientRect(true);
+        cache3.boundsFrame = renderer._frame;
+      }
+      const rect = cache3.paintBounds;
+      const w = rect.width * (radial ? 0.5 : 1);
+      const h = rect.height * (radial ? 0.5 : 1);
+      x = (x - 0.5) * w;
+      y = (y - 0.5) * h;
+      dx *= w;
+      dy *= h;
+      if (radial) radius *= Math.min(rect.width, rect.height);
+    }
+    const start = this.headerFloats;
+    this.headerFloats += headerSize;
+    this.headers.reserve(this.headerFloats);
+    const header = this.header;
+    header[0] = x;
+    header[1] = y;
+    header[2] = dx;
+    header[3] = dy;
+    header[4] = radius;
+    header[5] = shared.first;
+    header[6] = shared.count;
+    header[7] = paint.spread === "repeat" ? 1 : paint.spread === "reflect" ? 2 : 0;
+    writeRecord(this.headers, start, header);
+    const slot = start / headerSize;
+    const color = this.references[slot] || (this.references[slot] = [slot, 0, 0, -1]);
+    if (!box) shared.color = color;
+    return color;
+  }
+  pattern(renderer, paint, entry) {
+    const start = this.headerFloats;
+    if ((start + headerSize) * 4 > renderer._storageLimit) return null;
+    this.headerFloats += headerSize;
+    this.headers.reserve(this.headerFloats);
+    const { width, height, source } = entry;
+    const scale = paint.scale;
+    const sx = typeof scale === "number" ? scale : scale.x;
+    const sy = typeof scale === "number" ? scale : scale.y;
+    const header = this.header;
+    header[0] = 1 / (width * sx);
+    header[1] = 1 / (height * sy);
+    header[2] = (source.width / 2 - paint.offset.x) / width;
+    header[3] = (source.height / 2 - paint.offset.y) / height;
+    header[4] = +(paint.repeat === "repeat" || paint.repeat === "repeat-x");
+    header[5] = +(paint.repeat === "repeat" || paint.repeat === "repeat-y");
+    header[6] = +renderer.smoothing;
+    header[7] = 0;
+    writeRecord(this.headers, start, header);
+    const index = start / headerSize;
+    return this.patterns[index] || (this.patterns[index] = [index, 0, 0, -2]);
+  }
+  collectStops(renderer, list) {
+    if (!list || (this.stopFloats + list.length * stopSize) * 4 > renderer._storageLimit)
+      return false;
+    let stops = list;
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].offset < list[i - 1].offset) {
+        stops = Array.from(list).sort((a, b) => a.offset - b.offset);
+        break;
+      }
+    }
+    this.stops.reserve(this.stopFloats + list.length * stopSize);
+    let index = this.stopFloats;
+    for (const stop of stops) {
+      const offset = stop.offset;
+      const color = renderer._paint(stop.color);
+      if (!(offset >= 0 && offset <= 1) || !color) return false;
+      this.stop[0] = offset;
+      this.stop.set(color, 1);
+      writeRecord(this.stops, index, this.stop);
+      index += stopSize;
+    }
+    this.stopFloats = index;
+    return true;
+  }
+  dispose() {
+    this.begin();
+    this.patterns.length = this.references.length = 0;
+    this.headers.dispose();
+    this.stops.dispose();
+  }
+};
+var gradientShader = `
+@group(0) @binding(2) var<storage, read> gradients: array<vec4f>;
+struct Stop { offset: f32, r: f32, g: f32, b: f32, a: f32 }
+@group(0) @binding(3) var<storage, read> stops: array<Stop>;
+
+fn stopColor(s: Stop) -> vec4f { return vec4f(s.r, s.g, s.b, s.a); }
+
+// Find the last nonnegative solution of |p - t*delta| = t*radius.
+// A negative result lies outside both the cone and its padded ends.
+fn radialParameter(p: vec2f, delta: vec2f, radius: f32) -> f32 {
+  let a = dot(delta,delta) - radius*radius;
+  let b = dot(p,delta);
+  let c = dot(p,p);
+  if (radius == 0) { return -1; }
+  if (a == 0) {
+    if (c == 0) { return 1; }
+    if (b <= 0) { return -1; }
+    return c / (2*b);
+  }
+  let discriminant = b*b - a*c;
+  if (discriminant < 0 || (a > 0 && b < 0)) { return -1; }
+  let root = sqrt(discriminant);
+  if (a > 0) { return (b+root)/a; }
+  // Rationalize the small numerator to avoid cancellation near a tangent.
+  if (b > 0) { return c/(b+root); }
+  return (b-root)/a;
+}
+
+fn samplePaint(paint: vec4f, local: vec2f) -> vec4f {
+  if (paint.a >= 0) { return paint; }
+  let index = u32(paint.x)*2;
+  let axis = gradients[index];
+  let info = gradients[index+1];
+  let p = local - axis.xy;
+  let count = u32(info.z);
+  if (count == 0) { return vec4f(0); }
+  var t: f32;
+  if (info.x < 0) {
+    let length2 = dot(axis.zw,axis.zw);
+    if (length2 == 0) { return vec4f(0); }
+    t = dot(p,axis.zw)/length2;
+  } else {
+    t = radialParameter(p,axis.zw,info.x);
+    if (t < 0) { return vec4f(0); }
+  }
+  if (info.w == 1) { t = fract(t); }
+  if (info.w == 2) { t = 1-abs(2*fract(0.5*t)-1); }
+  let first = u32(info.y);
+  // Upper bound selects the last inserted color at a coincident stop.
+  var lo = 0u;
+  var hi = count;
+  while (lo < hi) {
+    let mid = (lo+hi)/2;
+    if (t < stops[first+mid].offset) { hi = mid; } else { lo = mid+1; }
+  }
+  if (lo == 0) { return stopColor(stops[first]); }
+  let left = stops[first+lo-1];
+  if (lo == count) { return stopColor(left); }
+  let right = stops[first+lo];
+  return mix(stopColor(left),stopColor(right),(t-left.offset)/(right.offset-left.offset));
+}
+`;
+
+// src/renderers/webgpu/shader.js
+function pathShader(textured) {
+  return `
+// span.z selects the geometry. Positive values describe two stroke rings,
+// zero a contour, -1/-2 convex planes, -3 edge pairs, -4 a disc, -5 a
+// shaped run and -6 a cell of overlapping discs.
+struct Shape {
+  rowX: vec4f,
+  rowY: vec4f,
+  bounds: vec4f,
+  fill: vec4f,
+  stroke: vec4f,
+  span: vec4f,
+  style: vec4f,
+}
+@group(0) @binding(0) var<storage, read> shapes: array<Shape>;
+@group(0) @binding(1) var<storage, read> points: array<vec2f>;
+
+${gradientShader}
+${clipShader}
+${textured ? textureShader : ""}
+struct Interpolants {
+  @builtin(position) position: vec4f,
+  @location(0) local: vec2f,
+  @location(1) @interpolate(flat) id: u32,
+}
+@vertex fn vertex(@builtin(vertex_index) v: u32, @builtin(instance_index) id: u32) -> Interpolants {
+  let s = shapes[id];
+  let corners = array<vec2f, 6>(vec2f(0,0), vec2f(1,0), vec2f(0,1),
+                                 vec2f(0,1), vec2f(1,0), vec2f(1,1));
+  let p = mix(s.bounds.xy, s.bounds.zw, corners[v]);
+  let local = vec3f(p, 1);
+  return Interpolants(vec4f(dot(local,s.rowX.xyz),dot(local,s.rowY.xyz),0,1),p,id);
+}
+
+// Nonzero winding and distance to the nearest segment also cover concave stars.
+// In local coordinates the union of segment capsules is a round-joined stroke.
+fn contour(p: vec2f, first: u32, count: u32) -> f32 {
+  var a = points[first + count - 1];
+  var distance2 = 1e30;
+  var winding = 0i;
+  for (var i = 0u; i < count; i++) {
+    let b = points[first+i];
+    let edge = b-a;
+    let offset = p-a;
+    let t = clamp(dot(offset,edge) / max(dot(edge,edge),1e-20),0,1);
+    let delta = offset-edge*t;
+    distance2 = min(distance2,dot(delta,delta));
+    let side = edge.x*offset.y - edge.y*offset.x;
+    if (a.y <= p.y && b.y > p.y && side > 0) { winding++; }
+    if (a.y > p.y && b.y <= p.y && side < 0) { winding--; }
+    a = b;
+  }
+  return select(1.0,-1.0,winding != 0)*sqrt(distance2);
+}
+fn planes(p: vec2f, first: u32, count: u32, sign: f32) -> f32 {
+  var a = points[first+count-1];
+  var d = -1e30;
+  for (var i=0u; i<count; i++) {
+    let b = points[first+i];
+    let e = b-a;
+    d = max(d,sign*dot(p-a,vec2f(e.y,-e.x))*inverseSqrt(max(dot(e,e),1e-20)));
+    a = b;
+  }
+  return d;
+}
+// Integrate a locally straight edge over a square pixel. A diagonal edge
+// has a triangular coverage tail; a linear fwidth ramp over-softens it.
+fn coverage(d: f32, gradient: vec2f) -> f32 {
+  let major = max(max(gradient.x,gradient.y),1e-6);
+  let minor = min(gradient.x,gradient.y);
+  let edge = max(0.5*(major+minor)-abs(d),0);
+  let tail = edge*edge / max(2*major*minor,1e-12);
+  let fraction = select(tail,clamp(0.5-abs(d)/major,0,0.5),abs(d) <= 0.5*(major-minor));
+  return select(fraction,1-fraction,d<0);
+}
+// Four rotated subpixel positions like 4x MSAA. Evaluate the whole
+// winding number per sample so overlaps, holes and stroke joins do not
+// leave interior seams. Each lane corresponds to one sample.
+const sampleX = vec4f(-0.125,0.375,-0.375,0.125);
+const sampleY = vec4f(-0.375,-0.125,0.125,0.375);
+fn edgeSamples(p: vec2f, dx: vec2f, dy: vec2f, first: u32, count: u32) -> vec4f {
+  let x = p.x + dx.x*sampleX + dy.x*sampleY;
+  let y = p.y + dx.y*sampleX + dy.y*sampleY;
+  let reach = 0.375*(abs(dx.y)+abs(dy.y));
+  var winding = vec4i(0);
+  for (var i=first; i<first+count; i+=2) {
+    let a = points[i];
+    let b = points[i+1];
+    if (p.y+reach < min(a.y,b.y) || p.y-reach >= max(a.y,b.y)) { continue; }
+    let d = b-a;
+    let side = (y-a.y)*d.x - (x-a.x)*d.y;
+    let hit = (y >= vec4f(min(a.y,b.y))) & (y < vec4f(max(a.y,b.y))) & (side*sign(d.y) > vec4f(0));
+    winding += select(vec4i(0),vec4i(i32(sign(d.y))),hit);
+  }
+  return select(vec4f(0),vec4f(1),winding != vec4i(0));
+}
+
+@fragment fn fragment(in: Interpolants) -> @location(0) vec4f {
+  let s = shapes[in.id];
+  let first = u32(s.span.x);
+  let count = u32(s.span.y);
+  let dx = dpdx(in.local);
+  let dy = dpdy(in.local);
+  var d = 0.0;
+  if (s.span.z == -1 || s.span.z == -2) {
+    d = planes(in.local,first,count,select(-1.0,1.0,s.span.z == -1));
+  } else if (s.span.z >= 0) {
+    d = contour(in.local,first,count);
+  }
+  var od = d-s.rowX.w;
+  var id = d+s.rowX.w;
+  if (s.span.z > 0) {
+    let outerCount = u32(s.span.z);
+    od = contour(in.local,first+count,outerCount);
+    id = contour(in.local,first+count+outerCount,u32(s.span.w));
+  }
+  let gradient = abs(vec2f(dpdx(d),dpdy(d)));
+  var fill = coverage(d,gradient);
+  let inner = coverage(id,abs(vec2f(dpdx(id),dpdy(id))));
+  let outer = coverage(od,abs(vec2f(dpdx(od),dpdy(od))));
+  var stroke = max(0.0,outer-inner);
+  var overlap = max(0.0,fill-inner);
+  if (s.span.z == -3) {
+    let f = edgeSamples(in.local,dx,dy,first,count);
+    let k = edgeSamples(in.local,dx,dy,first+count,u32(s.span.w));
+    fill = dot(f,vec4f(0.25));
+    stroke = dot(k,vec4f(0.25));
+    overlap = dot(f,k)*0.25;
+  } else if (s.span.z == -4) {
+    let p = in.local-s.span.xy;
+    let x = p.x + dx.x*sampleX + dy.x*sampleY;
+    let y = p.y + dx.y*sampleX + dy.y*sampleY;
+    fill = dot(select(vec4f(0),vec4f(1),x*x+y*y < vec4f(s.span.w*s.span.w)),vec4f(0.25));
+  } else if (s.span.z == -6) {
+    let x = in.local.x + dx.x*sampleX + dy.x*sampleY;
+    let y = in.local.y + dx.y*sampleX + dy.y*sampleY;
+    var f = vec4f(0);
+    var k = vec4f(0);
+    let radius = s.span.w;
+    for (var i=first; i<first+count; i++) {
+      let cx = x-points[i].x;
+      let cy = y-points[i].y;
+      let dist = sqrt(cx*cx+cy*cy);
+      f = max(f,select(vec4f(0),vec4f(1),dist < vec4f(radius)));
+      k = max(k,select(vec4f(0),vec4f(1),abs(dist-radius) < vec4f(s.rowX.w)));
+    }
+    fill = dot(f,vec4f(0.25));
+    stroke = dot(k,vec4f(0.25));
+    overlap = dot(f,k)*0.25;
+  }
+  var fillPaint: vec4f;
+  var strokePaint: vec4f;
+  ${textured ? texturedPaint : `
+  fillPaint = samplePaint(s.fill,in.local);
+  strokePaint = samplePaint(s.stroke,in.local);`}
+  let strokeAlpha = strokePaint.a*s.rowY.w*s.style.y;
+  let f = fillPaint.a*s.rowY.w*s.style.x*max(0.0,fill-strokeAlpha*overlap);
+  let k = strokeAlpha*stroke;
+  return vec4f(fillPaint.rgb*f + strokePaint.rgb*k, f+k) * clipCoverage(in.position.xy,s.style.z);
+}
+`;
+}
+var textureShader = `
+@group(1) @binding(0) var patternSampler: sampler;
+@group(1) @binding(1) var fillImage: texture_2d<f32>;
+@group(1) @binding(2) var strokeImage: texture_2d<f32>;
+@group(1) @binding(3) var textAtlas: texture_2d<f32>;
+
+fn imagePaint(color: vec4f, p: vec2f, image: texture_2d<f32>) -> vec4f {
+  if (color.a != -2) { return samplePaint(color,p); }
+  let mapping = gradients[u32(color.x)*2];
+  let options = gradients[u32(color.x)*2+1];
+  let size = vec2f(textureDimensions(image));
+  let uv = p*mapping.xy + mapping.zw;
+  let edge = min(uv,1-uv)*size;
+  let weight = select(select(vec2f(0),vec2f(1),edge >= vec2f(0)),
+                      clamp(edge+0.5,vec2f(0),vec2f(1)),options.z > 0);
+  let border = select(weight,vec2f(1),options.xy > vec2f(0));
+  let limit = 0.5/size;
+  let coord = select(clamp(uv,limit,1-limit),uv,options.xy > vec2f(0));
+  let pixel = textureSampleLevel(image,patternSampler,coord,0);
+  return vec4f(pixel.rgb/max(pixel.a,1e-6),pixel.a*border.x*border.y);
+}
+`;
+var texturedPaint = `
+  fillPaint = imagePaint(s.fill,in.local,fillImage);
+  strokePaint = imagePaint(s.stroke,in.local,strokeImage);
+  if (s.span.z == -5) {
+    let size = vec2f(textureDimensions(textAtlas));
+    let p = (in.local-s.bounds.xy)*s.style.w+s.span.xy;
+    let glyph = textureSampleLevel(textAtlas,patternSampler,p/size,0);
+    fill = glyph.a;
+    // Monochrome masks are black. Preserve color glyphs such as emoji.
+    if (any(glyph.rgb > vec3f(0))) {
+      fillPaint = vec4f(glyph.rgb/max(fill,1e-6),fillPaint.a);
+    }
+    stroke = 0.0;
+    if (s.span.w > 0) {
+      stroke = textureSampleLevel(textAtlas,patternSampler,(p+vec2f(s.span.w,0))/size,0).a;
+    }
+    overlap = fill*stroke;
+  }
+`;
+
+// src/renderers/webgpu.js
+var identity = [1, 0, 0, 0, 1, 0];
+var clear = [0, 0, 0, 0];
+function parsePaint(ctx, value) {
+  if (typeof value !== "string") return null;
+  if (Renderer.Utils.isHidden.test(value)) return clear;
+  ctx.fillStyle = "#010203";
+  ctx.fillStyle = value;
+  const color = ctx.fillStyle;
+  if (color === "#010203") {
+    ctx.fillStyle = "#040506";
+    ctx.fillStyle = value;
+    if (ctx.fillStyle !== color) return null;
+  }
+  if (/^#[0-9a-f]{6}$/i.test(color)) {
+    const rgb = parseInt(color.slice(1), 16);
+    return [(rgb >> 16) / 255, (rgb >> 8 & 255) / 255, (rgb & 255) / 255, 1];
+  }
+  const rgba = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(color);
+  if (rgba)
+    return [rgba[1] / 255, rgba[2] / 255, rgba[3] / 255, Number(rgba[4])];
+  ctx.clearRect(0, 0, 1, 1);
+  ctx.fillRect(0, 0, 1, 1);
+  return Array.from(
+    ctx.getImageData(0, 0, 1, 1).data,
+    (channel) => channel / 255
+  );
+}
+var Renderer3 = class extends Events {
+  constructor(params = {}) {
+    super();
+    this.domElement = params.domElement || document.createElement("canvas");
+    this.scene = new Group();
+    this.scene.parent = this;
+    this.overdraw = !!params.overdraw;
+    this.smoothing = params.smoothing !== false;
+    this.stats = {
+      mode: "pending",
+      reason: "",
+      draws: 0,
+      instances: 0,
+      bufferBytes: 0,
+      textureUploads: 0,
+      textureBytes: 0,
+      residentTextures: 0,
+      residentTextureBytes: 0
+    };
+    this._instances = new StorageBuffer();
+    this._geometry = new StorageBuffer();
+    this._images = new ImageTextures();
+    this._gradients = new GradientPaints();
+    this._cache = /* @__PURE__ */ new WeakMap();
+    this._paints = /* @__PURE__ */ new Map();
+    this._shared = /* @__PURE__ */ new Map();
+    this._masks = new Masks();
+    this._text = new TextAtlas();
+    this._quadData = new Float32Array(instanceStride);
+    this._colors = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    this._colors.canvas.width = this._colors.canvas.height = 1;
+    this._frame = 0;
+    this._lastCount = -1;
+    this._hooks = [];
+    this._start();
+  }
+  _start() {
+    this.error = null;
+    this.ready = this._initialize();
+    this.ready.catch((error) => {
+      if (this._disposed) return;
+      this.error = error;
+      this.stats.mode = "error";
+      this.trigger("error", error);
+    });
+  }
+  _initialize() {
+    return __async(this, null, function* () {
+      const gpu = typeof navigator !== "undefined" && navigator.gpu;
+      if (!gpu)
+        throw new Error(
+          "WebGPU is unavailable. A secure context and a WebGPU adapter are required."
+        );
+      const adapter = yield gpu.requestAdapter();
+      if (this._disposed) return this;
+      if (!adapter) throw new Error("No WebGPU adapter is available.");
+      const device = yield adapter.requestDevice();
+      if (this._disposed) {
+        device.destroy();
+        return this;
+      }
+      try {
+        const ctx = this.domElement.getContext("webgpu");
+        if (!ctx)
+          throw new Error("The canvas could not acquire a WebGPU context.");
+        const format = gpu.getPreferredCanvasFormat();
+        const blend = {
+          srcFactor: "one",
+          dstFactor: "one-minus-src-alpha",
+          operation: "add"
+        };
+        const makePipeline = (code) => {
+          const module = device.createShaderModule({ code });
+          return device.createRenderPipelineAsync({
+            layout: "auto",
+            vertex: { module, entryPoint: "vertex" },
+            fragment: {
+              module,
+              entryPoint: "fragment",
+              targets: [{ format, blend: { color: blend, alpha: blend } }]
+            },
+            primitive: { topology: "triangle-list" }
+          });
+        };
+        const [pipeline, texturedPipeline, imagePipeline] = yield Promise.all([
+          makePipeline(pathShader(false)),
+          makePipeline(pathShader(true)),
+          makePipeline(imageShader)
+        ]);
+        if (this._disposed) {
+          device.destroy();
+          return this;
+        }
+        ctx.configure({
+          device,
+          format,
+          alphaMode: "premultiplied",
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST
+        });
+        this.ctx = ctx;
+        this._pipeline = pipeline;
+        this._texturedPipeline = texturedPipeline;
+        this._imagePipeline = imagePipeline;
+        this._device = device;
+        this._storageLimit = Math.min(
+          device.limits.maxStorageBufferBindingSize,
+          device.limits.maxBufferSize
+        );
+        this.stats.mode = "native";
+        device.lost.then((info) => {
+          if (this._disposed || this._device !== device) return;
+          this._releaseGPU();
+          this._pending = true;
+          this.stats.mode = "pending";
+          this._start();
+          this.trigger("devicelost", info);
+        });
+      } catch (error) {
+        device.destroy();
+        throw error;
+      }
+      if (this._pending) this.render();
+      return this;
+    });
+  }
+  /**
+   * @name Two.WebGPURenderer#setSize
+   * @function
+   * @description Resize the canvas and invalidate its presentation and pixel-dependent geometry.
+   */
+  setSize(width, height, ratio = window.devicePixelRatio || 1) {
+    this.width = width;
+    this.height = height;
+    this.ratio = ratio;
+    const elem = this.domElement;
+    elem.width = width * ratio;
+    elem.height = height * ratio;
+    elem.style.width = width + "px";
+    elem.style.height = height + "px";
+    this._resized = true;
+    if (this._raster) this._raster.setSize(width, height, ratio);
+    return this.trigger(Events.Types.resize, width, height, ratio);
+  }
+  _paint(value) {
+    if (this._paints.has(value)) return this._paints.get(value);
+    const color = parsePaint(this._colors, value);
+    if (this._paints.size >= 1024) this._paints.clear();
+    this._paints.set(value, color);
+    return color;
+  }
+  _hook(target, name) {
+    if (typeof target[name] !== "function") return;
+    this._hooks.push(target, name);
+    target[name]();
+  }
+  // Canvas visits the scene again after a partial collection. Skip as many
+  // calls of each hook as this frame already made, then run the rest. A paint
+  // shared by several shapes has one call per use.
+  _renderRaster() {
+    const hooks = this._hooks, before = /* @__PURE__ */ new Map(), after = /* @__PURE__ */ new Map();
+    for (let i = 0; i < hooks.length; i += 2) {
+      const target = hooks[i], name = hooks[i + 1], entries = name === "onBeforeRender" ? before : after;
+      const previous = entries.get(target);
+      if (previous) {
+        previous.skip++;
+        continue;
+      }
+      const hook = target[name];
+      if (typeof hook !== "function") continue;
+      const entry = { hook, skip: 1 };
+      entry.wrapper = function() {
+        if (entry.skip > 0) entry.skip--;
+        else hook.call(this);
+      };
+      target[name] = entry.wrapper;
+      entries.set(target, entry);
+    }
+    try {
+      this._raster.render();
+    } finally {
+      for (const [target, { hook, wrapper }] of before)
+        if (target.onBeforeRender === wrapper) target.onBeforeRender = hook;
+      for (const [target, { hook, wrapper }] of after)
+        if (target.onAfterRender === wrapper) target.onAfterRender = hook;
+      hooks.length = 0;
+    }
+  }
+  _collect(node, parent, opacity, parentDirty, mask = 0) {
+    const r = node._renderer;
+    if (!node._visible || node.clip || !node._opacity && !(node instanceof Group))
+      return "";
+    this._hook(r, "onBeforeRender");
+    let cache3 = this._cache.get(node);
+    if (!cache3) {
+      cache3 = {
+        world: new Float64Array(6),
+        points: [],
+        outline: [],
+        normals: [],
+        frame: -1
+      };
+      this._cache.set(node, cache3);
+    }
+    const fresh = cache3.frame !== this._frame - 1 || cache3.parent !== parent;
+    cache3.frame = this._frame;
+    cache3.parent = parent;
+    if (node._texture) updateImageSource(node._texture);
+    node._update();
+    const dirty = fresh || parentDirty || node._flagMatrix || node._matrix.manual || node._flagOpacity;
+    if (dirty) worldMatrix(cache3.world, parent, node._matrix.elements);
+    if (node._mask) {
+      mask = this._masks.collect(node._mask, cache3.world, mask, this);
+      if (mask < 0) return "unsupported mask or storage limit";
+    }
+    const changed = dirty || cache3.mask !== mask;
+    cache3.mask = mask;
+    const alpha = opacity * node._opacity;
+    if (node instanceof Group) {
+      r.opacity = alpha;
+      if (alpha && node._scale !== 0) {
+        for (let i = 0; i < node.children.length; i++) {
+          const reason = this._collect(
+            node.children[i],
+            cache3.world,
+            alpha,
+            changed,
+            mask
+          );
+          if (reason) return reason;
+        }
+      }
+    } else {
+      const slot = this._count;
+      const quad2 = isImageQuad(node);
+      if (quad2) this._hook(node._fill._renderer, "onBeforeRender");
+      if (quad2 && this._images.collect(this, node, cache3, fresh, alpha)) {
+        this._hook(node._fill._renderer, "onAfterRender");
+      } else {
+        const wasImage = !!cache3.image;
+        cache3.image = null;
+        cache3.fillImage = cache3.strokeImage = null;
+        const previousFill = cache3.fill, previousStroke = cache3.stroke;
+        if (fresh || wasImage || node._flagFill || typeof node._fill !== "string")
+          cache3.fill = this._collectPaint(
+            node._fill,
+            node,
+            cache3,
+            "fillImage",
+            quad2
+          );
+        if (fresh || wasImage || node._flagStroke || typeof node._stroke !== "string")
+          cache3.stroke = this._collectPaint(
+            node._stroke,
+            node,
+            cache3,
+            "strokeImage",
+            false
+          );
+        if (!cache3.fill || !cache3.stroke)
+          return "unsupported paint or storage limit";
+        const paintChanged = cache3.fill !== previousFill || cache3.stroke !== previousStroke;
+        const half = cache3.stroke[3] ? getEffectiveStrokeWidth(node) / 2 : 0;
+        let atlas;
+        if (node instanceof Text) {
+          const scale = this.ratio * maxScale(cache3.world);
+          atlas = this._text.collect(this, node, cache3, scale, half);
+          if (!atlas) return "text exceeds texture size";
+          const run = cache3.run;
+          if (!this._quad(
+            cache3,
+            node,
+            alpha,
+            half,
+            run.left,
+            run.top,
+            run.right,
+            run.bottom,
+            run.x,
+            run.y,
+            -5,
+            run.stroke,
+            run.resolution
+          ))
+            return "storage limit";
+        } else if (node instanceof Points && !node.dashes.length) {
+          if (!collectPoints(this, node, cache3, alpha, half))
+            return "storage limit";
+          cache3.analyticPoints = true;
+        } else if (node instanceof Path || node instanceof Points) {
+          const reason = this._collectPath(
+            node,
+            cache3,
+            fresh || wasImage || cache3.analyticPoints,
+            changed || paintChanged,
+            alpha,
+            half
+          );
+          cache3.analyticPoints = false;
+          if (reason) return reason;
+        } else return "unknown shape";
+        this._images.patternRun(this, cache3, slot, atlas);
+      }
+    }
+    this._hook(r, "onAfterRender");
+    node.flagReset();
+    return "";
+  }
+  _collectPaint(paint, node, cache3, key, started) {
+    if (typeof paint === "string") return this._paint(paint);
+    if (!paint) return clear;
+    const r = paint._renderer;
+    if (!started) this._hook(r, "onBeforeRender");
+    let value;
+    if (paint instanceof Texture) {
+      const entry = this._images.source(this, paint);
+      cache3[key] = entry;
+      value = entry ? this._gradients.pattern(this, paint, entry) : paint.loaded ? null : clear;
+    } else value = this._gradients.collect(this, paint, node, cache3);
+    this._hook(r, "onAfterRender");
+    return value;
+  }
+  // Share one instance layout across text, point cells and vector shapes.
+  // The span slot holds coordinates or a range into the geometry buffer.
+  _quad(cache3, node, alpha, half, left, top, right, bottom, x, y, kind, w, resolution) {
+    var _a, _b;
+    const offset = this._count * instanceStride;
+    if ((offset + instanceStride) * 4 > this._storageLimit) return false;
+    const m = cache3.world, data = this._quadData;
+    const sx = 2 / this.width, sy = -2 / this.height;
+    data[0] = m[0] * sx;
+    data[1] = m[1] * sx;
+    data[2] = m[2] * sx - 1;
+    data[3] = half;
+    data[4] = m[3] * sy;
+    data[5] = m[4] * sy;
+    data[6] = m[5] * sy + 1;
+    data[7] = alpha;
+    if (kind === -5 && cache3.hinted) {
+      data[2] = Math.round(m[2] * this.ratio * 4) / (this.ratio * 4) * sx - 1;
+      data[6] = Math.round(m[5] * this.ratio) / this.ratio * sy + 1;
+    }
+    data[8] = left;
+    data[9] = top;
+    data[10] = right;
+    data[11] = bottom;
+    data.set(cache3.fill, 12);
+    data.set(cache3.stroke, 16);
+    data[20] = x;
+    data[21] = y;
+    data[22] = kind;
+    data[23] = w;
+    data[24] = (_a = node._fillOpacity) != null ? _a : 1;
+    data[25] = (_b = node._strokeOpacity) != null ? _b : 1;
+    data[26] = cache3.mask;
+    data[27] = resolution;
+    const instances = this._instances;
+    instances.reserve(offset + instanceStride);
+    for (let i = 0; i < instanceStride; i++) {
+      if (instances.data[offset + i] !== data[i]) {
+        instances.data.set(data, offset);
+        instances.dirty(offset, offset + instanceStride);
+        break;
+      }
+    }
+    this._count++;
+    return true;
+  }
+  _collectPath(node, cache3, fresh, dirty, alpha, half) {
+    var _a, _b;
+    const m = cache3.world;
+    const zoom = this.ratio * Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[3] * m[3] + m[4] * m[4]);
+    const points = node instanceof Points;
+    const radius = points ? pointRadius(node, m) : 0;
+    const dash2 = node.dashes.length ? node.dashes.join(",") + "@" + node.dashes.offset : "";
+    const filled = !!cache3.fill[3];
+    const strokeDirty = fresh || node._flagVertices || cache3.curved && zoom > cache3.zoom || cache3.half !== half || node._flagJoin || node._flagMiter || node._flagCap || cache3.dash !== dash2 || cache3.radius !== radius || cache3.filled !== filled;
+    if (strokeDirty) {
+      if (points || dash2 || !updateContour(node, cache3, zoom) || !updateStroke(cache3, node._join, node._miter, half)) {
+        const bucket = Math.pow(2, Math.ceil(Math.log2(Math.max(1, zoom))));
+        const paths = points ? circlePaths(node._renderer.collection, radius, bucket) : flattenPath(node, bucket);
+        if (!updateEdges(node, cache3, bucket, half, paths))
+          return "geometry limit";
+      }
+      cache3.half = half;
+      cache3.filled = filled;
+      cache3.dash = dash2;
+      cache3.radius = radius;
+    }
+    const length = cache3.points.length + cache3.outline.length;
+    if (strokeDirty)
+      cache3.key = fresh && length <= 1024 ? cache3.points.join(",") + "|" + cache3.outline.join(",") : null;
+    const shared = cache3.key !== null && this._shared.has(cache3.key);
+    const start = shared ? this._shared.get(cache3.key) : this._floats;
+    if ((this._count + 1) * instanceStride * 4 > this._storageLimit || !shared && (start + length) * 4 > this._storageLimit)
+      return "storage limit";
+    if (!shared && cache3.key !== null) this._shared.set(cache3.key, start);
+    const moved = fresh || cache3.slot !== this._count || cache3.start !== start || cache3.shared !== shared;
+    if (!shared && (strokeDirty || moved)) {
+      this._geometry.reserve(this._floats + length);
+      this._geometry.data.set(cache3.points, this._floats);
+      if (cache3.outline.length)
+        this._geometry.data.set(
+          cache3.outline,
+          this._floats + cache3.points.length
+        );
+      this._geometry.dirty(this._floats, this._floats + length);
+    }
+    if (moved || dirty || strokeDirty || node._flagLinewidth || node._flagStrokeAttenuation || this._resized) {
+      const offset = this._count * instanceStride;
+      this._instances.reserve(offset + instanceStride);
+      const data = this._instances.data;
+      const det = Math.abs(m[0] * m[4] - m[1] * m[3]) * this.ratio;
+      const padX = cache3.padding + (det ? (Math.abs(m[4]) + Math.abs(m[1])) / det : 0);
+      const padY = cache3.padding + (det ? (Math.abs(m[0]) + Math.abs(m[3])) / det : 0);
+      const sx = 2 / this.width, sy = -2 / this.height;
+      data[offset] = m[0] * sx;
+      data[offset + 1] = m[1] * sx;
+      data[offset + 2] = m[2] * sx - 1;
+      data[offset + 3] = half;
+      data[offset + 4] = m[3] * sy;
+      data[offset + 5] = m[4] * sy;
+      data[offset + 6] = m[5] * sy + 1;
+      data[offset + 7] = alpha;
+      data[offset + 8] = cache3.left - padX;
+      data[offset + 9] = cache3.top - padY;
+      data[offset + 10] = cache3.right + padX;
+      data[offset + 11] = cache3.bottom + padY;
+      data.set(cache3.fill, offset + 12);
+      data.set(cache3.stroke, offset + 16);
+      data[offset + 20] = start / 2;
+      data[offset + 21] = cache3.points.length / 2;
+      data[offset + 22] = cache3.outer;
+      data[offset + 23] = cache3.inner;
+      data[offset + 24] = (_a = node._fillOpacity) != null ? _a : 1;
+      data[offset + 25] = (_b = node._strokeOpacity) != null ? _b : 1;
+      data[offset + 26] = cache3.mask;
+      data[offset + 27] = 0;
+      this._instances.dirty(offset, offset + instanceStride);
+    }
+    cache3.slot = this._count++;
+    cache3.start = start;
+    cache3.shared = shared;
+    if (!shared) this._floats += length;
+    return "";
+  }
+  // Reserve the compatibility path for invalid/unsupported paints and
+  // device resource limits. Normal primitives always use GPU pipelines.
+  _drawRaster(reason) {
+    this._images.dispose();
+    this._gradients.dispose();
+    this._bindings = this._texturedBindings = null;
+    this._text.clear();
+    this._masks.dispose();
+    this.stats.residentTextures = this.stats.residentTextureBytes = 0;
+    if (!this._raster) {
+      this._raster = new Renderer({ smoothing: this.smoothing });
+      this._raster.scene = this.scene;
+      this._raster.setSize(this.width, this.height, this.ratio);
+    }
+    if (this.overdraw && !this._resized && this._lastCount >= 0) {
+      const ctx = this._raster.ctx;
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.drawImage(this.domElement, 0, 0);
+    }
+    this._raster.overdraw = this.overdraw;
+    this._raster.ctx.imageSmoothingEnabled = this.smoothing;
+    this._renderRaster();
+    const texture = this.ctx.getCurrentTexture();
+    this._ensureTarget(texture);
+    this._device.queue.copyExternalImageToTexture(
+      { source: this._raster.domElement },
+      { texture: this._target, premultipliedAlpha: true },
+      [texture.width, texture.height]
+    );
+    this._present(this._device.createCommandEncoder(), texture);
+    this._resized = false;
+    this.stats.mode = "canvas-raster";
+    this.stats.reason = reason;
+    this.stats.textureUploads = 1;
+    this.stats.textureBytes = texture.width * texture.height * 4;
+    this._cache = /* @__PURE__ */ new WeakMap();
+    this._instances.ranges.length = this._geometry.ranges.length = 0;
+    this._lastCount = -1;
+  }
+  /**
+   * @name Two.WebGPURenderer#render
+   * @function
+   * @description Render the scene. A request made during device initialization is replayed with the latest scene when ready.
+   */
+  render() {
+    if (this._disposed || this.error) return this;
+    if (!this._device) {
+      this._pending = true;
+      return this;
+    }
+    if (!this.domElement.width || !this.domElement.height) return this;
+    this._pending = false;
+    const stats = this.stats;
+    stats.draws = stats.bufferBytes = stats.textureUploads = stats.textureBytes = stats.instances = 0;
+    this._frame++;
+    this._count = this._floats = 0;
+    this._shared.clear();
+    this._hooks.length = 0;
+    this._images.begin();
+    this._gradients.begin();
+    this._masks.begin();
+    const reason = this._collect(this.scene, identity, 1, false);
+    if (reason) {
+      this._drawRaster(reason);
+      return this;
+    }
+    this._text.prune(this._frame);
+    this._images.prune(this._frame);
+    stats.residentTextures = this._images.entries.size;
+    stats.residentTextureBytes = this._images.bytes;
+    stats.mode = "native";
+    stats.reason = "";
+    stats.instances = this._count;
+    if (!this.overdraw && !this._lastOverdraw && !this._resized && !this._images.changed && !this._gradients.headers.ranges.length && !this._gradients.stops.ranges.length && (!this._images.runs.length || this.smoothing === this._images.smoothing) && this._count === this._lastCount && !this._masks.ranges.length && !this._geometry.ranges.length && !this._instances.ranges.length)
+      return this;
+    const device = this._device;
+    const gradients = this._gradients;
+    const buffers = [
+      this._instances,
+      this._geometry,
+      gradients.headers,
+      gradients.stops,
+      this._masks
+    ];
+    const sizes = [
+      this._count * instanceStride,
+      this._floats,
+      gradients.headerFloats,
+      gradients.stopFloats,
+      this._masks.used
+    ];
+    for (let i = 0; i < buffers.length; i++) {
+      const buffer = buffers[i], old = buffer.buffer;
+      stats.bufferBytes += buffer.upload(device, sizes[i]);
+      if (old !== buffer.buffer) this._bindings = this._texturedBindings = null;
+    }
+    const bind = (pipeline) => device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: buffers.map((storage, binding) => ({
+        binding,
+        resource: { buffer: storage.buffer }
+      }))
+    });
+    if (!this._bindings) this._bindings = bind(this._pipeline);
+    this._images.upload(
+      device,
+      this._imagePipeline,
+      this._texturedPipeline,
+      this._instances.buffer,
+      this._masks.buffer,
+      this.smoothing,
+      stats
+    );
+    this._text.uploaded(this._images);
+    const encoder = device.createCommandEncoder();
+    const output = this.ctx.getCurrentTexture();
+    this._ensureTarget(output);
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [
+        {
+          view: this._target.createView(),
+          clearValue: clear,
+          loadOp: this.overdraw && !this._resized ? "load" : "clear",
+          storeOp: "store"
+        }
+      ]
+    });
+    let first = 0;
+    while (first < this._count) {
+      const run = this._images.runs[this._images.nextRun];
+      let stop;
+      if (run && run.start === first) {
+        if (run.entry) {
+          pass.setPipeline(this._imagePipeline);
+          pass.setBindGroup(0, this._images.binding);
+          pass.setBindGroup(1, run.entry.binding);
+        } else {
+          if (!this._texturedBindings)
+            this._texturedBindings = bind(this._texturedPipeline);
+          pass.setPipeline(this._texturedPipeline);
+          pass.setBindGroup(0, this._texturedBindings);
+          pass.setBindGroup(1, run.binding);
+        }
+        stop = run.end;
+        this._images.nextRun++;
+      } else {
+        pass.setPipeline(this._pipeline);
+        pass.setBindGroup(0, this._bindings);
+        stop = run ? run.start : this._count;
+      }
+      pass.draw(6, stop - first, 0, first);
+      stats.draws++;
+      first = stop;
+    }
+    pass.end();
+    this._present(encoder, output);
+    this._lastOverdraw = this.overdraw;
+    this._lastCount = this._count;
+    this._resized = false;
+    return this;
+  }
+  _ensureTarget(output) {
+    var _a;
+    if (!this._target || this._resized) {
+      (_a = this._target) == null ? void 0 : _a.destroy();
+      this._target = this._device.createTexture({
+        size: [output.width, output.height],
+        format: output.format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST
+      });
+    }
+  }
+  _present(encoder, output) {
+    encoder.copyTextureToTexture(
+      { texture: this._target },
+      { texture: output },
+      [output.width, output.height]
+    );
+    this._device.queue.submit([encoder.finish()]);
+  }
+  _releaseGPU() {
+    var _a;
+    this._instances.dispose();
+    this._geometry.dispose();
+    this._images.dispose();
+    this._gradients.dispose();
+    this._masks.dispose();
+    this._text.dispose();
+    (_a = this._target) == null ? void 0 : _a.destroy();
+    this._target = this._texturedBindings = this._bindings = null;
+    this.stats.residentTextures = this.stats.residentTextureBytes = 0;
+    this._texturedPipeline = this._imagePipeline = this._pipeline = this._device = null;
+    this._cache = /* @__PURE__ */ new WeakMap();
+    this._lastCount = -1;
+  }
+  /**
+   * @name Two.WebGPURenderer#dispose
+   * @function
+   * @description Unconfigure the canvas and destroy this renderer's buffers and device. Two.dispose calls this automatically.
+   */
+  dispose() {
+    var _a;
+    if (this._disposed) return this;
+    this._disposed = true;
+    const device = this._device;
+    this._releaseGPU();
+    (_a = this.ctx) == null ? void 0 : _a.unconfigure();
+    device == null ? void 0 : device.destroy();
+    this._paints.clear();
+    this._shared.clear();
+    this._instances = this._geometry = null;
+    this._raster = this._colors = null;
+    return this;
+  }
+};
+
 // src/utils/shaders.js
 var shaders = {
   create: function(gl, source, type) {
@@ -14484,7 +16894,7 @@ var shaders = {
 
 // src/renderers/webgl.js
 var multiplyMatrix = Matrix2.Multiply;
-var identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+var identity2 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 var transformation = new NumArray(9);
 var CanvasUtils = Renderer.Utils;
 var vector2 = new Vector();
@@ -14615,7 +17025,7 @@ var webgl = {
       const fill = elem._fill;
       const opacity = elem._renderer.opacity || elem._opacity;
       const cap = elem._cap;
-      const join = elem._join;
+      const join2 = elem._join;
       const miter = elem._miter;
       const closed = elem._renderer.closed;
       const dashes = elem.dashes;
@@ -14660,8 +17070,8 @@ var webgl = {
         if (miter) {
           ctx.miterLimit = miter;
         }
-        if (join) {
-          ctx.lineJoin = join;
+        if (join2) {
+          ctx.lineJoin = join2;
         }
         if (!closed && cap) {
           ctx.lineCap = cap;
@@ -15674,7 +18084,7 @@ var webgl = {
   TextureRegistry: new Registry()
 };
 webgl.ctx = webgl.canvas.getContext("2d");
-var Renderer3 = class extends Events {
+var Renderer4 = class extends Events {
   constructor(params) {
     super();
     let gl, program, vs, fs;
@@ -15687,7 +18097,7 @@ var Renderer3 = class extends Events {
     this.scene.parent = this;
     this._renderer = {
       type: "renderer",
-      matrix: new NumArray(identity),
+      matrix: new NumArray(identity2),
       scale: 1,
       opacity: 1
     };
@@ -15840,7 +18250,7 @@ var Renderer3 = class extends Events {
  * @name Two.WebGLRenderer.Utils
  * @property {Object} - A massive object filled with utility functions and properties to render Two.js objects to a `<canvas />` through the WebGL API.
  */
-__publicField(Renderer3, "Utils", webgl);
+__publicField(Renderer4, "Utils", webgl);
 
 // src/two.js
 var Utils = _.extend(
@@ -15871,7 +18281,7 @@ var _Two = class _Two {
     __publicField(this, "type", "");
     /**
      * @name Two#renderer
-     * @property {(Two.SVGRenderer|Two.CanvasRenderer|Two.WebGLRenderer)} - The instantiated rendering class for the instance. For a list of possible rendering types check out Two.Types.
+     * @property {(Two.SVGRenderer|Two.CanvasRenderer|Two.WebGLRenderer|Two.WebGPURenderer)} - The instantiated rendering class for the instance. For a list of possible rendering types check out Two.Types.
      */
     __publicField(this, "renderer", null);
     /**
@@ -15928,7 +18338,7 @@ var _Two = class _Two {
     );
     if (_.isElement(params.domElement)) {
       const tagName = params.domElement.tagName.toLowerCase();
-      if (!/^(CanvasRenderer-canvas|WebGLRenderer-canvas|SVGRenderer-svg)$/.test(
+      if (!/^(CanvasRenderer-canvas|WebGLRenderer-canvas|WebGPURenderer-canvas|SVGRenderer-svg)$/.test(
         this.type + "-" + tagName
       )) {
         this.type = _Two.Types[tagName];
@@ -16844,7 +19254,8 @@ __publicField(_Two, "RoundedRectangle", RoundedRectangle);
 __publicField(_Two, "Star", Star);
 __publicField(_Two, "CanvasRenderer", Renderer);
 __publicField(_Two, "SVGRenderer", Renderer2);
-__publicField(_Two, "WebGLRenderer", Renderer3);
+__publicField(_Two, "WebGPURenderer", Renderer3);
+__publicField(_Two, "WebGLRenderer", Renderer4);
 /**
  * @name Two.Commands
  * @property {Object} - Map of possible path commands. Taken from the SVG specification. Commands include: `move`, `line`, `curve`, `arc`, and `close`.

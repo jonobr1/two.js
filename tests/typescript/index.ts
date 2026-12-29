@@ -82,6 +82,12 @@ new SVGRenderer({});
 const webglRenderer = new WebGLRenderer({});
 const disposedRenderer: WebGLRenderer = webglRenderer.dispose();
 void disposedRenderer;
+const gpuTwo = new Two({ type: Two.Types.webgpu, domElement: document.createElement('canvas') });
+if (gpuTwo.renderer instanceof Two.WebGPURenderer) {
+  const imageBytes: number = gpuTwo.renderer.stats.residentTextureBytes;
+  void imageBytes;
+  gpuTwo.renderer.ready.then(renderer => renderer.setSize(320, 240, 2).render());
+}
 // @ts-expect-error Renderer constructors require a parameter object.
 new CanvasRenderer();
 // @ts-expect-error Renderer constructors require a parameter object.

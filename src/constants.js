@@ -15,6 +15,7 @@ export const Constants = {
    * @property {Object} - The different rendering types available in the library.
    */
   Types: {
+    webgpu: 'WebGPURenderer',
     webgl: 'WebGLRenderer',
     svg: 'SVGRenderer',
     canvas: 'CanvasRenderer',

@@ -55,6 +55,7 @@ import { Star } from './shapes/star.js';
 
 import { Renderer as CanvasRenderer } from './renderers/canvas.js';
 import { Renderer as SVGRenderer } from './renderers/svg.js';
+import { Renderer as WebGPURenderer } from './renderers/webgpu.js';
 import { Renderer as WebGLRenderer } from './renderers/webgl.js';
 
 import { Constants } from './constants.js';
@@ -144,7 +145,7 @@ export default class Two {
 
   /**
    * @name Two#renderer
-   * @property {(Two.SVGRenderer|Two.CanvasRenderer|Two.WebGLRenderer)} - The instantiated rendering class for the instance. For a list of possible rendering types check out Two.Types.
+   * @property {(Two.SVGRenderer|Two.CanvasRenderer|Two.WebGLRenderer|Two.WebGPURenderer)} - The instantiated rendering class for the instance. For a list of possible rendering types check out Two.Types.
    */
   renderer = null;
 
@@ -217,7 +218,7 @@ export default class Two {
       const tagName = params.domElement.tagName.toLowerCase();
       // TODO: Reconsider this if statement's logic.
       if (
-        !/^(CanvasRenderer-canvas|WebGLRenderer-canvas|SVGRenderer-svg)$/.test(
+        !/^(CanvasRenderer-canvas|WebGLRenderer-canvas|WebGPURenderer-canvas|SVGRenderer-svg)$/.test(
           this.type + '-' + tagName
         )
       ) {
@@ -383,6 +384,7 @@ export default class Two {
 
   static CanvasRenderer = CanvasRenderer;
   static SVGRenderer = SVGRenderer;
+  static WebGPURenderer = WebGPURenderer;
   static WebGLRenderer = WebGLRenderer;
 
   /**

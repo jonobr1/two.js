@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>WebGPU visual comparison · Two.js</title>
+    <style>
+      body { margin: 40px auto; max-width: 988px; padding: 0 16px; color: #18273b; font: 16px/1.5 system-ui, sans-serif; }
+      h1 { font-size: 26px; margin-bottom: 4px; }
+      p { margin: 0; }
+      section, fieldset { display: flex; flex-wrap: wrap; gap: 24px; }
+      fieldset { margin: 24px 0; padding: 14px 0; border: solid #d4dce5; border-width: 1px 0; align-items: center; }
+      button, select { padding: 5px 12px; font: inherit; }
+      button { min-width: 6em; }
+      input { flex: 1; accent-color: #2052ce; }
+      output { font-variant-numeric: tabular-nums; }
+      figure { margin: 0; max-width: 100%; }
+      figcaption { font-weight: 600; margin-bottom: 8px; }
+      canvas { display: block; border: 1px solid #d4dce5; max-width: calc(100% - 2px); height: auto !important; }
+      #mode { font-size: 14px; font-weight: normal; margin-left: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>WebGPU visual comparison</h1>
+    <p>Drag the slider to check text edges, small points, dash ends and clipping at the same frame.</p>
+    <fieldset disabled>
+      <button type="button">Play</button>
+      <label for="frame">Frame <output for="frame">000</output></label>
+      <input type="range" id="frame" min="0" max="239" value="0">
+      <label>Pixel ratio <select><option value="1">1×</option><option value="2">2×</option></select></label>
+    </fieldset>
+    <section>
+      <figure id="canvas"><figcaption>Canvas 2D</figcaption></figure>
+      <figure id="webgpu"><figcaption>WebGPU <span id="mode" role="status">Initializing…</span></figcaption></figure>
+    </section>
+    <script src="../build/two.js"></script>
+    <script type="module">
+      const slider = document.querySelector('#frame');
+      const ratio = document.querySelector('select');
+      const button = document.querySelector('button');
+      const mode = document.querySelector('#mode');
+      const width = 480, height = 420;
+
+      function scene(two) {
+        const labels = [11, 14, 19].map((size, i) => {
+          const text = two.makeText('Two.js  ·  Aa Bb 0123456789  ·  ' + size + ' px', 32, 32 + i * 28);
+          text.alignment = 'left';
+          text.size = size;
+          text.fill = '#18273b';
+          return text;
+        });
+        const clouds = [2, 4, 7].map((size, i) => {
+          const points = two.makePoints(Array.from({ length: 52 }, (_, j) =>
+            new Two.Vector(36 + j * 8, 127 + i * 23)));
+          points.size = size;
+          points.fill = '#2052ce';
+          points.stroke = 'none';
+          return points;
+        });
+        const curves = ['butt', 'square', 'round'].map((cap, i) => {
+          const y = 221 + i * 32;
+          const path = two.makeCurve(32, y, 158, y - 11, 302, y + 11, 448, y, true);
+          path.noFill();
+          path.stroke = '#125f55';
+          path.cap = cap;
+          path.linewidth = 2 + i * 2;
+          path.dashes = [13, 7, 3, 7];
+          return path;
+        });
+        const bar = two.makeRectangle(240, 360, 416, 70);
+        bar.noStroke();
+        bar.fill = new Two.LinearGradient(-208, 0, 208, 0, [
+          new Two.Stop(0, '#2052ce'), new Two.Stop(1, '#ed7049')
+        ]);
+        bar.fill.units = 'userSpaceOnUse';
+        const group = two.makeGroup(bar);
+        group.mask = new Two.RoundedRectangle(240, 360, 320, 62, 29);
+
+        return (frame) => {
+          const t = frame * Math.PI / 120;
+          labels.forEach(text => { text.position.x = 32 + 16 * (1 - Math.cos(t)); });
+          clouds.forEach((points, i) => points.vertices.forEach((point, j) => {
+            point.y = 127 + i * 23 + 5 * Math.sin(t + j / 4);
+          }));
+          curves.forEach(path => {
+            path.dashes.offset = frame / 2;
+            path.ending = 0.9 + 0.1 * Math.cos(t);
+          });
+          group.mask.position.x = 240 + 45 * Math.sin(t);
+          two.render();
+        };
+      }
+
+      const instances = ['canvas', 'webgpu'].map(type =>
+        new Two({ type: Two.Types[type], width, height, ratio: 1 }).appendTo(document.getElementById(type)));
+      const gpu = instances[1].renderer;
+      const draw = instances.map(scene);
+      function show(frame) {
+        slider.value = frame;
+        document.querySelector('output').value = String(frame).padStart(3, '0');
+        draw.forEach(render => render(frame));
+        mode.textContent = [gpu.stats.mode, gpu.stats.reason].filter(Boolean).join(' · ');
+      }
+      let animation;
+      function pause() {
+        cancelAnimationFrame(animation);
+        animation = undefined;
+        button.textContent = 'Play';
+      }
+      button.onclick = () => {
+        if (animation !== undefined) return pause();
+        const start = performance.now() - slider.valueAsNumber * 1000 / 60;
+        function tick(now) {
+          show(Math.floor(Math.max(0, now - start) * 60 / 1000) % 240);
+          animation = requestAnimationFrame(tick);
+        }
+        button.textContent = 'Pause';
+        animation = requestAnimationFrame(tick);
+      };
+      slider.oninput = () => { pause(); show(slider.valueAsNumber); };
+      ratio.onchange = () => {
+        instances.forEach(two => two.renderer.setSize(width, height, Number(ratio.value)));
+        show(slider.valueAsNumber);
+      };
+      try {
+        await gpu.ready;
+        show(0);
+        document.querySelector('fieldset').disabled = false;
+      } catch (error) {
+        draw[0](0);
+        mode.textContent = error.message;
+      }
+    </script>
+  </body>
+</html>
