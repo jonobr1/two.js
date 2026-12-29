@@ -188,14 +188,15 @@ function getSvgAttributes(node) {
  * @description Applies the transform of the SVG Viewbox on a given node.
  */
 function applySvgViewBox(node, value) {
-  const elements = value.split(/[\s,]/);
+  // The four numbers can be separated by white space, a comma, or both.
+  const elements = value.match(regex.number) || [];
 
   const x = -parseFloat(elements[0]);
   const y = -parseFloat(elements[1]);
   const width = parseFloat(elements[2]);
   const height = parseFloat(elements[3]);
 
-  if (x && y) {
+  if (x || y) {
     for (let i = 0; i < node.children.length; i++) {
       const child = node.children[i];
       if ('translation' in child) {
