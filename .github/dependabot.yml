@@ -26,20 +26,6 @@ updates:
       - dependency-name: "commander"
         update-types: ["version-update:semver-major"]
 
-  # tests/types npm package
-  - package-ecosystem: "npm"
-    directory: "/tests/types"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    groups:
-      dev-dependencies:
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "patch"
-
   # tests/typescript npm package
   - package-ecosystem: "npm"
     directory: "/tests/typescript"
