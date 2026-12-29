@@ -84,7 +84,7 @@
     "playwright": "1.66.1",
     "qunit": "^2.26.0",
     "resemblejs": "5.0.0",
-    "sass": "^1.104.1",
+    "sass": "^2.3.0",
     "typescript": "^4.5.4",
     "underscore": "^1.13.8",
     "vue": "^3.5.43",
