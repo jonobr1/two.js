@@ -66,7 +66,7 @@
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@types/minimatch": "^6.0.0",
-    "@vuepress/bundler-vite": "2.0.0-rc.31",
+    "@vuepress/bundler-vite": "2.0.0-rc.33",
     "@vuepress/plugin-google-analytics": "2.0.0-rc.135",
     "@vuepress/plugin-redirect": "2.0.0-rc.137",
     "@vuepress/plugin-search": "2.0.0-rc.137",
