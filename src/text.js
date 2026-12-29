@@ -366,22 +366,18 @@ export class Text extends Shape {
    * @returns {Object} - The width and height of the {@link Two.Text} instance.
    */
   static Measure(text) {
-    const ctx = canvas && canvas.getContext('2d');
-    if (ctx) {
-      ctx.font = [
-        text._style,
-        text._weight,
-        `${text._size}px/${text._leading}px`,
-        text._family,
-      ].join(' ');
-      const metrics = ctx.measureText(text.value, 0, 0);
-      const height =
-        metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent;
-      return {
-        width: metrics.width,
-        height,
-      };
+    let ctx;
+    if (canvas) {
+      ctx = canvas.getContext('2d');
     } else {
+      // In a headless scene the canvas belongs to the renderer.
+      let renderer = text;
+      while (renderer.parent) {
+        renderer = renderer.parent;
+      }
+      ctx = renderer.ctx;
+    }
+    if (!ctx || typeof ctx.measureText !== 'function') {
       const width = text.value.length * text.size * Text.Ratio;
       const height = text.leading;
       console.warn(
@@ -391,6 +387,28 @@ export class Text extends Shape {
         width,
         height,
       };
+    }
+
+    if (!canvas) {
+      ctx.save();
+    }
+    try {
+      ctx.font = [
+        text._style,
+        text._weight,
+        `${text._size}px/${text._leading}px`,
+        text._family,
+      ].join(' ');
+      const metrics = ctx.measureText(text.value);
+      return {
+        width: metrics.width,
+        height:
+          metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent,
+      };
+    } finally {
+      if (!canvas) {
+        ctx.restore();
+      }
     }
   }
 
