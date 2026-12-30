@@ -277,20 +277,16 @@ export class Shape extends Element {
     // `toObject` writes `translation`, an alias of `position`
     const position = 'position' in shape ? shape.position : shape.translation;
     if (position) {
-      if (position instanceof Vector) {
-        this.position = position;
-      } else {
-        this.position.copy(position);
-      }
+      this.position.copy(position);
     }
     if ('rotation' in shape) {
       this.rotation = shape.rotation;
     }
     if ('scale' in shape) {
       this.scale =
-        typeof shape.scale === 'number' || shape.scale instanceof Vector
+        typeof shape.scale === 'number'
           ? shape.scale
-          : new Vector(shape.scale.x, shape.scale.y);
+          : new Vector().copy(shape.scale);
     }
     if ('skewX' in shape) {
       this.skewX = shape.skewX;
@@ -315,17 +311,7 @@ export class Shape extends Element {
    * @description Create a new {@link Two.Shape} with the same values as the current shape.
    */
   clone(parent) {
-    const clone = new Shape();
-
-    clone.position.copy(this.position);
-    clone.rotation = this.rotation;
-    clone.scale = this.scale;
-    clone.skewX = this.skewX;
-    clone.skewY = this.skewY;
-
-    if (this.matrix.manual) {
-      clone.matrix.copy(this.matrix);
-    }
+    const clone = new Shape().copy(this);
 
     if (parent) {
       parent.add(clone);
