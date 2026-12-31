@@ -277,6 +277,31 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Render hooks run for every kind of shape', function (assert) {
+    var two = new Two({ type: Two.Types.svg, width: 100, height: 100 });
+    var shapes = {
+      path: two.makeRectangle(50, 50, 20, 20),
+      points: two.makePoints(50, 50),
+      group: two.makeGroup(),
+      text: two.makeText('Two.js', 50, 50),
+    };
+
+    Object.keys(shapes).forEach(function (type) {
+      var calls = [];
+      var shape = shapes[type];
+      shape._renderer.onBeforeRender = function () {
+        calls.push('before');
+      };
+      shape._renderer.onAfterRender = function () {
+        calls.push('after');
+      };
+      two.update();
+      assert.deepEqual(calls, ['before', 'after'], type);
+      delete shape._renderer.onBeforeRender;
+      delete shape._renderer.onAfterRender;
+    });
+  });
+
   QUnit.test('Two.makeEllipse', function (assert) {
     assert.expect(1);
 

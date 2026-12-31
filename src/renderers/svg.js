@@ -735,6 +735,10 @@ const svg = {
 
   text: {
     render: function (domElement) {
+      if (_.isFunction(this._renderer.onBeforeRender)) {
+        this._renderer.onBeforeRender();
+      }
+
       this._update();
 
       const changed = {};
@@ -876,6 +880,10 @@ const svg = {
 
       if (this._flagValue) {
         this._renderer.elem.textContent = this._value;
+      }
+
+      if (_.isFunction(this._renderer.onAfterRender)) {
+        this._renderer.onAfterRender();
       }
 
       return this.flagReset();
