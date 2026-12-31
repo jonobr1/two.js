@@ -1,12 +1,13 @@
-import { Commands } from '../utils/path-commands.js';
-import { HALF_PI, TWO_PI } from '../utils/math.js';
+import { placeOnEllipse } from '../utils/path.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
-import { scalarProperty } from '../utils/scalar-property.js';
-
-const cos = Math.cos,
-  sin = Math.sin;
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 /**
  * @name Two.Circle
@@ -44,9 +45,7 @@ export class Circle extends Path {
 
     this._renderer.type = 'circle';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Circle#radius
@@ -81,13 +80,7 @@ export class Circle extends Path {
    * @nota-bene Works in conjunction with {@link Two.Circle#toObject}
    */
   static fromObject(obj) {
-    const circle = new Circle().copy(obj);
-
-    if ('id' in obj) {
-      circle.id = obj.id;
-    }
-
-    return circle;
+    return restoreId(new Circle().copy(obj), obj);
   }
 
   /**
@@ -97,16 +90,8 @@ export class Circle extends Path {
    * @description Copy the properties of one {@link Two.Circle} onto another.
    */
   copy(circle) {
-    super.copy.call(this, circle);
-
-    for (let i = 0; i < Circle.Properties.length; i++) {
-      const k = Circle.Properties[i];
-      if (k in circle && typeof circle[k] === 'number') {
-        this[k] = circle[k];
-      }
-    }
-
-    return this;
+    super.copy(circle);
+    return copyNumbers(this, circle, Circle.Properties);
   }
 
   /**
@@ -119,37 +104,10 @@ export class Circle extends Path {
    */
   _update() {
     if (this._flagVertices || this._flagRadius) {
-      let length = this.vertices.length;
-
-      if (!this._closed && length > 2) {
-        length -= 1;
-      }
-
-      // Coefficient for approximating circular arcs with Bezier curves
-      const c = (4 / 3) * Math.tan(Math.PI / (length * 2));
-      const radius = this._radius;
-      const rc = radius * c;
-
-      for (let i = 0; i < this.vertices.length; i++) {
-        const pct = i / length;
-        const theta = pct * TWO_PI;
-
-        const x = radius * cos(theta);
-        const y = radius * sin(theta);
-
-        const lx = rc * cos(theta - HALF_PI);
-        const ly = rc * sin(theta - HALF_PI);
-
-        const rx = rc * cos(theta + HALF_PI);
-        const ry = rc * sin(theta + HALF_PI);
-
-        const v = this.vertices[i];
-
-        v.command = i === 0 ? Commands.move : Commands.curve;
-        v.set(x, y);
-        v.controls.left.set(lx, ly);
-        v.controls.right.set(rx, ry);
-      }
+      const { _radius: radius } = this;
+      const { length } = this.vertices;
+      const isOpen = !this._closed && length > 2;
+      placeOnEllipse(this, radius, radius, isOpen ? length - 1 : length);
     }
 
     super._update.call(this);
@@ -208,16 +166,12 @@ export class Circle extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'circle';
-
-    for (let i = 0; i < Circle.Properties.length; i++) {
-      const k = Circle.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'circle',
+      this,
+      Circle.Properties
+    );
   }
 }
 

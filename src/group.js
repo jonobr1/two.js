@@ -2,6 +2,8 @@ import { Events } from './events.js';
 import { _ } from './utils/underscore.js';
 import { getEffectFromObject } from './utils/shape.js';
 import { boundsContains } from './utils/hit-test.js';
+import { maskProperty } from './utils/properties.js';
+import { defineProperties, scalarProperty } from './utils/scalar-property.js';
 
 import { Shape } from './shape.js';
 import { Children } from './children.js';
@@ -242,9 +244,7 @@ export class Group extends Shape {
   constructor(children) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     //
 
@@ -1120,47 +1120,31 @@ export class Group extends Shape {
   }
 }
 
+/**
+ * @private
+ * Creates a descriptor that passes its value on to all children.
+ */
+function childrenProperty(property) {
+  const key = '_' + property;
+  return {
+    enumerable: true,
+    get: function () {
+      return this[key];
+    },
+    set: function (value) {
+      this[key] = value;
+      for (let i = 0; i < this.children.length; i++) {
+        this.children[i][property] = value;
+      }
+    },
+  };
+}
+
 const proto = {
-  visible: {
-    enumerable: true,
-    get: function () {
-      return this._visible;
-    },
-    set: function (v) {
-      this._flagVisible = this._visible !== v || this._flagVisible;
-      this._visible = v;
-    },
-  },
-  opacity: {
-    enumerable: true,
-    get: function () {
-      return this._opacity;
-    },
-    set: function (v) {
-      this._flagOpacity = this._opacity !== v || this._flagOpacity;
-      this._opacity = v;
-    },
-  },
-  beginning: {
-    enumerable: true,
-    get: function () {
-      return this._beginning;
-    },
-    set: function (v) {
-      this._flagBeginning = this._beginning !== v || this._flagBeginning;
-      this._beginning = v;
-    },
-  },
-  ending: {
-    enumerable: true,
-    get: function () {
-      return this._ending;
-    },
-    set: function (v) {
-      this._flagEnding = this._ending !== v || this._flagEnding;
-      this._ending = v;
-    },
-  },
+  visible: scalarProperty('visible'),
+  opacity: scalarProperty('opacity'),
+  beginning: scalarProperty('beginning'),
+  ending: scalarProperty('ending'),
   length: {
     enumerable: true,
     get: function () {
@@ -1177,123 +1161,15 @@ const proto = {
       return this._length;
     },
   },
-  fill: {
-    enumerable: true,
-    get: function () {
-      return this._fill;
-    },
-    set: function (v) {
-      this._fill = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.fill = v;
-      }
-    },
-  },
-  stroke: {
-    enumerable: true,
-    get: function () {
-      return this._stroke;
-    },
-    set: function (v) {
-      this._stroke = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.stroke = v;
-      }
-    },
-  },
-  linewidth: {
-    enumerable: true,
-    get: function () {
-      return this._linewidth;
-    },
-    set: function (v) {
-      this._linewidth = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.linewidth = v;
-      }
-    },
-  },
-  join: {
-    enumerable: true,
-    get: function () {
-      return this._join;
-    },
-    set: function (v) {
-      this._join = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.join = v;
-      }
-    },
-  },
-  miter: {
-    enumerable: true,
-    get: function () {
-      return this._miter;
-    },
-    set: function (v) {
-      this._miter = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.miter = v;
-      }
-    },
-  },
-  cap: {
-    enumerable: true,
-    get: function () {
-      return this._cap;
-    },
-    set: function (v) {
-      this._cap = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.cap = v;
-      }
-    },
-  },
-  closed: {
-    enumerable: true,
-    get: function () {
-      return this._closed;
-    },
-    set: function (v) {
-      this._closed = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.closed = v;
-      }
-    },
-  },
-  curved: {
-    enumerable: true,
-    get: function () {
-      return this._curved;
-    },
-    set: function (v) {
-      this._curved = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.curved = v;
-      }
-    },
-  },
-  automatic: {
-    enumerable: true,
-    get: function () {
-      return this._automatic;
-    },
-    set: function (v) {
-      this._automatic = v;
-      for (let i = 0; i < this.children.length; i++) {
-        const child = this.children[i];
-        child.automatic = v;
-      }
-    },
-  },
+  fill: childrenProperty('fill'),
+  stroke: childrenProperty('stroke'),
+  linewidth: childrenProperty('linewidth'),
+  join: childrenProperty('join'),
+  miter: childrenProperty('miter'),
+  cap: childrenProperty('cap'),
+  closed: childrenProperty('closed'),
+  curved: childrenProperty('curved'),
+  automatic: childrenProperty('automatic'),
   children: {
     enumerable: true,
     get: function () {
@@ -1321,19 +1197,7 @@ const proto = {
       }
     },
   },
-  mask: {
-    enumerable: true,
-    get: function () {
-      return this._mask;
-    },
-    set: function (v) {
-      this._mask = v;
-      this._flagMask = true;
-      if (_.isObject(v) && !v.clip) {
-        v.clip = true;
-      }
-    },
-  },
+  mask: maskProperty,
 
   /**
    * @name Two.Group#strokeAttenuation

@@ -24,6 +24,357 @@ const max = Math.max,
   acos = Math.acos,
   sqrt = Math.sqrt;
 
+// The functions below draw to a 2D context. The WebGL renderer uses them for
+// its textures, and passes its own `utils` to render gradients and textures.
+// Callers read the properties once, because the hooks of effects and masks can
+// change them while the shape is drawn.
+
+export function callHook(object, name) {
+  if (_.isFunction(object._renderer[name])) {
+    object._renderer[name]();
+  }
+}
+
+export function applyStyles(
+  ctx,
+  shape,
+  utils,
+  fill,
+  stroke,
+  dashes,
+  strokeWidth
+) {
+  if (fill) {
+    ctx.fillStyle = getStyle(ctx, shape, utils, fill);
+  }
+  if (stroke) {
+    ctx.strokeStyle = getStyle(ctx, shape, utils, stroke);
+    if (shape._linewidth) {
+      ctx.lineWidth =
+        typeof strokeWidth === 'number'
+          ? strokeWidth
+          : getEffectiveStrokeWidth(shape);
+    }
+  }
+  if (dashes && dashes.length > 0) {
+    ctx.lineDashOffset = dashes.offset || 0;
+    ctx.setLineDash(dashes);
+  }
+}
+
+function getStyle(ctx, shape, utils, paint) {
+  if (typeof paint === 'string') {
+    return paint;
+  }
+  const prop = canvas.getRendererType(paint._renderer.type);
+  utils[prop].render.call(paint, ctx, shape);
+  return paint._renderer.effect;
+}
+
+export function applyLineStyles(ctx, path, stroke, closed) {
+  if (stroke) {
+    if (path._miter) {
+      ctx.miterLimit = path._miter;
+    }
+    if (path._join) {
+      ctx.lineJoin = path._join;
+    }
+    if (!closed && path._cap) {
+      ctx.lineCap = path._cap;
+    }
+  }
+}
+
+function curveTo(ctx, a, b) {
+  const right = (a.controls && a.controls.right) || Vector.zero;
+  const left = (b.controls && b.controls.left) || Vector.zero;
+
+  let { x: vx, y: vy } = right;
+  let { x: ux, y: uy } = left;
+
+  if (a._relative) {
+    vx += a.x;
+    vy += a.y;
+  }
+  if (b._relative) {
+    ux += b.x;
+    uy += b.y;
+  }
+
+  ctx.bezierCurveTo(vx, vy, ux, uy, b.x, b.y);
+}
+
+export function tracePath(ctx, commands, length, closed) {
+  let start;
+
+  ctx.beginPath();
+
+  for (let i = 0; i < length; i++) {
+    const a = commands[closed ? mod(i - 1, length) : max(i - 1, 0)];
+    const b = commands[i];
+
+    switch (b.command) {
+      case Commands.close:
+        ctx.closePath();
+        break;
+
+      case Commands.arc:
+        canvas.renderSvgArcCommand(
+          ctx,
+          a.x,
+          a.y,
+          b.rx,
+          b.ry,
+          b.largeArcFlag,
+          b.sweepFlag,
+          b.xAxisRotation,
+          b.x,
+          b.y,
+        );
+        break;
+
+      case Commands.curve:
+        curveTo(ctx, a, b);
+        if (i >= length - 1 && closed) {
+          curveTo(ctx, b, start);
+        }
+        break;
+
+      case Commands.line:
+        ctx.lineTo(b.x, b.y);
+        break;
+
+      case Commands.move:
+        start = b;
+        ctx.moveTo(b.x, b.y);
+        break;
+    }
+  }
+
+  // Loose ends
+  if (closed) {
+    ctx.closePath();
+  }
+}
+
+export function paintPath(ctx, path, utils, fill, stroke, opacity) {
+  if (!utils.isHidden.test(fill)) {
+    ctx.globalAlpha = opacity * path._fillOpacity;
+    if (fill._renderer && fill._renderer.offset) {
+      canvas.fillTransformedPath(ctx, fill);
+    } else {
+      ctx.fill();
+    }
+  }
+  if (!utils.isHidden.test(stroke)) {
+    ctx.globalAlpha = opacity * path._strokeOpacity;
+    strokePath(ctx, path, stroke);
+  }
+}
+
+export function paintPoints(ctx, points, utils, fill, stroke) {
+  if (!utils.isHidden.test(fill)) {
+    const transformed = startPaint(ctx, fill);
+    ctx.fill();
+    if (transformed) {
+      ctx.restore();
+    }
+  }
+  if (!utils.isHidden.test(stroke)) {
+    strokePath(ctx, points, stroke);
+  }
+}
+
+function strokePath(ctx, shape, stroke) {
+  const transformed = startPaint(ctx, stroke);
+  if (transformed) {
+    ctx.lineWidth = shape._linewidth / stroke._renderer.scale.x;
+  }
+  ctx.stroke();
+  if (transformed) {
+    ctx.restore();
+  }
+}
+
+// Move to the space of a texture. Returns whether the context needs a restore.
+function startPaint(ctx, paint) {
+  if (!paint._renderer || !paint._renderer.offset) {
+    return false;
+  }
+  const { offset, scale } = paint._renderer;
+  ctx.save();
+  ctx.translate(-offset.x, -offset.y);
+  ctx.scale(scale.x, scale.y);
+  return true;
+}
+
+// Texts with two textures get their font when they are drawn.
+export function hasOffsets(fill, stroke) {
+  return (
+    fill._renderer &&
+    fill._renderer.offset &&
+    stroke._renderer &&
+    stroke._renderer.offset
+  );
+}
+
+export function getFont(text) {
+  return [
+    text._style,
+    text._weight,
+    text._size + 'px/' + text._leading + 'px',
+    text._family,
+  ].join(' ');
+}
+
+export function paintText(ctx, text, utils, fill, stroke, opacity) {
+  if (!utils.isHidden.test(fill)) {
+    ctx.globalAlpha = opacity * text._fillOpacity;
+    drawText(ctx, text, fill, 'fillText');
+  }
+  if (!utils.isHidden.test(stroke)) {
+    ctx.globalAlpha = opacity * text._strokeOpacity;
+    drawText(ctx, text, stroke, 'strokeText');
+  }
+}
+
+function drawText(ctx, text, paint, method) {
+  if (!startPaint(ctx, paint)) {
+    ctx[method](text.value, 0, 0);
+    return;
+  }
+
+  const { offset, scale } = paint._renderer;
+  ctx.font = [
+    text._style,
+    text._weight,
+    text._size / scale.y + 'px/',
+    text._leading / scale.y + 'px',
+    text._family,
+  ].join(' ');
+  if (method === 'strokeText') {
+    ctx.lineWidth = text._linewidth / scale.x;
+  }
+  ctx[method](text.value, offset.x / scale.x, offset.y / scale.y);
+  ctx.restore();
+}
+
+export function decorateText(
+  ctx,
+  text,
+  decoration,
+  opacity,
+  alignment,
+  baseline
+) {
+  if (!/(underline|strikethrough)/i.test(decoration)) {
+    return;
+  }
+
+  const metrics = ctx.measureText(text.value);
+  let x = -metrics.width / 2;
+  let y;
+  let scalar = 1;
+
+  switch (decoration) {
+    case 'underline':
+      y = metrics.actualBoundingBoxDescent;
+      break;
+    case 'strikethrough':
+      y = 0;
+      scalar = 0.5;
+      break;
+  }
+
+  switch (baseline) {
+    case 'top':
+      y += text._size * scalar;
+      break;
+    case 'baseline':
+    case 'bottom':
+      y -= text._size * scalar;
+      break;
+  }
+
+  switch (alignment) {
+    case 'left':
+    case 'start':
+      x = 0;
+      break;
+    case 'right':
+    case 'end':
+      x = -metrics.width;
+      break;
+  }
+
+  ctx.lineWidth = Math.max(Math.floor(text._size / 15), 1);
+  ctx.globalAlpha = opacity * text._fillOpacity;
+  ctx.strokeStyle = ctx.fillStyle;
+
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + metrics.width, y);
+  ctx.stroke();
+}
+
+export function updateTextureOffset(texture) {
+  if (!texture._flagOffset && !texture._flagLoaded && !texture._flagScale) {
+    return;
+  }
+  if (!(texture._renderer.offset instanceof Vector)) {
+    texture._renderer.offset = new Vector();
+  }
+
+  const { _renderer: renderer, image, _scale: scale } = texture;
+
+  renderer.offset.x = -texture._offset.x;
+  renderer.offset.y = -texture._offset.y;
+
+  if (image) {
+    renderer.offset.x += image.width / 2;
+    renderer.offset.y += image.height / 2;
+
+    if (scale instanceof Vector) {
+      renderer.offset.x *= scale.x;
+      renderer.offset.y *= scale.y;
+    } else {
+      renderer.offset.x *= scale;
+      renderer.offset.y *= scale;
+    }
+  }
+}
+
+function getParentOpacity(shape) {
+  const parent = shape.parent;
+  return parent && parent._renderer ? parent._renderer.opacity : 1;
+}
+
+// Returns whether the context needs a restore.
+function transform(ctx, shape) {
+  const m = shape._matrix.elements;
+  if (isDefaultMatrix(m)) {
+    return false;
+  }
+  ctx.save();
+  ctx.transform(m[0], m[3], m[1], m[4], m[2], m[5]);
+  return true;
+}
+
+function renderMask(ctx, mask) {
+  if (mask) {
+    const prop = canvas.getRendererType(mask._renderer.type);
+    canvas[prop].render.call(mask, ctx, true);
+  }
+}
+
+function finishShape(ctx, shape, dashes) {
+  if (dashes && dashes.length > 0) {
+    ctx.setLineDash(emptyArray);
+  }
+  callHook(shape, 'onAfterRender');
+  return shape.flagReset();
+}
+
 const canvas = {
   isHidden: /(undefined|none|transparent)/i,
 
@@ -73,48 +424,25 @@ const canvas = {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
 
-      const matrix = this._matrix.elements;
-      const parent = this.parent;
-      this._renderer.opacity =
-        this._opacity *
-        (parent && parent._renderer ? parent._renderer.opacity : 1);
-
-      const mask = this._mask;
-      // const clip = this._clip;
-
-      const defaultMatrix = isDefaultMatrix(matrix);
-      const shouldIsolate = !defaultMatrix || !!mask;
+      this._renderer.opacity = this._opacity * getParentOpacity(this);
 
       if (!this._renderer.context) {
         this._renderer.context = {};
       }
 
       this._renderer.context.ctx = ctx;
-      // this._renderer.context.clip = clip;
 
-      if (shouldIsolate) {
-        ctx.save();
-        if (!defaultMatrix) {
-          ctx.transform(
-            matrix[0],
-            matrix[3],
-            matrix[1],
-            matrix[4],
-            matrix[2],
-            matrix[5]
-          );
+      let shouldIsolate = transform(ctx, this);
+      if (this._mask) {
+        if (!shouldIsolate) {
+          ctx.save();
+          shouldIsolate = true;
         }
-      }
-
-      if (mask) {
-        const prop = canvas.getRendererType(mask._renderer.type);
-        canvas[prop].render.call(mask, ctx, true);
+        renderMask(ctx, this._mask);
       }
 
       if (this._opacity > 0 && this._scale !== 0) {
@@ -129,17 +457,7 @@ const canvas = {
         ctx.restore();
       }
 
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-
-      // if (clip) {
-      //   ctx.clip();
-      // }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -147,672 +465,122 @@ const canvas = {
 
   path: {
     render: function (ctx, forced, parentClipped) {
-      let matrix,
-        stroke,
-        linewidth,
-        fill,
-        opacity,
-        visible,
-        cap,
-        join,
-        miter,
-        closed,
-        commands,
-        length,
-        last,
-        prev,
-        a,
-        b,
-        c,
-        d,
-        ux,
-        uy,
-        vx,
-        vy,
-        ar,
-        bl,
-        br,
-        cl,
-        x,
-        y,
-        mask,
-        clip,
-        defaultMatrix,
-        isOffset,
-        dashes,
-        po;
+      const mask = this._mask;
+      const clip = this._clip;
+      const opacity = this._opacity * (getParentOpacity(this) || 1);
 
-      po =
-        this.parent && this.parent._renderer
-          ? this.parent._renderer.opacity
-          : 1;
-      mask = this._mask;
-      clip = this._clip;
-      opacity = this._opacity * (po || 1);
-      visible = this._visible;
-
-      if (!forced && (!visible || clip || opacity === 0)) {
+      if (!forced && (!this._visible || clip || opacity === 0)) {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
-
+      callHook(this, 'onBeforeRender');
       this._update();
 
-      matrix = this._matrix.elements;
-      stroke = this._stroke;
-      linewidth = this._linewidth;
-      fill = this._fill;
-      cap = this._cap;
-      join = this._join;
-      miter = this._miter;
-      closed = this._renderer.closed;
-      commands = this._renderer.vertices; // Commands
-      length = commands.length;
-      last = length - 1;
-      defaultMatrix = isDefaultMatrix(matrix);
-      dashes = this.dashes;
+      const { _fill: fill, _stroke: stroke, dashes } = this;
+      const { vertices, closed } = this._renderer;
+      const { length } = vertices;
+      const transformed = transform(ctx, this);
+      renderMask(ctx, mask);
 
-      // Transform
-      if (!defaultMatrix) {
-        ctx.save();
-        ctx.transform(
-          matrix[0],
-          matrix[3],
-          matrix[1],
-          matrix[4],
-          matrix[2],
-          matrix[5]
-        );
-      }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-      if (mask) {
-        const prop = canvas.getRendererType(mask._renderer.type);
-        canvas[prop].render.call(mask, ctx, true);
-      }
-
-      // Styles
-      if (fill) {
-        if (typeof fill === 'string') {
-          ctx.fillStyle = fill;
-        } else {
-          const prop = canvas.getRendererType(fill._renderer.type);
-          canvas[prop].render.call(fill, ctx, this);
-          ctx.fillStyle = fill._renderer.effect;
-        }
-      }
-      if (stroke) {
-        if (typeof stroke === 'string') {
-          ctx.strokeStyle = stroke;
-        } else {
-          const prop = canvas.getRendererType(stroke._renderer.type);
-          canvas[prop].render.call(stroke, ctx, this);
-          ctx.strokeStyle = stroke._renderer.effect;
-        }
-        if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(this);
-        }
-        if (miter) {
-          ctx.miterLimit = miter;
-        }
-        if (join) {
-          ctx.lineJoin = join;
-        }
-        if (!closed && cap) {
-          ctx.lineCap = cap;
-        }
-      }
-
-      if (dashes && dashes.length > 0) {
-        ctx.lineDashOffset = dashes.offset || 0;
-        ctx.setLineDash(dashes);
-      }
-
-      ctx.beginPath();
-
-      let rx, ry, xAxisRotation, largeArcFlag, sweepFlag, ax, ay;
-
-      for (let i = 0; i < length; i++) {
-        b = commands[i];
-
-        x = b.x;
-        y = b.y;
-
-        switch (b.command) {
-          case Commands.close:
-            ctx.closePath();
-            break;
-
-          case Commands.arc:
-            rx = b.rx;
-            ry = b.ry;
-            xAxisRotation = b.xAxisRotation;
-            largeArcFlag = b.largeArcFlag;
-            sweepFlag = b.sweepFlag;
-
-            prev = closed ? mod(i - 1, length) : max(i - 1, 0);
-            a = commands[prev];
-
-            ax = a.x;
-            ay = a.y;
-
-            canvas.renderSvgArcCommand(
-              ctx,
-              ax,
-              ay,
-              rx,
-              ry,
-              largeArcFlag,
-              sweepFlag,
-              xAxisRotation,
-              x,
-              y
-            );
-            break;
-
-          case Commands.curve:
-            prev = closed ? mod(i - 1, length) : Math.max(i - 1, 0);
-
-            a = commands[prev];
-
-            ar = (a.controls && a.controls.right) || Vector.zero;
-            bl = (b.controls && b.controls.left) || Vector.zero;
-
-            if (a._relative) {
-              vx = ar.x + a.x;
-              vy = ar.y + a.y;
-            } else {
-              vx = ar.x;
-              vy = ar.y;
-            }
-
-            if (b._relative) {
-              ux = bl.x + b.x;
-              uy = bl.y + b.y;
-            } else {
-              ux = bl.x;
-              uy = bl.y;
-            }
-
-            ctx.bezierCurveTo(vx, vy, ux, uy, x, y);
-
-            if (i >= last && closed) {
-              c = d;
-
-              br = (b.controls && b.controls.right) || Vector.zero;
-              cl = (c.controls && c.controls.left) || Vector.zero;
-
-              if (b._relative) {
-                vx = br.x + b.x;
-                vy = br.y + b.y;
-              } else {
-                vx = br.x;
-                vy = br.y;
-              }
-
-              if (c._relative) {
-                ux = cl.x + c.x;
-                uy = cl.y + c.y;
-              } else {
-                ux = cl.x;
-                uy = cl.y;
-              }
-
-              x = c.x;
-              y = c.y;
-
-              ctx.bezierCurveTo(vx, vy, ux, uy, x, y);
-            }
-
-            break;
-
-          case Commands.line:
-            ctx.lineTo(x, y);
-            break;
-
-          case Commands.move:
-            d = b;
-            ctx.moveTo(x, y);
-            break;
-        }
-      }
-
-      // Loose ends
-
-      if (closed) {
-        ctx.closePath();
-      }
+      applyStyles(ctx, this, canvas, fill, stroke, dashes);
+      applyLineStyles(ctx, this, stroke, closed);
+      tracePath(ctx, vertices, length, closed);
 
       if (!clip && !parentClipped) {
-        if (!canvas.isHidden.test(fill)) {
-          ctx.globalAlpha = opacity * this._fillOpacity;
-          isOffset = fill._renderer && fill._renderer.offset;
-          if (isOffset) {
-            canvas.fillTransformedPath(ctx, fill);
-          } else {
-            ctx.fill();
-          }
-        }
-        if (!canvas.isHidden.test(stroke)) {
-          ctx.globalAlpha = opacity * this._strokeOpacity;
-          isOffset = stroke._renderer && stroke._renderer.offset;
-          if (isOffset) {
-            ctx.save();
-            ctx.translate(
-              -stroke._renderer.offset.x,
-              -stroke._renderer.offset.y
-            );
-            ctx.scale(stroke._renderer.scale.x, stroke._renderer.scale.y);
-            ctx.lineWidth = linewidth / stroke._renderer.scale.x;
-          }
-          ctx.stroke();
-          if (isOffset) {
-            ctx.restore();
-          }
-        }
+        paintPath(ctx, this, canvas, fill, stroke, opacity);
       }
-
-      if (!defaultMatrix) {
+      if (transformed) {
         ctx.restore();
       }
-
       if (clip && !parentClipped) {
         ctx.clip();
       }
 
-      if (dashes && dashes.length > 0) {
-        ctx.setLineDash(emptyArray);
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
-
-      return this.flagReset();
+      return finishShape(ctx, this, dashes);
     },
   },
 
   points: {
     render: function (ctx, forced, parentClipped) {
-      let me,
-        stroke,
-        linewidth,
-        fill,
-        opacity,
-        visible,
-        size,
-        commands,
-        length,
-        b,
-        x,
-        y,
-        defaultMatrix,
-        isOffset,
-        dashes,
-        po;
+      const opacity = this._opacity * (getParentOpacity(this) || 1);
 
-      po =
-        this.parent && this.parent._renderer
-          ? this.parent._renderer.opacity
-          : 1;
-      opacity = this._opacity * (po || 1);
-      visible = this._visible;
-
-      if (!forced && (!visible || opacity === 0)) {
+      if (!forced && (!this._visible || opacity === 0)) {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
-
+      callHook(this, 'onBeforeRender');
       this._update();
 
-      me = this._matrix.elements;
-      stroke = this._stroke;
-      linewidth = this._linewidth;
-      fill = this._fill;
-      commands = this._renderer.collection; // Commands
-      length = commands.length;
-      defaultMatrix = isDefaultMatrix(me);
-      dashes = this.dashes;
-      size = this._size;
+      const { _fill: fill, _stroke: stroke, dashes } = this;
+      const commands = this._renderer.collection;
+      const { length } = commands;
+      const transformed = transform(ctx, this);
+      let radius = this._size * 0.5;
 
-      // Transform
-      if (!defaultMatrix) {
-        ctx.save();
-        ctx.transform(me[0], me[3], me[1], me[4], me[2], me[5]);
-      }
-
-      // Styles
-      if (fill) {
-        if (typeof fill === 'string') {
-          ctx.fillStyle = fill;
-        } else {
-          const prop = canvas.getRendererType(fill._renderer.type);
-          canvas[prop].render.call(fill, ctx, this);
-          ctx.fillStyle = fill._renderer.effect;
-        }
-      }
-      if (stroke) {
-        if (typeof stroke === 'string') {
-          ctx.strokeStyle = stroke;
-        } else {
-          const prop = canvas.getRendererType(stroke._renderer.type);
-          canvas[prop].render.call(stroke, ctx, this);
-          ctx.strokeStyle = stroke._renderer.effect;
-        }
-        if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(this);
-        }
-      }
+      applyStyles(ctx, this, canvas, fill, stroke, dashes);
       if (typeof opacity === 'number') {
         ctx.globalAlpha = opacity;
       }
 
-      if (dashes && dashes.length > 0) {
-        ctx.lineDashOffset = dashes.offset || 0;
-        ctx.setLineDash(dashes);
-      }
-
-      ctx.beginPath();
-
-      let radius = size * 0.5,
-        m;
-
       if (!this._sizeAttenuation) {
-        m = this.worldMatrix.elements;
-        m = decomposeMatrix(m[0], m[3], m[1], m[4], m[2], m[5]);
+        const me = this.worldMatrix.elements;
+        const m = decomposeMatrix(me[0], me[3], me[1], me[4], me[2], me[5]);
         radius /= Math.max(m.scaleX, m.scaleY);
       }
 
+      ctx.beginPath();
       for (let i = 0; i < length; i++) {
-        b = commands[i];
-
-        x = b.x;
-        y = b.y;
-
+        const { x, y } = commands[i];
         ctx.moveTo(x + radius, y);
         ctx.arc(x, y, radius, 0, TWO_PI);
       }
 
       if (!parentClipped) {
-        if (!canvas.isHidden.test(fill)) {
-          isOffset = fill._renderer && fill._renderer.offset;
-          if (isOffset) {
-            ctx.save();
-            ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-            ctx.scale(fill._renderer.scale.x, fill._renderer.scale.y);
-          }
-          ctx.fill();
-          if (isOffset) {
-            ctx.restore();
-          }
-        }
-        if (!canvas.isHidden.test(stroke)) {
-          isOffset = stroke._renderer && stroke._renderer.offset;
-          if (isOffset) {
-            ctx.save();
-            ctx.translate(
-              -stroke._renderer.offset.x,
-              -stroke._renderer.offset.y
-            );
-            ctx.scale(stroke._renderer.scale.x, stroke._renderer.scale.y);
-            ctx.lineWidth = linewidth / stroke._renderer.scale.x;
-          }
-          ctx.stroke();
-          if (isOffset) {
-            ctx.restore();
-          }
-        }
+        paintPoints(ctx, this, canvas, fill, stroke);
       }
-
-      // Loose ends
-
-      if (!defaultMatrix) {
+      if (transformed) {
         ctx.restore();
       }
 
-      if (dashes && dashes.length > 0) {
-        ctx.setLineDash(emptyArray);
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
-
-      return this.flagReset();
+      return finishShape(ctx, this, dashes);
     },
   },
 
   text: {
     render: function (ctx, forced, parentClipped) {
-      const po =
-        this.parent && this.parent._renderer
-          ? this.parent._renderer.opacity
-          : 1;
-      const opacity = this._opacity * po;
-      const visible = this._visible;
       const mask = this._mask;
       const clip = this._clip;
+      const opacity = this._opacity * getParentOpacity(this);
 
-      if (!forced && (!visible || clip || opacity === 0)) {
+      if (!forced && (!this._visible || clip || opacity === 0)) {
         return this;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
-
+      callHook(this, 'onBeforeRender');
       this._update();
 
-      const matrix = this._matrix.elements;
-      const stroke = this._stroke;
-      const linewidth = this._linewidth;
-      const fill = this._fill;
-      const decoration = this._decoration;
-      const direction = this._direction;
-      const defaultMatrix = isDefaultMatrix(matrix);
-      const isOffset =
-        fill._renderer &&
-        fill._renderer.offset &&
-        stroke._renderer &&
-        stroke._renderer.offset;
-      const dashes = this.dashes;
+      const { _fill: fill, _stroke: stroke, dashes } = this;
+      const { _decoration: decoration, _direction: direction } = this;
+      const isOffset = hasOffsets(fill, stroke);
       const alignment = canvas.alignments[this._alignment] || this._alignment;
       const baseline = canvas.baselines[this._baseline] || this._baseline;
-
-      let a, b, c, d, e, sx, sy, x1, y1, x2, y2;
-
-      // Transform
-      if (!defaultMatrix) {
-        ctx.save();
-        ctx.transform(
-          matrix[0],
-          matrix[3],
-          matrix[1],
-          matrix[4],
-          matrix[2],
-          matrix[5]
-        );
-      }
-
-      // Commented two-way functionality of clips / masks with groups and
-      // polygons. Uncomment when this bug is fixed:
-      // https://code.google.com/p/chromium/issues/detail?id=370951
-      if (mask) {
-        const prop = canvas.getRendererType(mask._renderer.type);
-        canvas[prop].render.call(mask, ctx, true);
-      }
+      const transformed = transform(ctx, this);
+      renderMask(ctx, mask);
 
       if (!isOffset) {
-        ctx.font = [
-          this._style,
-          this._weight,
-          this._size + 'px/' + this._leading + 'px',
-          this._family,
-        ].join(' ');
+        ctx.font = getFont(this);
       }
-
       ctx.textAlign = alignment;
       ctx.textBaseline = baseline;
       ctx.direction = direction;
-
-      // Styles
-      if (fill) {
-        if (typeof fill === 'string') {
-          ctx.fillStyle = fill;
-        } else {
-          const prop = canvas.getRendererType(fill._renderer.type);
-          canvas[prop].render.call(fill, ctx, this);
-          ctx.fillStyle = fill._renderer.effect;
-        }
-      }
-      if (stroke) {
-        if (typeof stroke === 'string') {
-          ctx.strokeStyle = stroke;
-        } else {
-          const prop = canvas.getRendererType(stroke._renderer.type);
-          canvas[prop].render.call(stroke, ctx, this);
-          ctx.strokeStyle = stroke._renderer.effect;
-        }
-        if (linewidth) {
-          ctx.lineWidth = getEffectiveStrokeWidth(this);
-        }
-      }
-      if (dashes && dashes.length > 0) {
-        ctx.lineDashOffset = dashes.offset || 0;
-        ctx.setLineDash(dashes);
-      }
+      applyStyles(ctx, this, canvas, fill, stroke, dashes);
 
       if (!clip && !parentClipped) {
-        if (!canvas.isHidden.test(fill)) {
-          ctx.globalAlpha = opacity * this._fillOpacity;
-          if (fill._renderer && fill._renderer.offset) {
-            sx = fill._renderer.scale.x;
-            sy = fill._renderer.scale.y;
-
-            ctx.save();
-            ctx.translate(-fill._renderer.offset.x, -fill._renderer.offset.y);
-            ctx.scale(sx, sy);
-
-            a = this._size / fill._renderer.scale.y;
-            b = this._leading / fill._renderer.scale.y;
-            ctx.font = [
-              this._style,
-              this._weight,
-              a + 'px/',
-              b + 'px',
-              this._family,
-            ].join(' ');
-
-            c = fill._renderer.offset.x / fill._renderer.scale.x;
-            d = fill._renderer.offset.y / fill._renderer.scale.y;
-
-            ctx.fillText(this.value, c, d);
-            ctx.restore();
-          } else {
-            ctx.fillText(this.value, 0, 0);
-          }
-        }
-
-        if (!canvas.isHidden.test(stroke)) {
-          ctx.globalAlpha = opacity * this._strokeOpacity;
-          if (stroke._renderer && stroke._renderer.offset) {
-            sx = stroke._renderer.scale.x;
-            sy = stroke._renderer.scale.y;
-
-            ctx.save();
-            ctx.translate(
-              -stroke._renderer.offset.x,
-              -stroke._renderer.offset.y
-            );
-            ctx.scale(sx, sy);
-
-            a = this._size / stroke._renderer.scale.y;
-            b = this._leading / stroke._renderer.scale.y;
-            ctx.font = [
-              this._style,
-              this._weight,
-              a + 'px/',
-              b + 'px',
-              this._family,
-            ].join(' ');
-
-            c = stroke._renderer.offset.x / stroke._renderer.scale.x;
-            d = stroke._renderer.offset.y / stroke._renderer.scale.y;
-            e = linewidth / stroke._renderer.scale.x;
-
-            ctx.lineWidth = e;
-            ctx.strokeText(this.value, c, d);
-            ctx.restore();
-          } else {
-            ctx.strokeText(this.value, 0, 0);
-          }
-        }
+        paintText(ctx, this, canvas, fill, stroke, opacity);
       }
+      decorateText(ctx, this, decoration, opacity, alignment, baseline);
 
-      // Handle text-decoration
-      if (/(underline|strikethrough)/i.test(decoration)) {
-        const metrics = ctx.measureText(this.value);
-        let scalar = 1;
-
-        switch (decoration) {
-          case 'underline':
-            y1 = metrics.actualBoundingBoxDescent;
-            y2 = metrics.actualBoundingBoxDescent;
-            break;
-          case 'strikethrough':
-            y1 = 0;
-            y2 = 0;
-            scalar = 0.5;
-            break;
-        }
-
-        switch (baseline) {
-          case 'top':
-            y1 += this._size * scalar;
-            y2 += this._size * scalar;
-            break;
-          case 'baseline':
-          case 'bottom':
-            y1 -= this._size * scalar;
-            y2 -= this._size * scalar;
-            break;
-        }
-
-        switch (alignment) {
-          case 'left':
-          case 'start':
-            x1 = 0;
-            x2 = metrics.width;
-            break;
-          case 'right':
-          case 'end':
-            x1 = -metrics.width;
-            x2 = 0;
-            break;
-          default:
-            x1 = -metrics.width / 2;
-            x2 = metrics.width / 2;
-        }
-
-        ctx.lineWidth = Math.max(Math.floor(this._size / 15), 1);
-        ctx.globalAlpha = opacity * this._fillOpacity;
-        ctx.strokeStyle = ctx.fillStyle;
-
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
-
-      if (!defaultMatrix) {
+      if (transformed) {
         ctx.restore();
       }
 
@@ -821,15 +589,7 @@ const canvas = {
         ctx.clip();
       }
 
-      if (dashes && dashes.length > 0) {
-        ctx.setLineDash(emptyArray);
-      }
-
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
-
-      return this.flagReset();
+      return finishShape(ctx, this, dashes);
     },
   },
 
@@ -839,9 +599,7 @@ const canvas = {
         return;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
 
@@ -874,9 +632,7 @@ const canvas = {
         }
       }
 
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -888,9 +644,7 @@ const canvas = {
         return;
       }
 
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
 
@@ -925,7 +679,7 @@ const canvas = {
           0,
           fx,
           fy,
-          radius
+          radius,
         );
 
         for (let i = 0; i < this.stops.length; i++) {
@@ -934,9 +688,7 @@ const canvas = {
         }
       }
 
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -944,13 +696,9 @@ const canvas = {
 
   texture: {
     render: function (ctx) {
-      if (_.isFunction(this._renderer.onBeforeRender)) {
-        this._renderer.onBeforeRender();
-      }
+      callHook(this, 'onBeforeRender');
 
       this._update();
-
-      const image = this.image;
 
       if (
         !this._renderer.effect ||
@@ -963,27 +711,7 @@ const canvas = {
         this._renderer.effect = ctx.createPattern(this.image, this._repeat);
       }
 
-      if (this._flagOffset || this._flagLoaded || this._flagScale) {
-        if (!(this._renderer.offset instanceof Vector)) {
-          this._renderer.offset = new Vector();
-        }
-
-        this._renderer.offset.x = -this._offset.x;
-        this._renderer.offset.y = -this._offset.y;
-
-        if (image) {
-          this._renderer.offset.x += image.width / 2;
-          this._renderer.offset.y += image.height / 2;
-
-          if (this._scale instanceof Vector) {
-            this._renderer.offset.x *= this._scale.x;
-            this._renderer.offset.y *= this._scale.y;
-          } else {
-            this._renderer.offset.x *= this._scale;
-            this._renderer.offset.y *= this._scale;
-          }
-        }
-      }
+      updateTextureOffset(this);
 
       if (this._flagScale || this._flagLoaded) {
         if (!(this._renderer.scale instanceof Vector)) {
@@ -997,9 +725,7 @@ const canvas = {
         }
       }
 
-      if (_.isFunction(this._renderer.onAfterRender)) {
-        this._renderer.onAfterRender();
-      }
+      callHook(this, 'onAfterRender');
 
       return this.flagReset();
     },
@@ -1015,7 +741,7 @@ const canvas = {
     sweepFlag,
     xAxisRotation,
     x,
-    y
+    y,
   ) {
     xAxisRotation = (xAxisRotation * Math.PI) / 180;
 
@@ -1069,7 +795,7 @@ const canvas = {
         (x1p - cxp) / rx,
         (y1p - cyp) / ry,
         (-x1p - cxp) / rx,
-        (-y1p - cyp) / ry
+        (-y1p - cyp) / ry,
       ) % TWO_PI;
 
     const endAngle = startAngle + delta;
@@ -1085,7 +811,7 @@ const canvas = {
       startAngle,
       endAngle,
       clockwise,
-      xAxisRotation
+      xAxisRotation,
     );
   },
 };
@@ -1208,7 +934,7 @@ function renderArcEstimate(
   startAngle,
   endAngle,
   clockwise,
-  xAxisRotation
+  xAxisRotation,
 ) {
   const delta = endAngle - startAngle;
   const epsilon = Curve.Tolerance.epsilon;

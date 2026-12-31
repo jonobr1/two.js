@@ -2,6 +2,7 @@ import { Commands } from './utils/path-commands.js';
 import { Events } from './events.js';
 import { Vector } from './vector.js';
 import { toFixed } from './utils/math.js';
+import { defineProperties } from './utils/scalar-property.js';
 
 /**
  * @class
@@ -41,9 +42,7 @@ export class Anchor extends Vector {
   ) {
     super(x, y);
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.command = command;
     this.relative = true;

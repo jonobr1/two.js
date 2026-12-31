@@ -8,6 +8,25 @@ const cos = Math.cos,
   tan = Math.tan;
 const array = [];
 
+// The order of the elements in `toArray` and `toTransformArray`.
+const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const affine = [0, 1, 2, 3, 4, 5];
+const columns = [0, 3, 6, 1, 4, 7, 2, 5, 8];
+const transform = [0, 3, 1, 4, 2, 5];
+
+// Returns the elements in the given order, or writes them to the output.
+function pick(elements, order, output) {
+  const result = output || [];
+  if (output && output.buffer === elements.buffer) {
+    // Don't read what was already written
+    elements = elements.slice();
+  }
+  for (let i = 0; i < order.length; i++) {
+    result[i] = elements[order[i]];
+  }
+  return output ? undefined : result;
+}
+
 /**
  * @name Two.Matrix
  * @class
@@ -467,55 +486,7 @@ export class Matrix extends Events {
    * @description Create a transform array. Used for the Two.js rendering APIs.
    */
   toTransformArray(fullMatrix, output) {
-    const elements = this.elements;
-    const hasOutput = !!output;
-
-    const a = elements[0];
-    const b = elements[1];
-    const c = elements[2];
-    const d = elements[3];
-    const e = elements[4];
-    const f = elements[5];
-
-    if (fullMatrix) {
-      const g = elements[6];
-      const h = elements[7];
-      const i = elements[8];
-
-      if (hasOutput) {
-        output[0] = a;
-        output[1] = d;
-        output[2] = g;
-        output[3] = b;
-        output[4] = e;
-        output[5] = h;
-        output[6] = c;
-        output[7] = f;
-        output[8] = i;
-        return;
-      }
-
-      return [a, d, g, b, e, h, c, f, i];
-    }
-
-    if (hasOutput) {
-      output[0] = a;
-      output[1] = d;
-      output[2] = b;
-      output[3] = e;
-      output[4] = c;
-      output[5] = f;
-      return;
-    }
-
-    return [
-      a,
-      d,
-      b,
-      e,
-      c,
-      f, // Specific format see LN:19
-    ];
+    return pick(this.elements, fullMatrix ? columns : transform, output);
   }
 
   /**
@@ -526,48 +497,7 @@ export class Matrix extends Events {
    * @description Create a transform array. Used for the Two.js rendering APIs.
    */
   toArray(fullMatrix, output) {
-    const elements = this.elements;
-    const hasOutput = !!output;
-
-    const a = elements[0];
-    const b = elements[1];
-    const c = elements[2];
-    const d = elements[3];
-    const e = elements[4];
-    const f = elements[5];
-
-    if (fullMatrix) {
-      const g = elements[6];
-      const h = elements[7];
-      const i = elements[8];
-
-      if (hasOutput) {
-        output[0] = a;
-        output[1] = b;
-        output[2] = c;
-        output[3] = d;
-        output[4] = e;
-        output[5] = f;
-        output[6] = g;
-        output[7] = h;
-        output[8] = i;
-        return;
-      }
-
-      return [a, b, c, d, e, f, g, h, i];
-    }
-
-    if (hasOutput) {
-      output[0] = a;
-      output[1] = b;
-      output[2] = c;
-      output[3] = d;
-      output[4] = e;
-      output[5] = f;
-      return;
-    }
-
-    return [a, b, c, d, e, f];
+    return pick(this.elements, fullMatrix ? rows : affine, output);
   }
 
   /**

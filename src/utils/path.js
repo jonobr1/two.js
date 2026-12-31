@@ -1,10 +1,34 @@
-import { lerp, mod } from './math.js';
+import { HALF_PI, lerp, mod, TWO_PI } from './math.js';
 import { Commands } from './path-commands.js';
 
 import { Vector } from '../vector.js';
 import { Anchor } from '../anchor.js';
 
 const EPSILON = Number.EPSILON;
+
+// Spreads the vertices of a circle or ellipse. The segments are the number of
+// curves that the length of the handles is calculated for.
+function placeOnEllipse(shape, radiusX, radiusY, segments) {
+  const { vertices, _closed: closed } = shape;
+  const length = vertices.length;
+  const last = !closed && length > 2 ? length - 1 : length;
+
+  // Coefficient for approximating circular arcs with Bezier curves
+  const c = (4 / 3) * Math.tan(Math.PI / (segments * 2));
+  const { cos, sin } = Math;
+
+  for (let i = 0; i < length; i++) {
+    const v = vertices[i];
+    const theta = (i / last) * TWO_PI;
+    const left = theta - HALF_PI;
+    const right = theta + HALF_PI;
+
+    v.command = i === 0 ? Commands.move : Commands.curve;
+    v.set(radiusX * cos(theta), radiusY * sin(theta));
+    v.controls.left.set(radiusX * c * cos(left), radiusY * c * sin(left));
+    v.controls.right.set(radiusX * c * cos(right), radiusY * c * sin(right));
+  }
+}
 
 function isRelativeAnchor(anchor) {
   return !(typeof anchor.relative === 'boolean') || !!anchor.relative;
@@ -329,6 +353,7 @@ function applyLocalSmooth(vertices, from, to, closed, loop, options) {
 }
 
 export {
+  placeOnEllipse,
   isRelativeAnchor,
   setHandleComponent,
   clearHandleComponent,

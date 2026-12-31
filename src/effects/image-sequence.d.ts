@@ -60,12 +60,6 @@ declare module 'two.js/src/effects/image-sequence' {
      */
     private _flagTextures;
     /**
-     * @name Two.ImageSequence#_flagFrameRate
-     * @private
-     * @property {Boolean} - Determines whether the {@link Two.ImageSequence#frameRate} needs updating.
-     */
-    private _flagFrameRate;
-    /**
      * @name Two.ImageSequence#_flagIndex
      * @private
      * @property {Boolean} - Determines whether the {@link Two.ImageSequence#index} needs updating.
@@ -77,12 +71,6 @@ declare module 'two.js/src/effects/image-sequence' {
      * @property {Number} - Number of frames for a given {@link Two.ImageSequence}.
      */
     private _amount;
-    /**
-     * @name Two.ImageSequence#_duration
-     * @private
-     * @property {Number} - Number of milliseconds a {@link Two.ImageSequence}.
-     */
-    private _duration;
     /**
      * @name Two.ImageSequence#_index
      * @private

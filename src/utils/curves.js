@@ -3,7 +3,6 @@ import { Commands } from './path-commands.js';
 
 import { Anchor } from '../anchor.js';
 import { Vector } from '../vector.js';
-import { Constants } from '../constants.js';
 
 /**
  * @name Two.Utils.Curve
@@ -401,43 +400,6 @@ function getReflection(a, b, relative) {
   );
 }
 
-/**
- * @name Two.Utils.getAnchorsFromArcData
- * @function
- * @param {Vector} center
- * @param {Number} xAxisRotation
- * @param {Number} rx - x radius
- * @param {Number} ry - y radius
- * @param {Number} ts
- * @param {Number} td
- * @param {Boolean} [ccw=false] - Set path traversal to counter-clockwise
- */
-function getAnchorsFromArcData(center, xAxisRotation, rx, ry, ts, td, ccw) {
-  const resolution = Constants.Resolution;
-  const anchors = [];
-
-  for (let i = 0; i < resolution; i++) {
-    let pct = (i + 1) / resolution;
-    if (ccw) {
-      pct = 1 - pct;
-    }
-
-    const theta = pct * td + ts;
-    const x = rx * Math.cos(theta);
-    const y = ry * Math.sin(theta);
-
-    // x += center.x;
-    // y += center.y;
-
-    const anchor = new Anchor(x, y);
-    anchor.command = Commands.line;
-
-    // TODO: Calculate control points here...
-
-    anchors.push(anchor);
-  }
-}
-
 export {
   Curve,
   getComponentOnCubicBezier,
@@ -448,5 +410,4 @@ export {
   getCurveFromPoints,
   getControlPoints,
   getReflection,
-  getAnchorsFromArcData,
 };

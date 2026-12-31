@@ -3,7 +3,12 @@ import { TWO_PI } from '../utils/math.js';
 
 import { Path } from '../path.js';
 import { Anchor } from '../anchor.js';
-import { scalarProperty } from '../utils/scalar-property.js';
+import { defineProperties, scalarProperty } from '../utils/scalar-property.js';
+import {
+  copyNumbers,
+  restoreId,
+  writeProperties,
+} from '../utils/serialize.js';
 
 const cos = Math.cos,
   sin = Math.sin;
@@ -71,9 +76,7 @@ export class Star extends Path {
 
     this._renderer.type = 'star';
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     this.closed = true;
     this.automatic = false;
@@ -127,13 +130,7 @@ export class Star extends Path {
    * @nota-bene Works in conjunction with {@link Two.Star#toObject}
    */
   static fromObject(obj) {
-    const star = new Star().copy(obj);
-
-    if ('id' in obj) {
-      star.id = obj.id;
-    }
-
-    return star;
+    return restoreId(new Star().copy(obj), obj);
   }
 
   /**
@@ -143,16 +140,8 @@ export class Star extends Path {
    * @description Copy the properties of one {@link Two.Star} onto another.
    */
   copy(star) {
-    super.copy.call(this, star);
-
-    for (let i = 0; i < Star.Properties.length; i++) {
-      const k = Star.Properties[i];
-      if (k in star && typeof star[k] === 'number') {
-        this[k] = star[k];
-      }
-    }
-
-    return this;
+    super.copy(star);
+    return copyNumbers(this, star, Star.Properties);
   }
 
   /**
@@ -257,16 +246,12 @@ export class Star extends Path {
    * @description Return a JSON compatible plain object that represents the path.
    */
   toObject() {
-    const object = super.toObject.call(this);
-
-    object.renderer.type = 'star';
-
-    for (let i = 0; i < Star.Properties.length; i++) {
-      const k = Star.Properties[i];
-      object[k] = this[k];
-    }
-
-    return object;
+    return writeProperties(
+      super.toObject(),
+      'star',
+      this,
+      Star.Properties
+    );
   }
 }
 

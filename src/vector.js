@@ -1,5 +1,6 @@
 import { Events } from './events.js';
 import { toFixed } from './utils/math.js';
+import { defineProperties } from './utils/scalar-property.js';
 
 const proto = {
   x: {
@@ -55,9 +56,7 @@ export class Vector extends Events {
   constructor(x = 0, y = 0) {
     super();
 
-    for (let prop in proto) {
-      Object.defineProperty(this, prop, proto[prop]);
-    }
+    defineProperties(this, proto);
 
     /**
      * @name Two.Vector#x
