@@ -14,6 +14,7 @@ const tags = new Set([
 ]);
 const presentation = [
   'fill', 'stroke', 'color', 'opacity', 'fill-opacity', 'stroke-opacity',
+  'fill-rule', 'clip-rule',
   'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
   'stroke-dasharray', 'stroke-dashoffset', 'display', 'visibility',
   'clip-path', 'font-family', 'font-size', 'font-weight', 'font-style',
@@ -33,6 +34,7 @@ const raster = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z\d+/=\s]+$/i;
 const nonInherited = /^(display|opacity|clip-path|stop-color|stop-opacity)$/;
 const initialStyles = {
   fill: '#000', stroke: 'none', color: '#000', opacity: '1',
+  'fill-rule': 'nonzero', 'clip-rule': 'nonzero',
   'fill-opacity': '1', 'stroke-opacity': '1', 'stroke-width': '1',
   'stroke-linecap': 'butt', 'stroke-linejoin': 'miter', 'stroke-miterlimit': '4',
   'stroke-dasharray': 'none', 'stroke-dashoffset': '0', display: 'inline',

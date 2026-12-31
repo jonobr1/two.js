@@ -148,6 +148,13 @@ export class Path extends Shape {
   _flagMiter = true;
 
   /**
+   * @name Two.Path#_flagFillRule
+   * @private
+   * @property {Boolean} - Determines whether the {@link Two.Path#fillRule} needs updating.
+   */
+  _flagFillRule = false;
+
+  /**
    * @name Two.Path#_flagStrokeAttenuation
    * @private
    * @property {Boolean} - Determines whether the {@link Two.Path#strokeAttenuation} needs updating.
@@ -234,6 +241,13 @@ export class Path extends Shape {
    * @see {@link Two.Path#miter}
    */
   _miter = 4;
+
+  /**
+   * @name Two.Path#_fillRule
+   * @private
+   * @see {@link Two.Path#fillRule}
+   */
+  _fillRule = 'nonzero';
 
   /**
    * @name Two.Path#_closed
@@ -408,6 +422,13 @@ export class Path extends Shape {
     this.miter = 4; // Default of Adobe Illustrator
 
     /**
+     * @name Two.Path#fillRule
+     * @property {String} - Either `'nonzero'` or `'evenodd'`. Determines which areas are inside of a path that overlaps itself or has several subpaths. Defaults to `'nonzero'`.
+     * @see {@link https://www.w3.org/TR/SVG11/painting.html#FillRuleProperty}
+     */
+    this.fillRule = 'nonzero';
+
+    /**
      * @name Two.Path#vertices
      * @property {Two.Anchor[]} - An ordered list of anchor points for rendering the path.
      * @description A list of {@link Two.Anchor} objects that consist of what form the path takes.
@@ -451,6 +472,7 @@ export class Path extends Shape {
     'cap',
     'join',
     'miter',
+    'fillRule',
     'closed',
     'curved',
     'automatic',
@@ -908,7 +930,7 @@ export class Path extends Shape {
     const { polygons, segments } = buildPathHitParts(this, precision);
 
     if (fillTest && polygons.length > 0) {
-      if (fillContains(polygons, matrix, px, py)) {
+      if (fillContains(polygons, matrix, px, py, this._fillRule)) {
         return true;
       }
     }
@@ -1667,6 +1689,7 @@ export class Path extends Shape {
       this._flagCap =
       this._flagJoin =
       this._flagMiter =
+      this._flagFillRule =
       this._flagClip =
       this._flagStrokeAttenuation =
         false;
@@ -1686,6 +1709,7 @@ const proto = {
   cap: scalarProperty('cap'),
   join: scalarProperty('join'),
   miter: scalarProperty('miter'),
+  fillRule: scalarProperty('fillRule'),
 
   fill: {
     enumerable: true,

@@ -274,7 +274,7 @@ function buildPathHitParts(path, precision = DEFAULT_PRECISION) {
   return { polygons, segments };
 }
 
-function pointInPolygons(polygons, x, y, tolerance = 0) {
+function pointInPolygons(polygons, x, y, tolerance = 0, fillRule) {
   const toleranceSquared = tolerance * tolerance;
   let winding = 0;
 
@@ -319,11 +319,12 @@ function pointInPolygons(polygons, x, y, tolerance = 0) {
     }
   }
 
-  return winding !== 0;
+  // Every crossing adds or subtracts one, so an odd sum means an odd count.
+  return fillRule === 'evenodd' ? winding % 2 !== 0 : winding !== 0;
 }
 
 // Compares in world pixels, the unit of the rounding allowance.
-function fillContains(polygons, matrix, x, y) {
+function fillContains(polygons, matrix, x, y, fillRule) {
   const e = matrix.elements;
   const size = 1 + Math.abs(x) + Math.abs(y) + Math.abs(e[2]) + Math.abs(e[5]);
   const rounding = Math.min(size * ROUNDING, MAX_ROUNDING);
@@ -337,7 +338,7 @@ function fillContains(polygons, matrix, x, y) {
     )
   );
 
-  return pointInPolygons(projected, x, y, rounding);
+  return pointInPolygons(projected, x, y, rounding, fillRule);
 }
 
 function distanceToSegmentSquared(x, y, a, b) {

@@ -116,6 +116,9 @@ group.add(path);
 path = new Two.Path([new Two.Anchor(-1, 0), new Two.Anchor(1, 0)]);
 path.closed = false;
 path.automatic = true;
+path.fillRule = 'evenodd';
+// @ts-expect-error A fill rule is either nonzero or evenodd.
+path.fillRule = 'odd';
 
 path.position.set(two.width / 2, two.height / 2);
 path.scale = new Two.Vector(1, 1);

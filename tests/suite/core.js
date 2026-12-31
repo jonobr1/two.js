@@ -1213,6 +1213,197 @@ QUnit.test('Two', function (assert) {
   assert.equal(two.scene.children.length, 0, 'Clears children correctly');
 });
 
+QUnit.test('Two.Path.fillRule', function (assert) {
+  // Two squares in the same direction, one inside of the other.
+  var path = new Two.Path(
+    [
+      new Two.Anchor(0, 0, 0, 0, 0, 0, Two.Commands.move),
+      new Two.Anchor(90, 0, 0, 0, 0, 0, Two.Commands.line),
+      new Two.Anchor(90, 90, 0, 0, 0, 0, Two.Commands.line),
+      new Two.Anchor(0, 90, 0, 0, 0, 0, Two.Commands.line),
+      new Two.Anchor(0, 0, 0, 0, 0, 0, Two.Commands.close),
+      new Two.Anchor(30, 30, 0, 0, 0, 0, Two.Commands.move),
+      new Two.Anchor(60, 30, 0, 0, 0, 0, Two.Commands.line),
+      new Two.Anchor(60, 60, 0, 0, 0, 0, Two.Commands.line),
+      new Two.Anchor(30, 60, 0, 0, 0, 0, Two.Commands.line),
+    ],
+    true,
+    false,
+    true
+  );
+  path.fill = 'red';
+  path.noStroke();
+
+  assert.equal(path.fillRule, 'nonzero', 'nonzero is the default');
+  assert.ok(path.contains(45, 45), 'The inner square is inside');
+
+  path.fillRule = 'evenodd';
+  assert.notOk(path.contains(45, 45), 'evenodd makes the inner square a hole');
+  assert.ok(path.contains(15, 15), 'The area around it stays inside');
+  assert.equal(path.clone().fillRule, 'evenodd', 'clone keeps it');
+  assert.equal(
+    Two.Path.fromObject(JSON.parse(JSON.stringify(path))).fillRule,
+    'evenodd',
+    'JSON keeps it'
+  );
+
+  var types = [Two.Types.canvas, Two.Types.svg];
+  if (document.createElement('canvas').getContext('webgl')) {
+    types.push(Two.Types.webgl);
+  }
+
+  types.forEach(function (type) {
+    var two = new Two({ type: type, width: 90, height: 90, ratio: 1 });
+    var shape = path.clone(two.scene);
+    var mask = path.clone();
+    var masked = two.makeRectangle(45, 45, 90, 90);
+    var element = two.renderer.domElement;
+
+    var read = function () {
+      two.update();
+      if (type === Two.Types.svg) {
+        return shape._renderer.elem.getAttribute('fill-rule');
+      }
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(element, 0, 0);
+      return [15, 45].map(function (n) {
+        return ctx.getImageData(n, n, 1, 1).data[3];
+      });
+    };
+
+    masked.visible = false;
+    var isSVG = type === Two.Types.svg;
+    assert.deepEqual(read(), isSVG ? 'evenodd' : [255, 0], type + ' evenodd');
+    shape.fillRule = 'nonzero';
+    assert.deepEqual(read(), isSVG ? 'nonzero' : [255, 255], type + ' nonzero');
+
+    shape.visible = false;
+    masked.visible = true;
+    masked.fill = 'red';
+    masked.noStroke();
+    masked.mask = mask;
+    mask.position.set(-45, -45);
+    if (isSVG) {
+      two.update();
+      assert.equal(mask._renderer.elem.getAttribute('clip-rule'), 'evenodd');
+    } else {
+      assert.deepEqual(read(), [255, 0], type + ' masks with evenodd');
+    }
+    two.release();
+  });
+});
+
+QUnit.test('SVG fill and clip rules', function (assert) {
+  assert.expect(6);
+  var done = assert.async();
+  var two = new Two({
+    width: 400,
+    height: 400,
+  });
+  var d = 'd="M0 0 h90 v90 h-90 z M30 30 h30 v30 h-30 z"';
+  var markup =
+    '<svg xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><clipPath id="holes"><path clip-rule="evenodd" ' + d + '/></clipPath></defs>' +
+    '<path ' + d + '/>' +
+    '<g fill-rule="evenodd"><path ' + d + '/></g>' +
+    '<path style="fill-rule: evenodd" clip-path="url(#holes)" ' + d + '/>' +
+    '</svg>';
+
+  var check = function (group, name) {
+    var paths = group.getByType(Two.Path);
+    assert.deepEqual(
+      paths.map(function (path) {
+        return path.fillRule;
+      }),
+      ['nonzero', 'evenodd', 'evenodd'],
+      name + ' reads and inherits the fill rule'
+    );
+    assert.equal(paths[2].mask.fillRule, 'evenodd', name + ' reads the clip rule');
+    assert.notOk(paths[1].contains(45, 45), name + ' leaves the hole open');
+  };
+
+  var svg = QUnit.Utils.textToDOM(markup)[0];
+  check(two.interpret(svg, false, false), 'Two.interpret');
+
+  two.load(markup, function (group) {
+    check(group, 'Two.load');
+    done();
+  });
+});
+
+QUnit.test('SVG clip rules of nodes outside of the page', function (assert) {
+  var two = new Two({ width: 400, height: 400 });
+  var d = 'd="M0 0 h90 v90 h-90 z M30 30 h30 v30 h-30 z"';
+  [
+    ['', 'style="clip-rule: evenodd"'],
+    ['clip-rule="evenodd"', ''],
+    ['style="clip-rule: evenodd"', ''],
+    ['clip-rule="evenodd"', 'clip-rule="inherit"'],
+    ['', 'clip-rule="nonzero" style="clip-rule: evenodd"'],
+  ].forEach(function (rules) {
+    var svg = new window.DOMParser().parseFromString(
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+        '<defs><clipPath id="holes" ' + rules[0] + '><path ' + rules[1] + ' ' + d + '/></clipPath></defs>' +
+        '<path clip-path="url(#holes)" ' + d + '/></svg>',
+      'image/svg+xml'
+    ).documentElement;
+    var path = two.interpret(svg, false, false).getByType(Two.Path)[0];
+    assert.equal(path.mask.fillRule, 'evenodd', rules.join(' '));
+  });
+});
+
+QUnit.test('SVG fill and clip rules that are inherited or reused', function (assert) {
+  assert.expect(14);
+  var done = assert.async();
+  var two = new Two({ width: 400, height: 400 });
+  var d = 'd="M0 0 h90 v90 h-90 z M30 30 h30 v30 h-30 z"';
+  var markup =
+    '<svg xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><path id="shape" clip-rule="evenodd" ' + d + '/>' +
+    '<clipPath id="reused"><use href="#shape" /></clipPath></defs>' +
+    '<path fill-rule="nonzero" style="fill-rule: evenodd" ' + d + '/>' +
+    '<g fill-rule="evenodd"><path fill-rule="inherit" ' + d + '/></g>' +
+    '<g fill-rule="evenodd"><path fill-rule="nonzero" ' + d + '/></g>' +
+    '<path clip-path="url(#reused)" ' + d + '/>' +
+    '<g fill-rule="evenodd"><g><path ' + d + '/></g></g>' +
+    '</svg>';
+
+  var check = function (group, name) {
+    var paths = group.getByType(Two.Path);
+    assert.equal(paths[0].fillRule, 'evenodd', name + ' prefers the style');
+    assert.equal(paths[1].fillRule, 'evenodd', name + ' inherits');
+    assert.equal(paths[2].fillRule, 'nonzero', name + ' replaces an inherited rule');
+    assert.equal(paths[4].fillRule, 'evenodd', name + ' inherits from a distant group');
+  };
+  var checkMask = function (group, name) {
+    var mask = group.getByType(Two.Path)[3].mask;
+    assert.equal(mask.fillRule, 'evenodd', name + ' reads the rule of a reused shape');
+  };
+
+  var svg = QUnit.Utils.textToDOM(markup)[0];
+  var group = two.interpret(svg, false, false);
+  check(group, 'Outside of the page');
+  checkMask(group, 'Outside of the page');
+
+  document.body.appendChild(svg);
+  try {
+    check(two.interpret(svg, false, false), 'In the page');
+    svg.querySelector('#shape').removeAttribute('clip-rule');
+    var style = document.createElementNS(svg.namespaceURI, 'style');
+    style.textContent = '#shape { clip-rule: evenodd; }';
+    svg.appendChild(style);
+    checkMask(two.interpret(svg, false, false), 'A style sheet');
+  } finally {
+    svg.remove();
+  }
+
+  two.load(markup, function (group) {
+    check(group, 'Two.load');
+    done();
+  });
+});
+
 QUnit.test('Two.Path Object Conversion', function (assert) {
   assert.expect(9);
 
