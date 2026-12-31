@@ -35,6 +35,16 @@ const multiplyMatrix = Matrix.Multiply,
 
 const quad = new NumArray([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]);
 
+// A parent can change the scale of a shape, and setSize the ratio. A texture that
+// was drawn for other ones is blurry.
+function textureScaled(shape, ratio) {
+  const { texture, scale, drawnScaleX, drawnScaleY, drawnRatio } = shape._renderer;
+  return (
+    !!texture &&
+    (drawnRatio !== ratio || drawnScaleX !== scale.x || drawnScaleY !== scale.y)
+  );
+}
+
 function strokeWidthChanged(shape, matrixChanged) {
   return (
     shape._flagLinewidth ||
@@ -611,7 +621,7 @@ const webgl = {
         gl.colorMask(true, true, true, true);
       }
 
-      if (flagTexture) {
+      if (flagTexture || textureScaled(this, gl.renderer.ratio)) {
         if (!this._renderer.rect) {
           this._renderer.rect = {};
         }
@@ -916,7 +926,8 @@ const webgl = {
         gl.bufferData(gl.ARRAY_BUFFER, new NumArray(commands), gl.STATIC_DRAW);
       }
 
-      if (flagTexture) {
+      // The texture of points only depends on the ratio
+      if (flagTexture || this._renderer.drawnRatio !== gl.renderer.ratio) {
         this._renderer.opacity = this._opacity * parent._renderer.opacity;
 
         webgl.updateTexture.call(webgl, gl, this);
@@ -1370,7 +1381,7 @@ const webgl = {
         gl.colorMask(true, true, true, true);
       }
 
-      if (flagTexture) {
+      if (flagTexture || textureScaled(this, gl.renderer.ratio)) {
         if (!this._renderer.rect) {
           this._renderer.rect = {};
         }
@@ -1629,6 +1640,9 @@ const webgl = {
     const prop = CanvasRenderer.Utils.getRendererType(elem._renderer.type);
     const strokeWidth = getEffectiveStrokeWidth(elem);
     this[prop].updateCanvas.call(webgl, gl, elem, strokeWidth);
+    elem._renderer.drawnRatio = gl.renderer.ratio;
+    elem._renderer.drawnScaleX = elem._renderer.scale.x;
+    elem._renderer.drawnScaleY = elem._renderer.scale.y;
 
     if (this.canvas.width <= 0 || this.canvas.height <= 0) {
       if (elem._renderer.texture) {
