@@ -334,6 +334,45 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Arcs without a radius are straight lines', function (assert) {
+    var two = new Two({
+      type: Two.Types.webgl,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+    var path = new Two.Path([
+      new Two.Anchor(-40, 30, 0, 0, 0, 0, Two.Commands.move),
+      new Two.Anchor(30, 30, 0, 0, 0, 0, Two.Commands.arc),
+      new Two.Anchor(30, -40, 0, 0, 0, 0, Two.Commands.line),
+    ], true, false, true);
+    two.add(path);
+    path.position.set(50, 50);
+    path.fill = 'red';
+    path.noStroke();
+
+    function read(x, y) {
+      two.update();
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return Array.prototype.join.call(ctx.getImageData(x, y, 1, 1).data);
+    }
+
+    [
+      [0, 0],
+      [0, 20],
+      [20, 0],
+    ].forEach(function (radii) {
+      var arc = path.vertices[1];
+      arc.rx = radii[0];
+      arc.ry = radii[1];
+      assert.equal(read(70, 60), '255,0,0,255', 'inside, radii ' + radii);
+      assert.equal(read(30, 30), '0,0,0,0', 'outside, radii ' + radii);
+    });
+  });
+
   QUnit.test('two.makeImage (Mode: fit)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
