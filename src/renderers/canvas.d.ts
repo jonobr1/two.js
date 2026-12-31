@@ -21,6 +21,7 @@ declare module 'two.js/src/renderers/canvas' {
         middle: string;
         right: string;
       };
+      fillPath: (ctx: any, fill: any) => void;
       group: {
         renderChild: (child: any) => void;
         render: (ctx: any) => any;
@@ -43,6 +44,8 @@ declare module 'two.js/src/renderers/canvas' {
       texture: {
         render: (ctx: any) => any;
       };
+      getGradientBox: (gradient: any, shape: any) => any;
+      isSameBox: (a: any, b: any) => boolean;
       renderSvgArcCommand: (
         ctx: any,
         ax: any,

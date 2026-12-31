@@ -11,11 +11,14 @@ import { getRatio } from '../utils/device-pixel-ratio.js';
 import { _ } from '../utils/underscore.js';
 
 import { Group } from '../group.js';
+import { Text } from '../text.js';
 import { Vector } from '../vector.js';
 import { Constants } from '../constants.js';
 
 // Constants
 const emptyArray = [];
+const emptyBox = { left: 0, top: 0, width: 0, height: 0 };
+const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const max = Math.max,
   min = Math.min,
   abs = Math.abs,
@@ -59,6 +62,35 @@ const canvas = {
       ctx.fill();
     }
 
+    ctx.restore();
+  },
+
+  fillPath: function (ctx, fill) {
+    const box = fill._renderer && fill._renderer.box;
+
+    if (
+      !box ||
+      fill._renderer.type !== 'radial-gradient' ||
+      !box.width ||
+      !box.height ||
+      box.width === box.height
+    ) {
+      ctx.fill();
+      return;
+    }
+
+    // A canvas only has circular gradients. The path is already defined, so
+    // stretching the context around the center of the circle turns the gradient
+    // into an ellipse and leaves the path alone.
+    const size = Math.min(box.width, box.height);
+    const x = box.left + fill.center._x * box.width;
+    const y = box.top + fill.center._y * box.height;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(box.width / size, box.height / size);
+    ctx.translate(-x, -y);
+    ctx.fill();
     ctx.restore();
   },
 
@@ -395,7 +427,7 @@ const canvas = {
           if (isOffset) {
             canvas.fillTransformedPath(ctx, fill);
           } else {
-            ctx.fill();
+            canvas.fillPath(ctx, fill);
           }
         }
         if (!canvas.isHidden.test(stroke)) {
@@ -845,27 +877,29 @@ const canvas = {
 
       this._update();
 
+      const box = canvas.getGradientBox(this, parent);
+
       if (
         !this._renderer.effect ||
         this._flagEndPoints ||
         this._flagStops ||
-        this._flagUnits
+        this._flagUnits ||
+        !canvas.isSameBox(box, this._renderer.box)
       ) {
-        let rect;
         let lx = this.left._x;
         let ly = this.left._y;
         let rx = this.right._x;
         let ry = this.right._y;
 
-        if (/objectBoundingBox/i.test(this._units)) {
+        if (box) {
           // Convert objectBoundingBox units to userSpaceOnUse units
-          rect = parent.getBoundingClientRect(true);
-          lx = (lx - 0.5) * rect.width;
-          ly = (ly - 0.5) * rect.height;
-          rx = (rx - 0.5) * rect.width;
-          ry = (ry - 0.5) * rect.height;
+          lx = box.left + lx * box.width;
+          ly = box.top + ly * box.height;
+          rx = box.left + rx * box.width;
+          ry = box.top + ry * box.height;
         }
 
+        this._renderer.box = box;
         this._renderer.effect = ctx.createLinearGradient(lx, ly, rx, ry);
 
         for (let i = 0; i < this.stops.length; i++) {
@@ -894,37 +928,43 @@ const canvas = {
 
       this._update();
 
+      const box = canvas.getGradientBox(this, parent);
+
       if (
         !this._renderer.effect ||
         this._flagCenter ||
         this._flagFocal ||
         this._flagRadius ||
         this._flagStops ||
-        this._flagUnits
+        this._flagUnits ||
+        !canvas.isSameBox(box, this._renderer.box)
       ) {
-        let rect;
         let cx = this.center._x;
         let cy = this.center._y;
         let fx = this.focal._x;
         let fy = this.focal._y;
         let radius = this._radius;
 
-        if (/objectBoundingBox/i.test(this._units)) {
+        if (box) {
           // Convert objectBoundingBox units to userSpaceOnUse units
-          rect = parent.getBoundingClientRect(true);
-          cx = (cx - 0.5) * rect.width * 0.5;
-          cy = (cy - 0.5) * rect.height * 0.5;
-          fx = (fx - 0.5) * rect.width * 0.5;
-          fy = (fy - 0.5) * rect.height * 0.5;
-          radius *= Math.min(rect.width, rect.height);
+          const size = Math.min(box.width, box.height);
+          const dx = (fx - cx) * size;
+          const dy = (fy - cy) * size;
+          cx = box.left + cx * box.width;
+          cy = box.top + cy * box.height;
+          // Scaled like the radius, so the focal point stays inside the circle
+          fx = cx + dx;
+          fy = cy + dy;
+          radius *= size;
         }
 
+        this._renderer.box = box;
         this._renderer.effect = ctx.createRadialGradient(
-          cx,
-          cy,
-          0,
           fx,
           fy,
+          0,
+          cx,
+          cy,
           radius
         );
 
@@ -1003,6 +1043,54 @@ const canvas = {
 
       return this.flagReset();
     },
+  },
+
+  // The box that objectBoundingBox units refer to, in the coordinates of the
+  // shape. So it includes neither the stroke nor the transformation of a path.
+  getGradientBox: function (gradient, shape) {
+    if (!/objectBoundingBox/i.test(gradient._units)) {
+      return null;
+    }
+
+    const renderer = shape._renderer;
+
+    if (canvas.getRendererType(renderer.type) === 'path') {
+      if (renderer.vertices.length <= 0) {
+        return emptyBox;
+      }
+      if (!renderer.bounds) {
+        renderer.bounds = shape._measure(identity, 0);
+      }
+      if (renderer.bounds.width && renderer.bounds.height) {
+        return renderer.bounds;
+      }
+      // A straight line has no area without its stroke, and neither would its
+      // gradient
+      return shape._measure(identity, shape._linewidth / 2);
+    }
+
+    if (!renderer.bounds) {
+      // The renderers center the gradients of text and points on their origin
+      const { width, height } =
+        renderer.type === 'text'
+          ? Text.Measure(shape)
+          : shape._measure(identity, shape._linewidth / 2);
+      renderer.bounds = { left: -width / 2, top: -height / 2, width, height };
+    }
+
+    return renderer.bounds;
+  },
+
+  isSameBox: function (a, b) {
+    return (
+      a === b ||
+      (!!a &&
+        !!b &&
+        a.left === b.left &&
+        a.top === b.top &&
+        a.width === b.width &&
+        a.height === b.height)
+    );
   },
 
   renderSvgArcCommand: function (
