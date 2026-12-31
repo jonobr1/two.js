@@ -182,7 +182,7 @@ export class Vector extends Events {
    * @returns {Number} The distance between points `v1` and `v2`. Distance is always positive.
    */
   static distanceBetween(v1, v2) {
-    return Math.sqrt(Vector.distanceBetweenSquared(v1, v2));
+    return Math.hypot(v1.x - v2.x, v1.y - v2.y);
   }
 
   /**
@@ -520,7 +520,7 @@ export class Vector extends Events {
    * @description Get the length of a vector.
    */
   length() {
-    return Math.sqrt(this.lengthSquared());
+    return Math.hypot(this.x, this.y);
   }
 
   /**
@@ -549,7 +549,7 @@ export class Vector extends Events {
    * @description Get the distance between two vectors.
    */
   distanceTo(v) {
-    return Math.sqrt(this.distanceToSquared(v));
+    return Vector.distanceBetween(this, v);
   }
 
   /**
