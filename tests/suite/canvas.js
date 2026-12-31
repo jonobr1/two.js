@@ -723,6 +723,43 @@
     );
   });
 
+  QUnit.test('Decorations keep their size when both paints are textures', function (assert) {
+    var two = new Two({
+      type: Two.Types.canvas,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+    var image = document.createElement('canvas');
+    image.width = image.height = 60;
+    image.getContext('2d').fillRect(0, 0, 60, 60);
+
+    var text = two.makeText('Hello', 50, 50);
+    text.size = 30;
+    text.decoration = 'underline';
+    text.fill = new Two.Texture(image);
+    text.stroke = new Two.Texture(image);
+    two.update();
+
+    // The decoration is the only line of the text
+    var ctx = two.renderer.ctx;
+    var lineTo = ctx.lineTo;
+    var ends = [];
+    ctx.lineTo = function (x) {
+      ends.push(x);
+    };
+    ctx.font = '5px monospace';
+    text.opacity = 0.9;
+    two.update();
+    text.fill = 'red';
+    two.update();
+    ctx.lineTo = lineTo;
+
+    assert.equal(ends.length, 2, 'One line per frame.');
+    assert.ok(ends[0] > 20, 'The line is as long as the text.');
+    assert.equal(ends[0], ends[1], 'The length does not depend on the paint.');
+  });
+
   QUnit.test('Two.makeText', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

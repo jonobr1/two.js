@@ -618,11 +618,6 @@ const canvas = {
       const decoration = this._decoration;
       const direction = this._direction;
       const defaultMatrix = isDefaultMatrix(matrix);
-      const isOffset =
-        fill._renderer &&
-        fill._renderer.offset &&
-        stroke._renderer &&
-        stroke._renderer.offset;
       const dashes = this.dashes;
       const alignment = canvas.alignments[this._alignment] || this._alignment;
       const baseline = canvas.baselines[this._baseline] || this._baseline;
@@ -650,14 +645,12 @@ const canvas = {
         canvas[prop].render.call(mask, ctx, true);
       }
 
-      if (!isOffset) {
-        ctx.font = [
-          this._style,
-          this._weight,
-          this._size + 'px/' + this._leading + 'px',
-          this._family,
-        ].join(' ');
-      }
+      ctx.font = [
+        this._style,
+        this._weight,
+        this._size + 'px/' + this._leading + 'px',
+        this._family,
+      ].join(' ');
 
       ctx.textAlign = alignment;
       ctx.textBaseline = baseline;

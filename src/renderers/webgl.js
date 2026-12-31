@@ -1009,22 +1009,15 @@ const webgl = {
       const cy = centroid.y;
 
       let a, b, c, d, e, sx, sy, x1, y1, x2, y2;
-      const isOffset =
-        fill._renderer &&
-        fill._renderer.offset &&
-        stroke._renderer &&
-        stroke._renderer.offset;
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      if (!isOffset) {
-        ctx.font = [
-          elem._style,
-          elem._weight,
-          elem._size + 'px/' + elem._leading + 'px',
-          elem._family,
-        ].join(' ');
-      }
+      ctx.font = [
+        elem._style,
+        elem._weight,
+        elem._size + 'px/' + elem._leading + 'px',
+        elem._family,
+      ].join(' ');
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
