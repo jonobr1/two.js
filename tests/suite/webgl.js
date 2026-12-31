@@ -301,6 +301,131 @@
     );
   });
 
+  QUnit.test('Gradients follow the size of their shape', function (assert) {
+    var two = new Two({ type: Two.Types.webgl, width: 200, height: 200, ratio: 1 });
+    // The red channel along the middle of the canvas.
+    var reds = function () {
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 200;
+      var ctx = canvas.getContext('2d');
+      two.update();
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return Array.prototype.slice.call(arguments).map(function (x) {
+        return ctx.getImageData(x, 100, 1, 1).data[0];
+      });
+    };
+    var matches = function (actual, expected, message) {
+      assert.ok(
+        actual.every(function (value, i) {
+          return Math.abs(value - expected[i]) <= 8;
+        }),
+        message + ': ' + actual.join(', ')
+      );
+    };
+    var stops = function () {
+      return [new Two.Stop(0, '#000'), new Two.Stop(1, '#f00')];
+    };
+
+    var rect = two.makeRectangle(100, 100, 40, 40);
+    rect.noStroke();
+    rect.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    matches(reds(90, 100, 110), [64, 128, 191], 'At its first size');
+
+    rect.width = 160;
+    matches(reds(60, 100, 140), [64, 128, 191], 'After a resize');
+
+    rect.width = 40;
+    rect.scale = 4;
+    matches(reds(60, 100, 140), [64, 128, 191], 'When scaled');
+
+    rect.scale = 1;
+    rect.width = 80;
+    rect.stroke = 'transparent';
+    rect.linewidth = 80;
+    matches(reds(80, 100, 120), [64, 128, 191], 'Without its stroke');
+
+    rect.fill = 'red';
+    rect.width = 160;
+    two.update();
+    rect.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    matches(reds(60, 100, 140), [64, 128, 191], 'Resized with a plain fill');
+    rect.remove();
+
+    var path = new Two.Path(
+      [
+        new Two.Anchor(20, 20),
+        new Two.Anchor(180, 20),
+        new Two.Anchor(180, 180),
+        new Two.Anchor(20, 180),
+      ],
+      true
+    );
+    path.noStroke();
+    path.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    two.add(path);
+    matches(reds(60, 100, 140), [64, 128, 191], 'Without a centered origin');
+
+    path.fill = new Two.RadialGradient(0.5, 0.5, 0.5, stops());
+    matches(reds(60, 100, 140), [128, 0, 128], 'A radial gradient');
+    path.vertices[0].x = path.vertices[3].x = 100;
+    matches(reds(120, 140, 160), [128, 0, 128], 'A resized radial gradient');
+    path.remove();
+
+    var line = two.makeLine(100, 20, 100, 180);
+    line.linewidth = 160;
+    line.stroke = new Two.LinearGradient(0, 0, 1, 0, stops());
+    matches(reds(60, 100, 140), [64, 128, 191], 'A straight line');
+    line.remove();
+
+    var text = two.makeText('\u2588\u2588\u2588\u2588', 100, 100, { size: 60 });
+    text.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    matches(reds(100), [128], 'Text');
+
+    var measure = Two.Text.Measure;
+    var calls = 0;
+    Two.Text.Measure = function () {
+      calls++;
+      return measure.apply(this, arguments);
+    };
+    try {
+      two.update();
+      assert.strictEqual(calls, 0, 'Text is not measured again');
+      text.size = 40;
+      two.update();
+      assert.strictEqual(calls, 1, 'Text is measured after a change');
+    } finally {
+      Two.Text.Measure = measure;
+    }
+
+    text.size = 15;
+    two.update();
+    text.fill = 'red';
+    text.size = 60;
+    two.update();
+    text.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    var edge = Two.Text.Measure(text).width / 4;
+    matches(reds(100 - edge, 100 + edge), [64, 191], 'Text resized with a plain fill');
+    text.remove();
+
+    var points = two.makePoints(50, 50, 100, 100);
+    points.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    two.update();
+    assert.ok(
+      isFinite(points.getBoundingClientRect().width),
+      'Two.Points can be measured'
+    );
+    points.fill = 'red';
+    points.linewidth = 12;
+    two.update();
+    points.fill = new Two.LinearGradient(0, 0, 1, 0, stops());
+    two.update();
+    assert.strictEqual(
+      points.fill._renderer.box.width,
+      12,
+      'Points changed with a plain fill'
+    );
+  });
+
   QUnit.test('two.makeImage (Simple)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);

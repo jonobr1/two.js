@@ -380,6 +380,14 @@ export class Points extends Shape {
   getBoundingClientRect = Path.prototype.getBoundingClientRect;
 
   /**
+   * @name Two.Points#_measure
+   * @function
+   * @private
+   * @see {@link Two.Path#_measure}
+   */
+  _measure = Path.prototype._measure;
+
+  /**
    * @name Two.Points#subdivide
    * @function
    * @param {Number} limit - How many times to recurse subdivisions.
@@ -429,6 +437,10 @@ export class Points extends Shape {
    * @nota-bene Try not to call this method more than once a frame.
    */
   _update() {
+    if (this._flagVertices || this._flagLinewidth) {
+      this._renderer.bounds = null;
+    }
+
     if (this._flagVertices) {
       if (this._flagLength) {
         this._updateLength(undefined, true);
