@@ -652,6 +652,23 @@ function getScene(node) {
   return node.scene;
 }
 
+// Both transforms apply when a <use /> and its template have one, so read it like
+// a group with the transform of the <use /> around another <use /> without it.
+function readNestedTransform(node, styles) {
+  const outside = node.ownerDocument.createElementNS(node.namespaceURI, 'g');
+  outside.setAttribute('transform', node.getAttribute('transform'));
+  const inside = node.cloneNode(true);
+  inside.removeAttribute('transform');
+
+  const group = new Group();
+  applySvgAttributes.call(this, outside, group, {});
+  const object = read.use.call(this, inside, styles);
+  if (object) {
+    group.add(object);
+  }
+  return group;
+}
+
 // The two flags of an arc are single digits, so the next number can follow
 // without a separator: `a2 2 0 012 2` is the same as `a2 2 0 0 1 2 2`.
 function splitArcFlags(items) {
@@ -748,6 +765,9 @@ export const read = {
     }
 
     const template = read.defs.current.get(id);
+    if (node.hasAttribute('transform') && template.hasAttribute('transform')) {
+      return readNestedTransform.call(this, node, styles);
+    }
     const fullNode = template.cloneNode(true);
 
     for (let i = 0; i < node.attributes.length; i++) {
