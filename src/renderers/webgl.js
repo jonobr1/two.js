@@ -1028,7 +1028,7 @@ const webgl = {
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.textDirection = direction;
+      ctx.direction = direction;
 
       // Styles
       if (fill) {
@@ -1305,6 +1305,7 @@ const webgl = {
         this._flagVisible ||
         this._flagScale ||
         this._flagValue ||
+        this._flagDirection ||
         this._flagFamily ||
         this._flagSize ||
         this._flagLeading ||

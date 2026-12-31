@@ -454,6 +454,34 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Text follows its direction', function (assert) {
+    var two = new Two({
+      type: Two.Types.webgl,
+      width: 100,
+      height: 100,
+      ratio: 1,
+    });
+
+    var text = two.makeText('abc!', 50, 50);
+    text.size = 30;
+
+    function read(direction) {
+      text.direction = direction;
+      two.update();
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(two.renderer.domElement, 0, 0);
+      return ctx.getImageData(0, 0, 100, 100).data.join();
+    }
+
+    assert.notEqual(
+      read('rtl'),
+      read('ltr'),
+      'The exclamation mark is on the left side.'
+    );
+  });
+
   QUnit.test('two.makeImage (Mode: tile)', function (assert) {
     assert.expect(1);
     assert.done = assert.async(1);
