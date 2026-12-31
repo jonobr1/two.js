@@ -39,6 +39,7 @@ function readReference(node, styles, reference = node) {
     throw new TwoError('Circular SVG reference.');
   }
   references.add(reference);
+  templates.set(node, reference);
   try {
     return read[tag].call(this, node, styles);
   } finally {
@@ -104,6 +105,28 @@ function applyTransformsToVector(transforms, vector) {
     vector.x = l * Math.cos(transforms.rotation);
     vector.y = l * Math.sin(transforms.rotation);
   }
+}
+
+// The elements that <use /> elements refer to, by the copies that are read
+const templates = new WeakMap();
+
+// Two.js draws most shapes around their own center. This is where that origin is
+// in the coordinates of the SVG, before the transform of the shape. The position
+// of a <use /> or <svg /> around it also moves its gradients and clipping paths.
+function getOrigin(node, elem, normalization) {
+  const origin = new Vector();
+  if (!(elem instanceof Group)) {
+    const own = templates.get(node) || node;
+    origin.set(
+      parseFloat(own.getAttribute('x')) || 0,
+      parseFloat(own.getAttribute('y')) || 0
+    );
+  }
+  if (normalization) {
+    // A <rect /> can lack a size
+    origin.addSelf(normalization.x || 0, normalization.y || 0);
+  }
+  return origin;
 }
 
 /**
@@ -500,14 +523,12 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
               ref = ref.children[0];
               elem.mask = readReference.call(this, ref, {});
               if (!elem.mask) break;
-              switch (elem._renderer.type) {
-                case 'text':
-                case 'path':
-                  // The matrix here needs to change to insure that the object
-                  // clipping is in the same coordinate space as the `elem`.
-                  elem.position.add(elem.mask.position);
-                  elem.mask.position.clear();
-                  break;
+              // Masks are relative to the origin of what they clip
+              const origin = getOrigin(node, elem, normalization);
+              elem.mask.position.subSelf(origin);
+              if (elem.mask._matrix.manual) {
+                elem.mask._matrix.elements[2] -= origin.x;
+                elem.mask._matrix.elements[5] -= origin.y;
               }
             }
           }
