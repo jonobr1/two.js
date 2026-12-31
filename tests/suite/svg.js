@@ -323,6 +323,63 @@
     QUnit.Utils.addInstanceToTest(assert.test, two);
   });
 
+  QUnit.test('Imported shapes only inherit what SVG passes on', function (assert) {
+    function check(connected, markup, expected) {
+      var two = new Two({ type: Two.Types.svg, width: 100, height: 100 });
+      var holder = document.createElement('div');
+      holder.innerHTML = '<svg width="100" height="100">' + markup + '</svg>';
+      if (connected) {
+        document.body.appendChild(holder);
+      }
+      var shape = two.interpret(holder.firstChild);
+      if (connected) {
+        document.body.removeChild(holder);
+      }
+
+      var opacity = 1;
+      while (shape.children) {
+        opacity *= shape.opacity;
+        shape = shape.children[0];
+      }
+      var message = markup + (connected ? ' in the page' : ' outside of the page');
+      assert.equal(shape.linewidth, expected.linewidth || 1, message + ', width');
+      assert.equal(
+        Math.round(opacity * shape.opacity * 100) / 100,
+        expected.opacity || 1,
+        message + ', opacity'
+      );
+      assert.equal(shape.fillOpacity, expected.fillOpacity || 1, message + ', fill');
+      assert.equal(!!shape.mask, !!expected.mask, message + ', mask');
+    }
+
+    [true, false].forEach(function (connected) {
+      var rect = '<rect width="20" height="20" stroke="red" />';
+      check(connected, '<g stroke-width="3"><g><g>' + rect + '</g></g></g>', {
+        linewidth: 3,
+      });
+      check(
+        connected,
+        '<g stroke-width="3"><g stroke-width="5">' + rect + '</g></g>',
+        { linewidth: 5 }
+      );
+      check(connected, '<g opacity="0.4"><g>' + rect + '</g></g>', {
+        opacity: 0.4,
+      });
+      check(connected, '<g style="opacity: 0.4">' + rect + '</g>', {
+        opacity: 0.4,
+      });
+      check(connected, '<g fill-opacity="0.5"><g>' + rect + '</g></g>', {
+        fillOpacity: 0.5,
+      });
+      check(
+        connected,
+        '<defs><clipPath id="clip"><circle r="5" /></clipPath></defs>' +
+          '<g clip-path="url(#clip)">' + rect + '</g>',
+        {}
+      );
+    });
+  });
+
   QUnit.test('Two.makePoints', function (assert) {
     assert.expect(1);
 
