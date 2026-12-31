@@ -39,6 +39,7 @@ function readReference(node, styles, reference = node) {
     throw new TwoError('Circular SVG reference.');
   }
   references.add(reference);
+  templates.set(node, reference);
   try {
     return read[tag].call(this, node, styles);
   } finally {
@@ -70,6 +71,45 @@ const reservedAttributesToRemove = [
 ];
 
 const overwriteAttrs = ['x', 'y', 'width', 'height', 'href', 'xlink:href'];
+
+// Gradients in user space are relative to the origin of the shape in Two.js, so
+// each shape needs its own one.
+function moveGradient(gradient, origin) {
+  if (
+    !(gradient instanceof Gradient) ||
+    !/userSpaceOnUse/i.test(gradient.units) ||
+    (!origin.x && !origin.y)
+  ) {
+    return gradient;
+  }
+  // Gradient#clone would take the stops away from the original
+  const stops = gradient.stops.map((stop) => stop.clone());
+  let copy;
+  if (gradient instanceof RadialGradient) {
+    const { center, focal, radius } = gradient;
+    copy = new RadialGradient(
+      center.x - origin.x,
+      center.y - origin.y,
+      radius,
+      stops,
+      focal.x - origin.x,
+      focal.y - origin.y
+    );
+  } else {
+    const { left, right } = gradient;
+    copy = new LinearGradient(
+      left.x - origin.x,
+      left.y - origin.y,
+      right.x - origin.x,
+      right.y - origin.y,
+      stops
+    );
+  }
+  copy.spread = gradient.spread;
+  copy.units = gradient.units;
+  copy.className = gradient.className;
+  return copy;
+}
 
 /**
  * @name Two.Utils.getAlignment
@@ -104,6 +144,28 @@ function applyTransformsToVector(transforms, vector) {
     vector.x = l * Math.cos(transforms.rotation);
     vector.y = l * Math.sin(transforms.rotation);
   }
+}
+
+// The elements that <use /> elements refer to, by the copies that are read
+const templates = new WeakMap();
+
+// Two.js draws most shapes around their own center. This is where that origin is
+// in the coordinates of the SVG, before the transform of the shape. The position
+// of a <use /> or <svg /> around it also moves its gradients and clipping paths.
+function getOrigin(node, elem, normalization) {
+  const origin = new Vector();
+  if (!(elem instanceof Group)) {
+    const own = templates.get(node) || node;
+    origin.set(
+      parseFloat(own.getAttribute('x')) || 0,
+      parseFloat(own.getAttribute('y')) || 0
+    );
+  }
+  if (normalization) {
+    // A <rect /> can lack a size
+    origin.addSelf(normalization.x || 0, normalization.y || 0);
+  }
+  return origin;
 }
 
 /**
@@ -534,7 +596,9 @@ function applySvgAttributes(node, elem, parentStyles, normalization) {
             scene = getScene(this);
             ref = scene.getById(id);
           }
-          if (ref) elem[prop] = ref;
+          if (ref) {
+            elem[prop] = moveGradient(ref, getOrigin(node, elem, normalization));
+          }
         } else {
           elem[prop] = value;
         }
@@ -635,6 +699,61 @@ function updateDefsCache(node, defsCache) {
     if (tagName === '#text') continue;
 
     defsCache.add(n.id, n);
+  }
+}
+
+const pixelsPerUnit = {
+  px: 1,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  pt: 96 / 72,
+  pc: 16,
+};
+
+// Outside of the page browsers can't resolve a relative size, and some throw an
+// error for it, so use the default size of an SVG instead.
+function getSvgSize(svg, name, fallback) {
+  const value = svg.getAttribute(name);
+  const unit = /[a-z%]*\s*$/i.exec(value || '')[0].trim().toLowerCase();
+  const scale = unit ? pixelsPerUnit[unit] : 1;
+  return scale * parseFloat(value) || fallback;
+}
+
+// Read a coordinate or the radius of a gradient. Percentages refer to the
+// bounding box, which is 1 by 1, or to the size of the SVG.
+function getGradientValue(node, name, fallback, units) {
+  let value = node.getAttribute(name);
+  if (_.isNaN(parseFloat(value))) {
+    value = fallback;
+  }
+
+  const number = parseFloat(value);
+  if (!number || !/%\s*$/.test(value)) {
+    return number;
+  }
+
+  const svg = node.ownerSVGElement;
+  if (!svg || !/userSpaceOnUse/i.test(units)) {
+    return number / 100;
+  }
+
+  const viewBox = svg.viewBox.baseVal;
+  const hasViewBox = viewBox && viewBox.width > 0 && viewBox.height > 0;
+  const width = hasViewBox ? viewBox.width : getSvgSize(svg, 'width', 300);
+  const height = hasViewBox ? viewBox.height : getSvgSize(svg, 'height', 150);
+
+  switch (name) {
+    case 'r':
+      return (number / 100) * Math.sqrt((width * width + height * height) / 2);
+    case 'y1':
+    case 'y2':
+    case 'cy':
+    case 'fy':
+      return (number / 100) * height;
+    default:
+      return (number / 100) * width;
   }
 }
 
@@ -1303,20 +1422,10 @@ export const read = {
       spread = 'pad';
     }
 
-    let x1 = parseFloat(node.getAttribute('x1') || 0);
-    let y1 = parseFloat(node.getAttribute('y1') || 0);
-    let x2 = parseFloat(node.getAttribute('x2') || 0);
-    let y2 = parseFloat(node.getAttribute('y2') || 0);
-
-    const ox = (x2 + x1) / 2;
-    const oy = (y2 + y1) / 2;
-
-    if (/userSpaceOnUse/i.test(units)) {
-      x1 -= ox;
-      y1 -= oy;
-      x2 -= ox;
-      y2 -= oy;
-    }
+    let x1 = getGradientValue(node, 'x1', '0%', units);
+    let y1 = getGradientValue(node, 'y1', '0%', units);
+    let x2 = getGradientValue(node, 'x2', '100%', units);
+    let y2 = getGradientValue(node, 'y2', '0%', units);
 
     const stops = [];
     const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
@@ -1376,30 +1485,13 @@ export const read = {
       spread = 'pad';
     }
 
-    let cx = parseFloat(node.getAttribute('cx')) || 0;
-    let cy = parseFloat(node.getAttribute('cy')) || 0;
-    let r = parseFloat(node.getAttribute('r'));
+    let cx = getGradientValue(node, 'cx', '50%', units);
+    let cy = getGradientValue(node, 'cy', '50%', units);
+    const r = getGradientValue(node, 'r', '50%', units);
 
-    let fx = parseFloat(node.getAttribute('fx'));
-    let fy = parseFloat(node.getAttribute('fy'));
-
-    if (_.isNaN(fx)) {
-      fx = cx;
-    }
-
-    if (_.isNaN(fy)) {
-      fy = cy;
-    }
-
-    const ox = Math.abs(cx + fx) / 2;
-    const oy = Math.abs(cy + fy) / 2;
-
-    if (/userSpaceOnUse/i.test(units)) {
-      cx -= ox;
-      cy -= oy;
-      fx -= ox;
-      fy -= oy;
-    }
+    // Without a focal point the gradient starts at its center
+    let fx = node.hasAttribute('fx') ? getGradientValue(node, 'fx', '50%', units) : cx;
+    let fy = node.hasAttribute('fy') ? getGradientValue(node, 'fy', '50%', units) : cy;
 
     const stops = [];
     const importedStyles = isSvgImport(node) ? getSvgImportStyles(node, parentStyles) : null;
