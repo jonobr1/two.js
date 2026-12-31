@@ -316,7 +316,8 @@ const svg = {
     },
 
     orderChild: function (object) {
-      this.elem.appendChild(object._renderer.elem);
+      // Masks and gradients stay where they are
+      svg.group.appendChild.call(this, object);
     },
 
     renderChild: function (child) {

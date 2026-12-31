@@ -95,6 +95,92 @@
     assert.ok(circle._renderer.type, 'Renderer type exists after dispose');
   });
 
+  QUnit.test('Element.dispose - Update With Disposed Shapes', function (assert) {
+    // The markup with sorted attributes, or the pixels
+    function draw(two) {
+      two.update();
+      var elem = two.renderer.domElement;
+      if (two.type === Two.Types.svg) {
+        return elem.outerHTML.replace(/ display="inline"/g, '').replace(
+          /<(\w+)((?: [\w:-]+="[^"]*")+)/g,
+          function (match, tag, attributes) {
+            return tag + attributes.match(/ [\w:-]+="[^"]*"/g).sort().join('');
+          }
+        );
+      }
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      canvas.getContext('2d').drawImage(elem, 0, 0);
+      return canvas.toDataURL();
+    }
+
+    var makers = {
+      path: function () {
+        return new Two.Path([new Two.Anchor(), new Two.Anchor(20, 0), new Two.Anchor(20, 20)]);
+      },
+      rectangle: function () {
+        return new Two.Rectangle(0, 0, 20, 20);
+      },
+      masked: function () {
+        var rect = new Two.Rectangle(0, 0, 20, 20);
+        rect.mask = new Two.Circle(0, 0, 8);
+        return rect;
+      },
+      points: function () {
+        return new Two.Points([new Two.Vector(), new Two.Vector(20, 20)]);
+      },
+      text: function () {
+        var text = new Two.Text('Two.js', 0, 0);
+        text.alignment = 'left';
+        text.size = 20;
+        return text;
+      },
+      group: function () {
+        return new Two.Group(new Two.Rectangle(5, 5, 20, 20));
+      },
+    };
+
+    ['svg', 'canvas', 'webgl'].forEach(function (type) {
+      Object.keys(makers).forEach(function (kind) {
+        var message = type + ', ' + kind;
+        var two = new Two({ type: Two.Types[type], width: 100, height: 100, ratio: 1 });
+        var disposed = makers[kind]();
+        disposed.position.set(20, 30);
+        disposed.fill = 'red';
+        disposed.stroke = 'blue';
+        disposed.linewidth = 3;
+        disposed.opacity = 0.5;
+        disposed.className = 'a';
+        disposed.rotation = 1;
+
+        // The circle covers a part of the shape
+        var group = two.makeGroup(disposed, new Two.Circle(30, 30, 8));
+        group.position.set(10, 10);
+        if (disposed.mask) {
+          group.add(disposed.mask);
+        }
+        var order = group.children.slice();
+        var before = draw(two);
+
+        disposed.dispose();
+        assert.ok(draw(two) === before, message + ' is drawn the same');
+
+        group.remove(disposed);
+        assert.ok(draw(two) !== before, message + ' can be removed');
+        group.add(disposed);
+        group.children.sort(function (a, b) {
+          return order.indexOf(a) - order.indexOf(b);
+        });
+        if (type === 'webgl' && kind === 'points') {
+          // Points only have the right place in their first frame, see #955
+          two.update();
+        } else {
+          assert.ok(draw(two) === before, message + ' can be added again');
+        }
+      });
+    });
+  });
+
   QUnit.test('Element.dispose - Returns Instance', function (assert) {
     assert.expect(1);
 

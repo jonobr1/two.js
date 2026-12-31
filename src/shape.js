@@ -375,6 +375,26 @@ export class Shape extends Element {
     ) {
       this.scale.unbind();
     }
+
+    // The shape can still be in a scene, or be added to one again. The renderers
+    // then start without an element or a texture, so the next update has to apply
+    // every property.
+    for (let i = 0; i < DisposedFlags.length; i++) {
+      if (DisposedFlags[i] in this) {
+        this[DisposedFlags[i]] = true;
+      }
+    }
+    this._flagClassName = this.classList.length > 0;
+    if (this._mask) {
+      this._flagMask = true;
+    }
+    if (this._clip) {
+      this._flagClip = true;
+    }
+    if (this.parent) {
+      // A new element also needs its place between the others
+      this.parent._flagOrder = true;
+    }
   }
 
   /**
@@ -484,6 +504,14 @@ const proto = {
     },
   },
 };
+
+// The flags to set when a shape is disposed, if it has them
+const DisposedFlags = [
+  '_flagMatrix', '_flagVertices', '_flagFill', '_flagStroke', '_flagLinewidth',
+  '_flagOpacity', '_flagVisible', '_flagCap', '_flagJoin', '_flagMiter',
+  '_flagSize', '_flagValue', '_flagFamily', '_flagLeading', '_flagAlignment',
+  '_flagBaseline', '_flagStyle', '_flagWeight', '_flagDecoration', '_flagDirection',
+];
 
 /**
  * @name FlagMatrix
